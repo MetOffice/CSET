@@ -71,6 +71,7 @@
             PYTHONPATH = {{VERPY_DIR}}
         {% endif %}
             ODB2_TEMPLATE = {{ODB2_PATTERNS[METPLUS_OBS_SYSTEM]}}
+            RAINFIELDS3_SITE = {{METPLUS_PRECIP_RAINFIELDS3_SITE | default(1)}}
 {% endif %}
 
     [[bake_recipes]]
