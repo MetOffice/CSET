@@ -1,4 +1,3 @@
-category: observations
 observation_type: point
 plot_type: histogram
 title: "Histogram $VARNAME $SUBAREA_NAME"

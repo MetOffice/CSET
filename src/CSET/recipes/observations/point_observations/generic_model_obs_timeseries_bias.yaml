@@ -1,6 +1,11 @@
+<<<<<<<< HEAD:src/CSET/recipes/observations/point_observations/generic_model_obs_timeseries_bias.yaml
 category: observations
 observation_type: point
 plot_type: time series
+========
+category: Point Observations
+subcategory: Time Series
+>>>>>>>> f1c9fcd1d (observation recipe changes):src/CSET/recipes/observations/Point Observations/generic_model_obs_timeseries_bias.yaml
 title: "$VARNAME bias time series for observation points $SUBAREA_NAME"
 description: Extracts and plot a time series of $VARNAME bias relative to observation points for all times.
 
