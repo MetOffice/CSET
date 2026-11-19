@@ -5,7 +5,7 @@ plot_type: time series
 level_type: surface
 ========
 category: Point Observations
-subcategory: Time Series
+plot_type: time series
 level_type: Surface
 >>>>>>>> f1c9fcd1d (observation recipe changes):src/CSET/recipes/observations/Point Observations/generic_model_obs_timeseries_points.yaml
 title: "$VARNAME time series $SUBAREA_NAME"

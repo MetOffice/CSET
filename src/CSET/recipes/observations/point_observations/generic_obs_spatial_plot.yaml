@@ -5,7 +5,7 @@ plot_type: spatial
 level_type: surface
 ========
 category: Point Observations
-subcategory: Spatial
+plot_type: spatial
 level_type: Surface
 >>>>>>>> f1c9fcd1d (observation recipe changes):src/CSET/recipes/observations/Point Observations/generic_obs_spatial_plot.yaml
 title: $VARNAME $METHOD $SUBAREA_NAME
