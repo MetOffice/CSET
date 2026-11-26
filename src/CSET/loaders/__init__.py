@@ -21,6 +21,7 @@ __all__ below.
 
 from CSET.loaders import (
     aoa,
+    gpm,
     cellstats,
     histograms,
     observations,
@@ -38,6 +39,7 @@ from CSET.loaders import (
 
 __all__ = [
     "aoa",
+    "gpm",
     "cellstats",
     "histograms",
     "observations",
