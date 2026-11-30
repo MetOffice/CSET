@@ -26,6 +26,7 @@ def load(conf: Config):
 # Define the types of features to calculate for cell statistics such as size of cell, mean of cell value 
     FEATURE_TYPES = ["mean", "max", "size", "effective_diameter"]
 
+# Runs the recipe generation only when cell tracking is enabled in rose configuration.
     if conf.RUN_CELL_TRACKING:
         field = conf.CELLTRACK_SURFACE_FIELD
         for (ftype,) in itertools.product(FEATURE_TYPES):
