@@ -30,6 +30,7 @@ def load(conf: Config):
     if conf.RUN_CELL_TRACKING:
          # Reads the surface field from the configuration, such as the field used to identify tracked cells.
          field = conf.CELLTRACK_SURFACE_FIELD
+        # Iterates over FEATURE_TYPES. itertools.product(FEATURE_TYPES) is used because the feature names are unpacked as (ftype,)
         for (ftype,) in itertools.product(FEATURE_TYPES):
             index = FEATURE_TYPES.index(ftype)
             features = conf.CALCULATE_CELLSTATS_OPTIONS
