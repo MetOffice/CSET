@@ -42,13 +42,13 @@ def bootstrap_significance(
         will be used to split the cubes.
 
     lower_percentile : float
-        Lower confidence interval percentile.
+        Lower confidence interval percentile. Defaults to the 5th percentile.
 
     upper_percentile : float
-        Upper confidence interval percentile.
+        Upper confidence interval percentile. Defaults to the 95th percentile.
 
     n_bootstrap : int
-        Number of bootstrap resamples.
+        Number of bootstrap resamples. Defaults to 10000.
 
     seed : int, optional
         Random seed, for reproducing results (used for testing)
