@@ -34,6 +34,7 @@ def load(conf: Config):
         for (ftype,) in itertools.product(FEATURE_TYPES):
             # Finds the feature’s position in FEATURE_TYPES. This position corresponds to the matching entry in CALCULATE_CELLSTATS_OPTIONS
             index = FEATURE_TYPES.index(ftype)
+            # Retrieves the configuration flags from the configuration determining which statistics should be calculated
             features = conf.CALCULATE_CELLSTATS_OPTIONS
             if len(features) > index and features[index]:
                 yield RawRecipe(
