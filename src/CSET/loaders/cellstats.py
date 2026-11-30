@@ -28,7 +28,8 @@ def load(conf: Config):
 
 # Runs the recipe generation only when cell tracking is enabled in rose configuration.
     if conf.RUN_CELL_TRACKING:
-        field = conf.CELLTRACK_SURFACE_FIELD
+         # Reads the surface field from the configuration, such as the field used to identify tracked cells.
+         field = conf.CELLTRACK_SURFACE_FIELD
         for (ftype,) in itertools.product(FEATURE_TYPES):
             index = FEATURE_TYPES.index(ftype)
             features = conf.CALCULATE_CELLSTATS_OPTIONS
