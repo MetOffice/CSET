@@ -23,13 +23,13 @@ def load(conf: Config):
     """Yield recipes from the given workflow configuration."""
     # Load a list of model detail dictionaries.
     models = get_models(conf.asdict())
-# Define the types of features to calculate for cell statistics such as size of cell, mean of cell value 
+    # Define the types of features to calculate for cell statistics such as size of cell, mean of cell value
     FEATURE_TYPES = ["mean", "max", "size", "effective_diameter"]
 
-# Runs the recipe generation only when cell tracking is enabled in rose configuration.
+    # Runs the recipe generation only when cell tracking is enabled in rose configuration.
     if conf.RUN_CELL_TRACKING:
-         # Reads the surface field from the configuration, such as the field used to identify tracked cells.
-         field = conf.CELLTRACK_SURFACE_FIELD
+        # Reads the surface field from the configuration, such as the field used to identify tracked cells.
+        field = conf.CELLTRACK_SURFACE_FIELD
         # Iterates over FEATURE_TYPES. itertools.product(FEATURE_TYPES) is used because the feature names are unpacked as (ftype,)
         for (ftype,) in itertools.product(FEATURE_TYPES):
             # Finds the feature’s position in FEATURE_TYPES. This position corresponds to the matching entry in CALCULATE_CELLSTATS_OPTIONS
