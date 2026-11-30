@@ -32,6 +32,7 @@ def load(conf: Config):
          field = conf.CELLTRACK_SURFACE_FIELD
         # Iterates over FEATURE_TYPES. itertools.product(FEATURE_TYPES) is used because the feature names are unpacked as (ftype,)
         for (ftype,) in itertools.product(FEATURE_TYPES):
+            # Finds the feature’s position in FEATURE_TYPES. This position corresponds to the matching entry in CALCULATE_CELLSTATS_OPTIONS
             index = FEATURE_TYPES.index(ftype)
             features = conf.CALCULATE_CELLSTATS_OPTIONS
             if len(features) > index and features[index]:
