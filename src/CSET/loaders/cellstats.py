@@ -36,6 +36,7 @@ def load(conf: Config):
             index = FEATURE_TYPES.index(ftype)
             # Retrieves the configuration flags from the configuration determining which statistics should be calculated
             features = conf.CALCULATE_CELLSTATS_OPTIONS
+            # Checks that a flag exists at this position and is enabled. This prevents index errors if the options list is shorter
             if len(features) > index and features[index]:
                 yield RawRecipe(
                     recipe=f"generic_surface_cell_stats_{ftype}_all.yaml",
