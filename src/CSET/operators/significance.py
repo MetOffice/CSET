@@ -16,7 +16,7 @@
 
 import iris
 import numpy as np
-from iris.cube import Cube
+from iris.cube import Cube, CubeList
 
 from CSET.operators._utils import split_base_and_other
 
@@ -38,7 +38,7 @@ def bootstrap_significance(
 
     Parameters
     ----------
-    cubes: iris.cube.CubeList
+    cubes: CubeList
         Containing both base cube and multiple other cubes, where cset_comparison_base
         will be used to split the cubes.
 
@@ -59,29 +59,29 @@ def bootstrap_significance(
 
     Returns
     -------
-    sig_cube : iris.cube.CubeList
+    sig_cube : CubeList
         Boolean significance mask list of cubes for each model.
 
-    sig_vals : tuple of CubeLists
+    sig_vals : tuple[CubeList, CubeList, CubeList CubeList]
         if return_intervals is True.
         tuple containing:
-            sig_cubes: iris.cube.CubeList,
+            sig_cubes: CubeList,
                 Boolean significance list of cubes for each model.
-            lowerint_cubes,: iris.cube.CubeList,
+            lowerint_cubes,: CubeList,
                 The values of the lower percentiles.
-            upperint_cubes: iris.cube.CubeList,
+            upperint_cubes: CubeList,
                 The values of the upper percentiles.
-            mean_cubes: iris.cube.CubeList,
+            mean_cubes: CubeList,
                 The mean values.
     """
     # Split out model base and test cube.
     base_cube, other_cubes = split_base_and_other(cubes)
 
-    sig_cubes = iris.cube.CubeList()
+    sig_cubes = CubeList()
     if return_intervals:
-        lowerint_cubes = iris.cube.CubeList()
-        upperint_cubes = iris.cube.CubeList()
-        mean_cubes = iris.cube.CubeList()
+        lowerint_cubes = CubeList()
+        upperint_cubes = CubeList()
+        mean_cubes = CubeList()
 
     # Generate seed for reproducibility
     rng = np.random.default_rng(seed)
