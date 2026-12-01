@@ -31,10 +31,10 @@ from iris.util import reverse
 
 from CSET._common import is_increasing
 from CSET.operators._utils import (
-    _split_base_and_other,
     ensure_common_time_points,
     fully_equalise_attributes,
     get_cube_yxcoordname,
+    split_base_and_other,
 )
 from CSET.operators.constraints import (
     generate_realization_constraint,
@@ -75,7 +75,7 @@ def scores_rmse(
         A cubelist containing the RMSE between the base and other cube.
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(base, other, "rmse", preserved_coordinates)
@@ -111,7 +111,7 @@ def scores_mae(
         A cubelist containing the MAE between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(base, other, "mae", preserved_coordinates)
@@ -146,7 +146,7 @@ def scores_additive_bias(
         A cubelist containing the ME between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(
@@ -184,7 +184,7 @@ def scores_correlation_pearsonr(
         A cubelist containing the PC between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(
