@@ -56,6 +56,7 @@ def _get_needed_environment_variables_gpm() -> dict:
         "subarea_extent": ast.literal_eval(os.environ.get("SUBAREA_EXTENT"))
         if len(os.environ.get("SUBAREA_EXTENT")) > 0
         else None,
+        "subarea_type": os.environ["SUBAREA_TYPE"],
         "rose_datac": os.environ["ROSE_DATAC"],
         "preset_gpm_domain": os.environ["PRESET_GPM_DOMAIN"],
         "preset_gpm_domain_name": os.environ["PRESET_GPM_DOMAIN_NAME"],
@@ -80,16 +81,16 @@ def fetch_gpm():
         GPM_DATA_PERIOD,
     )
     logger.info("Retrieving paths:\n%s", "\n".join(paths))
-    if v["preset_gpm_domain"]:
+    if eval(v["preset_gpm_domain"]):
         subarea_type = "realworld"
         subarea_extent = _get_preset_gpm_domain(v["preset_gpm_domain_name"])
     else:
         subarea_type = v["subarea_type"]
         subarea_extent = v["subarea_extent"]
-    with SubsettingFilesystemFileRetriever(
+    retriever = SubsettingFilesystemFileRetriever(
         subarea_type, subarea_extent, time_bounds
-    ) as retriever:
-        any_files_found = any(retriever.get_file(p, cycle_data_dir) for p in paths)
+    )
+    any_files_found = any(retriever.get_file(p, cycle_data_dir) for p in paths)
     if not any_files_found:
         raise FileNotFoundError("No GPM files found!")
 
