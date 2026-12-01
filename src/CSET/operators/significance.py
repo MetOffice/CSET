@@ -22,12 +22,12 @@ from CSET.operators._utils import split_base_and_other
 
 
 def bootstrap_significance(
-    cubes,
-    lower_percentile=5,
-    upper_percentile=95,
-    n_bootstrap=10000,
-    seed=None,
-    return_intervals=False,
+    cubes: CubeList,
+    lower_percentile: float = 5,
+    upper_percentile: float = 95,
+    n_bootstrap: int = 10000,
+    seed: int | None = None,
+    return_intervals: bool = False,
 ):
     """
     Bootstrap significance test of the mean difference between models.
