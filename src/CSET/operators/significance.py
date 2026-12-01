@@ -21,7 +21,7 @@ from iris.cube import Cube, CubeList
 from CSET.operators._utils import split_base_and_other
 
 
-def bootstrap_significance(
+def bootstrap_significance_mean_difference(
     cubes: CubeList,
     lower_percentile: float = 5,
     upper_percentile: float = 95,
@@ -34,13 +34,25 @@ def bootstrap_significance(
 
     Tests across forecast_reference_time, and test whether it is significantly different
     to zero. Can handle multiple models to be compared against the base model. The resampling
-    is bootstrapped with replacement.
+    is bootstrapped with replacement. If multiple models, then the same approach will be taken
+    for each pair of base model and test model.
+
+    The operator does the following;
+
+    - Separate out the base model and the other model(s).
+    For each model;
+    - Difference is calculated for all dimensions between the cubes.
+    - Bootstrapping with replacement occurs on the dimension forecast_reference_time, maintaining
+      structural consistency with the arrays.
+    - The mean and confidence intervals are derivered from the resampled differences.
+    - A significance bool of the same shape (minus forecast_reference_time dimension) is returned
+      if the confidence intervals do not overlap zero.
 
     Parameters
     ----------
     cubes: CubeList
         Containing both base cube and multiple other cubes, where cset_comparison_base
-        will be used to split the cubes.
+        will be used to split the cubes and repeat the bootstrap.
 
     lower_percentile : float
         Lower confidence interval percentile. Defaults to the 5th percentile.

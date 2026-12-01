@@ -21,7 +21,7 @@ import pytest
 from iris.coords import DimCoord
 from iris.cube import Cube
 
-from CSET.operators.significance import bootstrap_significance
+from CSET.operators.significance import bootstrap_significance_mean_difference
 
 
 @pytest.fixture
@@ -97,7 +97,7 @@ def make_2d_cube(data, is_base=False):
     )
 
 
-def test_bootstrap_significance_identical():
+def test_bootstrap_mean_difference_significance_identical():
     """Identical cubes should not be significant."""
     base = make_cube(
         np.arange(20.0),
@@ -110,7 +110,7 @@ def test_bootstrap_significance_identical():
 
     cubes = iris.cube.CubeList([base, other])
 
-    out = bootstrap_significance(
+    out = bootstrap_significance_mean_difference(
         cubes,
         seed=0,
     )
@@ -119,7 +119,7 @@ def test_bootstrap_significance_identical():
     assert np.all(out[0].data) == False
 
 
-def test_bootstrap_significance_constant_offset():
+def test_bootstrap_significance_mean_difference_constant_offset():
     """Constant offset should be significant."""
     base = make_cube(
         np.arange(20.0),
@@ -132,7 +132,7 @@ def test_bootstrap_significance_constant_offset():
 
     cubes = iris.cube.CubeList([base, other])
 
-    out = bootstrap_significance(
+    out = bootstrap_significance_mean_difference(
         cubes,
         seed=0,
     )
@@ -140,7 +140,7 @@ def test_bootstrap_significance_constant_offset():
     assert np.all(out[0].data) == True
 
 
-def test_bootstrap_significance_negative_offset():
+def test_bootstrap_significance_mean_difference_negative_offset():
     """Negative offset should also be significant."""
     base = make_cube(
         np.arange(20.0),
@@ -153,7 +153,7 @@ def test_bootstrap_significance_negative_offset():
 
     cubes = iris.cube.CubeList([base, other])
 
-    out = bootstrap_significance(
+    out = bootstrap_significance_mean_difference(
         cubes,
         seed=0,
     )
@@ -161,7 +161,7 @@ def test_bootstrap_significance_negative_offset():
     assert np.all(out[0].data) == True
 
 
-def test_bootstrap_significance_multiple_models():
+def test_bootstrap_significance_mean_difference_multiple_models():
     """Multiple models can be tested together."""
     base = make_cube(
         np.arange(20.0),
@@ -184,7 +184,7 @@ def test_bootstrap_significance_multiple_models():
         ]
     )
 
-    sig = bootstrap_significance(
+    sig = bootstrap_significance_mean_difference(
         cubes,
         seed=0,
     )
@@ -195,7 +195,7 @@ def test_bootstrap_significance_multiple_models():
     assert np.all(sig[1].data) == False
 
 
-def test_bootstrap_significance_return_intervals():
+def test_bootstrap_significance_mean_difference_return_intervals():
     """Interval cubes are returned."""
     base = make_cube(
         np.arange(20.0),
@@ -213,7 +213,7 @@ def test_bootstrap_significance_return_intervals():
         lower,
         upper,
         mean,
-    ) = bootstrap_significance(
+    ) = bootstrap_significance_mean_difference(
         cubes,
         seed=0,
         return_intervals=True,
@@ -225,7 +225,7 @@ def test_bootstrap_significance_return_intervals():
     assert len(mean) == 1
 
 
-def test_bootstrap_significance_mean_difference():
+def test_bootstrap_significance_mean_difference_compute_mean_difference():
     """Mean difference should be correct."""
     base = make_cube(
         np.arange(20.0),
@@ -243,7 +243,7 @@ def test_bootstrap_significance_mean_difference():
         _,
         _,
         mean,
-    ) = bootstrap_significance(
+    ) = bootstrap_significance_mean_difference(
         cubes,
         seed=0,
         return_intervals=True,
@@ -255,7 +255,7 @@ def test_bootstrap_significance_mean_difference():
     )
 
 
-def test_bootstrap_significance_shape_mismatch():
+def test_bootstrap_significance_mean_difference_shape_mismatch():
     """Mismatched input shapes should fail."""
     base = make_cube(
         np.arange(20.0),
@@ -275,10 +275,10 @@ def test_bootstrap_significance_shape_mismatch():
             r"Base cube is \(20,\) and test cube is \(10,\)"
         ),
     ):
-        bootstrap_significance(cubes)
+        bootstrap_significance_mean_difference(cubes)
 
 
-def test_bootstrap_significance_missing_frt():
+def test_bootstrap_significance_mean_difference_missing_frt():
     """Missing forecast_reference_time should fail."""
     attributes = {"cset_comparison_base": 1}
 
@@ -302,10 +302,10 @@ def test_bootstrap_significance_missing_frt():
         iris.exceptions.CoordinateNotFoundError,
         match=r"Expected to find exactly 1 \'forecast_reference_time\' coordinate, but found none.",
     ):
-        bootstrap_significance(cubes)
+        bootstrap_significance_mean_difference(cubes)
 
 
-def test_bootstrap_significance_single_frt():
+def test_bootstrap_significance_mean_difference_single_frt():
     """Need more than one forecast reference time."""
     base = make_cube(
         np.array([1.0]),
@@ -322,10 +322,10 @@ def test_bootstrap_significance_single_frt():
         ValueError,
         match=r"Need at least two forecast_reference_times\.",
     ):
-        bootstrap_significance(cubes)
+        bootstrap_significance_mean_difference(cubes)
 
 
-def test_bootstrap_significance_invalid_percentiles():
+def test_bootstrap_significance_mean_difference_invalid_percentiles():
     """Invalid percentile ordering should fail."""
     base = make_cube(
         np.arange(20.0),
@@ -343,14 +343,14 @@ def test_bootstrap_significance_invalid_percentiles():
         ValueError,
         match=r"Percentiles must satisfy 0 <= lower_percentile < upper_percentile <= 100",
     ):
-        bootstrap_significance(
+        bootstrap_significance_mean_difference(
             cubes,
             lower_percentile=95,
             upper_percentile=5,
         )
 
 
-def test_bootstrap_significance_attributes():
+def test_bootstrap_significance_mean_difference_attributes():
     """Bootstrap metadata should be attached."""
     base = make_cube(
         np.arange(20.0),
@@ -363,7 +363,7 @@ def test_bootstrap_significance_attributes():
 
     cubes = iris.cube.CubeList([base, other])
 
-    sig = bootstrap_significance(
+    sig = bootstrap_significance_mean_difference(
         cubes,
         n_bootstrap=123,
         lower_percentile=10,
@@ -380,7 +380,7 @@ def test_bootstrap_significance_attributes():
     assert cube.attributes["bootstrap_upper_percentile"] == 90
 
 
-def test_bootstrap_significance_mixed_significance():
+def test_bootstrap_significance_mean_difference_mixed_significance():
     """Some forecast points should be significant and others not."""
     base = make_2d_cube(
         np.zeros((20, 4)),
@@ -393,7 +393,7 @@ def test_bootstrap_significance_mixed_significance():
 
     cubes = iris.cube.CubeList([base, other])
 
-    out = bootstrap_significance(
+    out = bootstrap_significance_mean_difference(
         cubes,
         seed=0,
     )
