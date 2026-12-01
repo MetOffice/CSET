@@ -18,7 +18,7 @@ import iris
 import numpy as np
 from iris.cube import Cube
 
-from CSET.operators._utils import _split_base_and_other
+from CSET.operators._utils import split_base_and_other
 
 
 def bootstrap_significance(
@@ -67,7 +67,7 @@ def bootstrap_significance(
         tuple containing iris cubelists containing the values of the percentiles and mean,
     """
     # Split out model base and test cube.
-    base_cube, other_cubes = _split_base_and_other(cubes)
+    base_cube, other_cubes = split_base_and_other(cubes)
 
     sig_cubes = iris.cube.CubeList()
     if return_intervals:

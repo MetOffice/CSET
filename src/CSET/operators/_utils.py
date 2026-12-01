@@ -717,7 +717,7 @@ def _sort_cube_into_base_and_other(cubes: CubeList) -> tuple[Cube, CubeList]:
     return base, others
 
 
-def _split_base_and_other(cubes: CubeList):
+def split_base_and_other(cubes: CubeList):
     r"""Split the cube into base and other cubes.
 
     Split depends on whether there
