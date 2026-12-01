@@ -78,7 +78,7 @@ def test_bootstrap_significance_identical():
     )
 
     assert len(out) == 1
-    assert out[0].data == False
+    assert np.all(out[0].data) == False
 
 
 def test_bootstrap_significance_constant_offset():
@@ -99,7 +99,7 @@ def test_bootstrap_significance_constant_offset():
         seed=0,
     )
 
-    assert out[0].data == True
+    assert np.all(out[0].data) == True
 
 
 def test_bootstrap_significance_negative_offset():
@@ -120,7 +120,7 @@ def test_bootstrap_significance_negative_offset():
         seed=0,
     )
 
-    assert out[0].data
+    assert np.all(out[0].data) == True
 
 
 def test_bootstrap_significance_multiple_models():
@@ -153,8 +153,8 @@ def test_bootstrap_significance_multiple_models():
 
     assert len(sig) == 2
 
-    assert sig[0].data
-    assert not sig[1].data
+    assert np.all(sig[0].data) == True
+    assert np.all(sig[1].data) == False
 
 
 def test_bootstrap_significance_return_intervals():
