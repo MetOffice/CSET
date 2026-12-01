@@ -23,12 +23,7 @@ def load(conf: Config):
     """Yield recipes from the given workflow configuration."""
     # Load a list of model detail dictionaries.
     models = get_models(conf.asdict())
-    FEATURE_TYPES = [
-        "mean",
-        "max",
-        "size",
-        "effective_diameter",
-    ]
+    FEATURE_TYPES = ["mean", "max", "size", "effective_diameter"]
     # Runs the recipe generation only when cell tracking is enabled in rose configuration.
     if conf.RUN_CELL_TRACKING:
         # Reads the surface field from the configuration, such as the field used to identify tracked cells.
