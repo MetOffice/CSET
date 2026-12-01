@@ -24,13 +24,18 @@ def load(conf: Config):
     # Load a list of model detail dictionaries.
     models = get_models(conf.asdict())
     # Define the types of features to calculate for cell statistics such as size of cell, mean of cell value
+    #    FEATURE_TYPES = [
+    #        "feature_mean",
+    #        "feature_max",
+    #        "feature_size",
+    #        "feature_effective_diameter",
+    #    ]
     FEATURE_TYPES = [
-        "feature_mean",
-        "feature_max",
-        "feature_size",
-        "feature_effective_diameter",
+        "mean",
+        "max",
+        "size",
+        "effective_diameter",
     ]
-
     # Runs the recipe generation only when cell tracking is enabled in rose configuration.
     if conf.RUN_CELL_TRACKING:
         # Reads the surface field from the configuration, such as the field used to identify tracked cells.
@@ -47,7 +52,7 @@ def load(conf: Config):
                     recipe="generic_surface_cell_stats.yaml",
                     variables={
                         "VARNAME": field,
-                        "FEATURE_TYPE": ftype,
+                        "FEATURE_TYPE": f"feature_{ftype}",
                         "MODEL_NAME": [model["name"] for model in models],
                         "CELLTRACK_THRESHOLD": conf.CELLTRACK_THRESHOLD,
                         "CELLTRACK_MIN_SIZE": conf.CELLTRACK_MIN_SIZE,
