@@ -62,7 +62,7 @@ def bootstrap_significance(
     sig_cube : CubeList
         Boolean significance mask list of cubes for each model.
 
-    sig_vals : tuple[CubeList, CubeList, CubeList CubeList]
+    sig_vals : tuple[CubeList, CubeList, CubeList, CubeList]
         if return_intervals is True.
         tuple containing:
             sig_cubes: CubeList,
