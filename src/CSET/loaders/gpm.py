@@ -22,8 +22,8 @@ def load(conf: Config):
     # Surface (2D) fields for GPM rainfall.
     #
     if conf.GPM_OBS:
-        if conf.PRESET_SUBAREA_DOMAIN:
-            subarea_name = conf.PRESET_SUBAREA_DOMAIN_NAME
+        if conf.PRESET_GPM_DOMAIN:
+            subarea_name = conf.PRESET_GPM_DOMAIN_NAME
         else:
             subarea_name = conf.SUBAREA_NAME or ""
 
