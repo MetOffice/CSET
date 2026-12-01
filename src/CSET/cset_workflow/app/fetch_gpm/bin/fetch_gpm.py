@@ -40,7 +40,7 @@ GPM_MET_OFFICE = (
 )
 with open(GPM_MET_OFFICE, "rt") as file:
     GPM_ARCHIVE_PATH = json.load(file)["GPM_ARCHIVE_PATH"]
-GPM_DATA_PERIOD = timedelta(days=1)
+GPM_DATA_PERIOD = isodate.parse_duration("PT24H")
 GPM_PRESET_DOMAINS: dict[str, list[float]] = {
     "ukv": [48.0, 62.0, -14.0, 5.0],
 }
@@ -80,7 +80,6 @@ def fetch_gpm():
         GPM_DATA_PERIOD,
     )
     logger.info("Retrieving paths:\n%s", "\n".join(paths))
-
     if v["preset_gpm_domain"]:
         subarea_type = "realworld"
         subarea_extent = _get_preset_gpm_domain(v["preset_gpm_domain_name"])

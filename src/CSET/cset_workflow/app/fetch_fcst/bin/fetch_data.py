@@ -31,6 +31,7 @@ from typing import Literal, Self
 
 import iris
 import isodate
+from iris.cube import CubeList
 
 from CSET.operators.read import cutout_cubes_function
 
@@ -396,14 +397,15 @@ class SubsettingFilesystemFileRetriever(FilesystemFileRetriever):
         self.time_window = time_window
 
     def _has_subarea(self) -> bool:
+        """Check whether to perform a subarea cutout."""
         return self.subarea_type is not None and self.subarea_extent is not None
 
-    def _subset(self, cubes: iris.cube.CubeList) -> iris.cube.CubeList:
+    def _subset(self, cubes: CubeList) -> CubeList:
         """Trim cubes to the time window and cut out the subarea.
 
-        Returns an empty CubeList if no times fall in the window, which can
-        happen for files at the edges of a widened window. Raises if the
-        subarea cut leaves nothing, as that means the extent misses the data.
+        Returns an empty CubeList if no times are inside the window, which is
+        possible for files at the edges of a widened window. Raises if the
+        subarea cut leaves nothing left.
         """
         if self.time_window is not None:
             start, end = self.time_window
