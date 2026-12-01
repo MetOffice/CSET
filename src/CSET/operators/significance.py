@@ -80,7 +80,7 @@ def bootstrap_significance(
     # Check for silly vals.
     if not (0 <= lower_percentile < upper_percentile <= 100):
         raise ValueError(
-            "Percentiles must satisfy 0 <= lower_percentile < upper_percentile <= 100."
+            f"Percentiles must satisfy 0 <= lower_percentile < upper_percentile <= 100. Received lower percentile of {lower_percentile} and upper percentile of {upper_percentile}"
         )
 
     # Iterate over all test cubes
