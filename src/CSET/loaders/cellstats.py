@@ -23,13 +23,6 @@ def load(conf: Config):
     """Yield recipes from the given workflow configuration."""
     # Load a list of model detail dictionaries.
     models = get_models(conf.asdict())
-    # Define the types of features to calculate for cell statistics such as size of cell, mean of cell value
-    #    FEATURE_TYPES = [
-    #        "feature_mean",
-    #        "feature_max",
-    #        "feature_size",
-    #        "feature_effective_diameter",
-    #    ]
     FEATURE_TYPES = [
         "mean",
         "max",
