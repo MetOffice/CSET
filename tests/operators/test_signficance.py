@@ -59,6 +59,44 @@ def make_cube(data, is_base=False):
     )
 
 
+def make_2d_cube(data, is_base=False):
+    """Make a basic 2D cube.
+
+    Dimensions:
+        0: forecast_reference_time
+        1: forecast_period
+    """
+    attributes = {}
+
+    if is_base:
+        attributes["cset_comparison_base"] = 1
+
+    return Cube(
+        data,
+        long_name="test",
+        units="1",
+        dim_coords_and_dims=[
+            (
+                DimCoord(
+                    np.arange(data.shape[0]),
+                    long_name="forecast_reference_time",
+                    units="1",
+                ),
+                0,
+            ),
+            (
+                DimCoord(
+                    np.arange(data.shape[1]),
+                    long_name="forecast_period",
+                    units="1",
+                ),
+                1,
+            ),
+        ],
+        attributes=attributes,
+    )
+
+
 def test_bootstrap_significance_identical():
     """Identical cubes should not be significant."""
     base = make_cube(
@@ -230,7 +268,13 @@ def test_bootstrap_significance_shape_mismatch():
 
     cubes = iris.cube.CubeList([base, other])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"Input cubes must have identical shapes\. "
+            r"Base cube is \(20,\) and test cube is \(10,\)"
+        ),
+    ):
         bootstrap_significance(cubes)
 
 
@@ -254,7 +298,10 @@ def test_bootstrap_significance_missing_frt():
         ]
     )
 
-    with pytest.raises(iris.exceptions.CoordinateNotFoundError):
+    with pytest.raises(
+        iris.exceptions.CoordinateNotFoundError,
+        match=r"Expected to find exactly 1 \'forecast_reference_time\' coordinate, but found none.",
+    ):
         bootstrap_significance(cubes)
 
 
@@ -271,7 +318,10 @@ def test_bootstrap_significance_single_frt():
 
     cubes = iris.cube.CubeList([base, other])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=r"Need at least two forecast_reference_times\.",
+    ):
         bootstrap_significance(cubes)
 
 
@@ -288,7 +338,11 @@ def test_bootstrap_significance_invalid_percentiles():
 
     cubes = iris.cube.CubeList([base, other])
 
-    with pytest.raises(ValueError):
+    # Check partial match, as comparing exact values might cause future problems i.e 95 vs 95.0
+    with pytest.raises(
+        ValueError,
+        match=r"Percentiles must satisfy 0 <= lower_percentile < upper_percentile <= 100",
+    ):
         bootstrap_significance(
             cubes,
             lower_percentile=95,
@@ -324,3 +378,27 @@ def test_bootstrap_significance_attributes():
     assert cube.attributes["bootstrap_lower_percentile"] == 10
 
     assert cube.attributes["bootstrap_upper_percentile"] == 90
+
+
+def test_bootstrap_significance_mixed_significance():
+    """Some forecast points should be significant and others not."""
+    base = make_2d_cube(
+        np.zeros((20, 4)),
+        is_base=True,
+    )
+
+    other = make_2d_cube(
+        np.array([[5, 5, -1, -1], [5, 5, 1, -1], [5, 5, -1, 1], [5, 5, 1, 1]] * 5)
+    )
+
+    cubes = iris.cube.CubeList([base, other])
+
+    out = bootstrap_significance(
+        cubes,
+        seed=0,
+    )
+
+    np.testing.assert_array_equal(
+        out[0].data,
+        np.array([True, True, False, False]),
+    )
