@@ -33,7 +33,8 @@ def bootstrap_significance(
     Bootstrap significance test of the mean difference between models.
 
     Tests across forecast_reference_time, and test whether it is significantly different
-    to zero. Can handle multiple models to be compared against the base model.
+    to zero. Can handle multiple models to be compared against the base model. The resampling
+    is bootstrapped with replacement.
 
     Parameters
     ----------
