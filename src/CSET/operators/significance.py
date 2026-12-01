@@ -64,7 +64,15 @@ def bootstrap_significance(
 
     sig_vals : tuple of CubeLists
         if return_intervals is True.
-        tuple containing iris cubelists containing the values of the percentiles and mean,
+        tuple containing:
+            sig_cubes: iris.cube.CubeList,
+                Boolean significance list of cubes for each model.
+            lowerint_cubes,: iris.cube.CubeList,
+                The values of the lower percentiles.
+            upperint_cubes: iris.cube.CubeList,
+                The values of the upper percentiles.
+            mean_cubes: iris.cube.CubeList,
+                The mean values.
     """
     # Split out model base and test cube.
     base_cube, other_cubes = split_base_and_other(cubes)
