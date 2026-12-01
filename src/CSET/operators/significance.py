@@ -87,7 +87,9 @@ def bootstrap_significance(
     for test_cube in other_cubes:
         # Defensive checks to ensure same shape.
         if base_cube.shape != test_cube.shape:
-            raise ValueError("Input cubes must have identical shapes.")
+            raise ValueError(
+                f"Input cubes must have identical shapes. Base cube is {base_cube.shape} and test cube is {test_cube.shape}"
+            )
 
         # Check there is a forecast_reference_time present as a coord_dim.
         try:
