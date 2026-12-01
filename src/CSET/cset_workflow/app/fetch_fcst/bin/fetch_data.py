@@ -33,7 +33,7 @@ import iris
 import isodate
 from iris.cube import CubeList
 
-from CSET.operators.read import cutout_cubes_function
+from CSET.operators.read import cutout_cubes
 
 logging.basicConfig(
     level=os.getenv("LOGLEVEL", "INFO"),
@@ -416,7 +416,7 @@ class SubsettingFilesystemFileRetriever(FilesystemFileRetriever):
                 return cubes
 
         if self._has_subarea:
-            cubes = cutout_cubes_function(cubes, self.subarea_type, self.subarea_extent)
+            cubes = cutout_cubes(cubes, self.subarea_type, self.subarea_extent)
             if not cubes:
                 raise ValueError(
                     f"Subarea {self.subarea_extent} ({self.subarea_type}) "
