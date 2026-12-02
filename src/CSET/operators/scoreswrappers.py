@@ -192,7 +192,6 @@ def scores_correlation_pearsonr(
         )
 
         scores_cubelist.append(scores_cube)
-
     return scores_cubelist[0] if len(scores_cubelist) == 1 else scores_cubelist
 
 

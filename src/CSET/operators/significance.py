@@ -27,7 +27,7 @@ def bootstrap_significance_mean_difference(
     upper_percentile: float = 97.5,
     n_bootstrap: int = 10000,
     seed: int | None = None,
-    return_intervals: bool = False,
+    return_intervals: bool = True,
 ) -> CubeList | tuple[CubeList, CubeList, CubeList, CubeList]:
     """
     Bootstrap significance test of the mean difference between models.
