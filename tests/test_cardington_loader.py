@@ -110,6 +110,21 @@ def test_surface_pressure_metadata(monkeypatch):
     assert recipe.variables["UNITS"] == "hPa"
 
 
+def test_rainfall_recipe_metadata(monkeypatch):
+    """The catch-all Cardington switch yields rainfall as a rate conversion."""
+    recipes = _load_recipes(monkeypatch)
+
+    recipe = _find_recipe(
+        recipes,
+        "cardington_rainfall_single_point_time_series.yaml",
+    )
+
+    assert recipe.variables["OBS_VARNAME"] == "rainfall_amount"
+    assert recipe.variables["VARNAME"] == "surface_microphysical_rainfall_amount"
+    assert recipe.variables["PLOT_VARNAME"] == "rainfall rate"
+    assert recipe.model_ids == ["obs", "model"]
+
+
 def test_wind_recipe_variables(monkeypatch):
     """Wind recipes use the expected observation and calculated model names."""
     recipes = _load_recipes(monkeypatch)
