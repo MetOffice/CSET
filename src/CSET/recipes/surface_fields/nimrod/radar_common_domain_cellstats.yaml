@@ -1,5 +1,5 @@
 category: Surface Spatial Plot
-title: "Cell stats $MODEL_VARNAME\n $TITLE_STRING common domain model and Nimrod radar"
+title: "$FEATURE_TYPE $MODEL_VARNAME Threshold $CELLTRACK_THRESHOLD (under_threshold = $CELLTRACK_UNDER_THRESHOLD)\n $TITLE_STRING common domain model and Nimrod radar"
 description: |
   Creates cell statistics of the model rainfall rate and
   the observed radar rainfall accumulation.
