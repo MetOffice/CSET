@@ -262,45 +262,41 @@ def load(conf: Config):
                     )
 
         # Net downwelling radiative flux.
-        if conf.CARDINGTON_NET_DOWNWELLING_RADIATIVE_FLUX_SINGLE_POINT_TIME_SERIES:
-            flux_types = [
-                (
-                    "shortwave",
-                    "swrad_downwelling",
-                    "swrad_upwelling",
-                ),
-                (
-                    "longwave",
-                    "lwrad_downwelling",
-                    "lwrad_upwelling",
-                ),
-            ]
-            for flux_name, card_dn, card_up in flux_types:
-                yield make_recipe(
-                    recipe=(
-                        "cardington_net_downwelling_radiative_flux_time_series.yaml"
-                    ),
-                    variables={
-                        "OBS_DN": card_dn,
-                        "OBS_UP": card_up,
-                        "VARNAME": (f"surface_net_downward_{flux_name}_flux"),
-                        "PLOT_VARNAME": flux_name,
-                        "OBS_HEIGHT": "4",
-                    },
-                )
-
-        # Total net radiative flux.
-        if conf.CARDINGTON_TOTAL_NET_RADIATIVE_FLUX_SINGLE_POINT_TIME_SERIES:
+        flux_types = [
+            (
+                "shortwave",
+                "swrad_downwelling",
+                "swrad_upwelling",
+            ),
+            (
+                "longwave",
+                "lwrad_downwelling",
+                "lwrad_upwelling",
+            ),
+        ]
+        for flux_name, card_dn, card_up in flux_types:
             yield make_recipe(
-                recipe=("cardington_total_net_radiative_flux_time_series.yaml"),
+                recipe=("cardington_net_downwelling_radiative_flux_time_series.yaml"),
                 variables={
-                    "OBS_SW_DN": "swrad_downwelling",
-                    "OBS_SW_UP": "swrad_upwelling",
-                    "OBS_LW_DN": "lwrad_downwelling",
-                    "OBS_LW_UP": "lwrad_upwelling",
-                    "MODEL_SW": "surface_net_downward_shortwave_flux",
-                    "MODEL_LW": "surface_net_downward_longwave_flux",
-                    "PLOT_VARNAME": "net_radiative_flux",
+                    "OBS_DN": card_dn,
+                    "OBS_UP": card_up,
+                    "VARNAME": (f"surface_net_downward_{flux_name}_flux"),
+                    "PLOT_VARNAME": flux_name,
                     "OBS_HEIGHT": "4",
                 },
             )
+
+        # Total net radiative flux.
+        yield make_recipe(
+            recipe=("cardington_total_net_radiative_flux_time_series.yaml"),
+            variables={
+                "OBS_SW_DN": "swrad_downwelling",
+                "OBS_SW_UP": "swrad_upwelling",
+                "OBS_LW_DN": "lwrad_downwelling",
+                "OBS_LW_UP": "lwrad_upwelling",
+                "MODEL_SW": "surface_net_downward_shortwave_flux",
+                "MODEL_LW": "surface_net_downward_longwave_flux",
+                "PLOT_VARNAME": "net_radiative_flux",
+                "OBS_HEIGHT": "4",
+            },
+        )

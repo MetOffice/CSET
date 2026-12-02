@@ -42,7 +42,7 @@ __all__ = [
     "cardington",
     "cellstats",
     "histograms",
-    "observations".
+    "observations",
     "power_spectrum",
     "profiles",
     "qq",

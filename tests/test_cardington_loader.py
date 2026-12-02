@@ -30,8 +30,6 @@ def _load_recipes(monkeypatch, **config):
 
     variables = {
         "CARDINGTON_SINGLE_POINT_TIME_SERIES": True,
-        "CARDINGTON_NET_DOWNWELLING_RADIATIVE_FLUX_SINGLE_POINT_TIME_SERIES": True,
-        "CARDINGTON_TOTAL_NET_RADIATIVE_FLUX_SINGLE_POINT_TIME_SERIES": True,
         **config,
     }
 
