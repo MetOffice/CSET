@@ -19,6 +19,8 @@ xkm rather than 5km. Recipes are loaded so that output plots all use
 5km for labelling the Nimrod 5km gridded data.
 """
 
+import itertools
+
 from CSET.recipes import Config, RawRecipe, get_models
 
 
@@ -319,3 +321,55 @@ def load(conf: Config):
             model_ids=names_ids["combined_ids"],
             aggregation=False,
         )
+
+    # Cell statistics sequence rainfall using common domain between
+    # model and Nimrod radar observations.
+
+    FEATURE_TYPES = ["mean", "max", "size", "effective_diameter"]
+
+    if (
+        conf.NIMROD_RADAR_OBS
+        and conf.PROCESS_RADAR_CELLSTATS
+        and (len(accum_radars) > 0)
+    ):
+        names_ids = _model_and_radar_names_ids(models, accum_radars)
+        for sequence, title in (
+            ("time", "sequence plots"),
+            ("realization", "case study"),
+        ):
+            field = conf.CELLTRACK_SURFACE_FIELD
+            for (ftype,) in itertools.product(FEATURE_TYPES):
+                # Finds the feature’s position in FEATURE_TYPES. This position corresponds to the matching entry in CALCULATE_CELLSTATS_OPTIONS
+                index = FEATURE_TYPES.index(ftype)
+                # Retrieves the configuration flags from the configuration determining which statistics should be calculated
+                features = conf.CALCULATE_CELLSTATS_OPTIONS_NIMROD
+                # Checks that a flag exists at this position and is enabled. This prevents index errors if the options list is shorter
+                if len(features) > index and features[index]:
+                    yield RawRecipe(
+                        recipe="radar_common_domain_cellstats.yaml",
+                        variables={
+                            "MODEL_VARNAME": field,
+                            "RADAR_VARNAME": "Hourly rain accumulation",
+                            "RADAR_WTS_VARNAME": "Hourly wts accumulation",
+                            "ALL_LABEL": names_ids["combined_names"],
+                            "SEQUENCE": sequence,
+                            "FEATURE_TYPE": f"feature_{ftype}",
+                            "CELLTRACK_THRESHOLD_NIMROD": conf.CELLTRACK_THRESHOLD_NIMROD,
+                            "CELLTRACK_MIN_SIZE_NIMROD": conf.CELLTRACK_MIN_SIZE_NIMROD,
+                            "CELLTRACK_UNDER_THRESHOLD_NIMROD": conf.CELLTRACK_UNDER_THRESHOLD_NIMROD,
+                            "OUTPUTS": "all",
+                            "BOUNDARY_MARGIN": boundary_margin,
+                            "TITLE_STRING": title,
+                            "SUBAREA_TYPE": conf.SUBAREA_TYPE
+                            if conf.SELECT_SUBAREA
+                            else None,
+                            "SUBAREA_EXTENT": conf.SUBAREA_EXTENT
+                            if conf.SELECT_SUBAREA
+                            else None,
+                            "SUBAREA_NAME": conf.SUBAREA_NAME
+                            if conf.SELECT_SUBAREA
+                            else "",
+                        },
+                        model_ids=names_ids["combined_ids"],
+                        aggregation=False,
+                    )
