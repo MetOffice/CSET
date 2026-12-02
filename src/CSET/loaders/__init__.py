@@ -24,6 +24,7 @@ from CSET.loaders import (
     cardington,
     cellstats,
     histograms,
+    observations,
     power_spectrum,
     profiles,
     qq,
@@ -41,6 +42,7 @@ __all__ = [
     "cardington",
     "cellstats",
     "histograms",
+    "observations".
     "power_spectrum",
     "profiles",
     "qq",
