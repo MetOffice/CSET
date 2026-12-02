@@ -114,6 +114,16 @@ def load(conf: Config):
                 },
             )
 
+        # Surface rainfall.
+        yield make_recipe(
+            recipe="cardington_rainfall_single_point_time_series.yaml",
+            variables={
+                "OBS_VARNAME": "rainfall_amount",
+                "VARNAME": "surface_microphysical_rainfall_amount",
+                "PLOT_VARNAME": "rainfall rate",
+            },
+        )
+
         # Wind speed and direction.
         fields = [
             ("wind_speed", "wind_speed_vector", [2, 10, 25, 50]),
