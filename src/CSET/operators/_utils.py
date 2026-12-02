@@ -736,7 +736,9 @@ def split_base_and_other(cubes: CubeList):
         A tuple containing a base cube, and other cube/cubelist.
 
     """
-    obs_cube = [cb for cb in cubes if "observed" in (cb.long_name or "")]
+    obs_cube = [
+        cb for cb in cubes if (cb.long_name or "").lower().startswith("observed")
+    ]
     if obs_cube:
         if len(obs_cube) > 1:
             raise ValueError(

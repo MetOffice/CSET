@@ -27,7 +27,7 @@ def bootstrap_significance(
     upper_percentile: float = 95,
     n_bootstrap: int = 10000,
     seed: int | None = None,
-    return_intervals: bool = False,
+    return_intervals: bool = True,
 ) -> CubeList | tuple[CubeList, CubeList, CubeList, CubeList]:
     """
     Bootstrap significance test of the mean difference between models.
@@ -180,7 +180,7 @@ def bootstrap_significance(
             dim_coords_and_dims.append((coord.copy(), new_dim))
 
         # Add attributes
-        attributes = base_cube.attributes.copy()
+        attributes = test_cube.attributes.copy()
 
         # Could be useful for later plotting (legend for error bars).
         attributes.update(

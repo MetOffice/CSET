@@ -218,10 +218,18 @@ def read_cubes(
 
     # Split out first model's cubes and mark it as the base for comparisons.
     cubes = next(model_cubes)
+    obs_cubes = iris.cube.CubeList()
+    # If the first group is observations, hold it back and use the next model as the base.
+    if cubes[0].attributes.get("model_name", "").upper() == "OBS":
+        obs_cubes = cubes
+        cubes = next(model_cubes)
+
     for cube in cubes:
         # Use 1 to indicate True, as booleans can't be saved in NetCDF attributes.
         cube.attributes["cset_comparison_base"] = 1
-    # Load the rest of the models.
+
+    # Add the obs cubes back, along with the remaining models.
+    cubes.extend(obs_cubes)
     cubes.extend(itertools.chain.from_iterable(model_cubes))
 
     # Enable different point-based observation sources to be concatenated.
