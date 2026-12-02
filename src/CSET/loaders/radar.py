@@ -337,7 +337,7 @@ def load(conf: Config):
             ("time", "sequence plots"),
             ("realization", "case study"),
         ):
-            field = conf.CELLTRACK_SURFACE_FIELD
+            field = conf.CELLTRACK_SURFACE_FIELD_NIMROD
             for (ftype,) in itertools.product(FEATURE_TYPES):
                 # Finds the feature’s position in FEATURE_TYPES. This position corresponds to the matching entry in CALCULATE_CELLSTATS_OPTIONS
                 index = FEATURE_TYPES.index(ftype)
