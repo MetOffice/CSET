@@ -1581,7 +1581,7 @@ def _plot_and_save_histogram_series(
             bins = np.linspace(0, 500, 51)
         elif "feature_effective_diameter" in cube.long_name:
             # TODO: use grid_spacing attribute in cubes to find min bin size
-            # for effective radius, rather than being hard coded
+            # for effective diameter, rather than being hard coded
             # Modified from RMED toolbox
             bins = 10 ** (np.arange(0, 5.28, 0.12))
             bins = np.insert(bins, 0, 0)

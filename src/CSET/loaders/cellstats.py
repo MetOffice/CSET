@@ -39,9 +39,10 @@ def load(conf: Config):
             # Checks that a flag exists at this position and is enabled. This prevents index errors if the options list is shorter
             if len(features) > index and features[index]:
                 yield RawRecipe(
-                    recipe=f"generic_surface_cell_stats_{ftype}_all.yaml",
+                    recipe="generic_surface_cell_stats.yaml",
                     variables={
                         "VARNAME": field,
+                        "FEATURE_TYPE": f"feature_{ftype}",
                         "MODEL_NAME": [model["name"] for model in models],
                         "CELLTRACK_THRESHOLD": conf.CELLTRACK_THRESHOLD,
                         "CELLTRACK_MIN_SIZE": conf.CELLTRACK_MIN_SIZE,
