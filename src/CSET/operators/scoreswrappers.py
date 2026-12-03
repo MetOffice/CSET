@@ -662,6 +662,9 @@ def _make_scores_cube(
     if not base.long_name or not "observed" in base.long_name:
         base, other = _process_cubes_for_verification(base, other)
 
+    base.data = np.ma.masked_invalid(base.data)
+    other.data = np.ma.masked_invalid(other.data)
+
     other_xr = xr.DataArray.from_iris(other)
     base_xr = xr.DataArray.from_iris(base)
     preserve_dims = _resolve_preserve_dims(other, other_xr, preserved_coordinates)
