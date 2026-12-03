@@ -23,8 +23,8 @@ from CSET.operators._utils import split_base_and_other
 
 def bootstrap_significance_mean_difference(
     cubes: CubeList,
-    lower_percentile: float = 5,
-    upper_percentile: float = 95,
+    lower_percentile: float = 2.5,
+    upper_percentile: float = 97.5,
     n_bootstrap: int = 10000,
     seed: int | None = None,
     return_intervals: bool = False,
@@ -58,7 +58,7 @@ def bootstrap_significance_mean_difference(
         Lower confidence interval percentile. Defaults to the 5th percentile.
 
     upper_percentile : float
-        Upper confidence interval percentile. Defaults to the 95th percentile.
+        Upper confidence interval percentile. Defaults to the 97.5th percentile.
 
     n_bootstrap : int
         Number of bootstrap resamples. Defaults to 10000.
