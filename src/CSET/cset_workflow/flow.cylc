@@ -212,8 +212,8 @@ final cycle point = {{CSET_TRIAL_END_DATE}}
         ROSE_APP_COMMAND_KEY = "fetchgpm"
         PRESET_GPM_DOMAIN = {{PRESET_GPM_DOMAIN}}
         PRESET_GPM_DOMAIN_NAME = {{PRESET_GPM_DOMAIN_NAME | default("")}}
-        SUBAREA_EXTENT = {{SUBAREA_EXTENT | default("")}}
-        SUBAREA_TYPE = {{SUBAREA_TYPE}}
+        SUBAREA_EXTENT = {{SUBAREA_EXTENT if SELECT_SUBAREA else ""}}
+        SUBAREA_TYPE = {{SUBAREA_TYPE if SELECT_SUBAREA else ""}}
     {% endif %}
 
     [[housekeeping]]
