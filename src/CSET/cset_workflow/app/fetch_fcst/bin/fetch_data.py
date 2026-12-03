@@ -212,7 +212,7 @@ def _get_needed_environment_variables_obs() -> dict:
 
 
 def _template_file_path(
-    raw_path: str,
+    raw_path: str | Path,
     date_type: Literal["validity", "initiation"],
     data_time: datetime,
     forecast_length: timedelta,
@@ -440,7 +440,6 @@ class SubsettingFilesystemFileRetriever(FilesystemFileRetriever):
         """
         if self.time_window is None and not self._has_subarea():
             return super().get_file(file_path, output_dir)
-
         file_paths = glob.glob(os.path.expanduser(file_path))
         if not file_paths:
             logger.warning("file_path does not match any files: %s", file_path)

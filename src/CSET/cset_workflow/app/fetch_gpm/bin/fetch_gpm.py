@@ -95,7 +95,8 @@ def fetch_gpm():
     retriever = SubsettingFilesystemFileRetriever(
         subarea_type, subarea_extent, time_bounds
     )
-    any_files_found = any(retriever.get_file(p, cycle_data_dir) for p in paths)
+    files_found = [retriever.get_file(p, cycle_data_dir) for p in paths]
+    any_files_found = any(files_found)
     if not any_files_found:
         raise FileNotFoundError("No GPM files found!")
 
@@ -141,18 +142,28 @@ def _get_preset_gpm_domain(domain: Literal["ukv"]) -> list[float]:
         ) from None
 
 
-def _add_forecast_coords(cube: Cube, forecast_reference_time: datetime) -> None:
-    """Add forecast_period and forecast_reference_time coords, in place."""
+def _round_up_to_half_hour(values: np.ndarray) -> np.ndarray:
+    """Round values in hours up to the next half hour (tolerant of float noise)."""
+    return np.ceil(np.asarray(values) * 2 - 1e-6) / 2
+
+
+def _add_forecast_time_coords(cube: Cube, forecast_reference_time: datetime) -> None:
+    """Round time up to the next half hour and add forecast_period and forecast_reference_time coords, in place."""
     # Work in hours so forecast_period comes out in hours directly.
     time = cube.coord("time").copy()
     time.convert_units(
         cf_units.Unit("hours since 1970-01-01 00:00:00", calendar=time.units.calendar)
     )
-    # Round to next half hour
-    time.points = np.ceil(time.points * 2 - 1e-6) / 2
+    time.points = _round_up_to_half_hour(time.points)
     if time.has_bounds():
-        time.bounds = np.ceil(time.bounds * 2 - 1e-6) / 2
-    frt_hours = time.units.date2num(forecast_reference_time)
+        time.bounds = _round_up_to_half_hour(time.bounds)
+
+    # Put the rounded time back on the cube so it agrees with forecast_period.
+    cube.replace_coord(time)
+
+    frt_hours = float(
+        _round_up_to_half_hour(time.units.date2num(forecast_reference_time))
+    )
 
     cube.add_aux_coord(
         AuxCoord(
@@ -200,7 +211,7 @@ def _combine_gpm_cubes(cubes: CubeList, forecast_reference_time: datetime) -> Cu
 
     cube = cubes.concatenate_cube()
 
-    _add_forecast_coords(cube, forecast_reference_time)
+    _add_forecast_time_coords(cube, forecast_reference_time)
     return cube
 
 
