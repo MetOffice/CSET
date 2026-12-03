@@ -382,8 +382,6 @@ class SubsettingFilesystemFileRetriever(FilesystemFileRetriever):
     wasteful. Cubes are trimmed to a time window and/or cut to a subarea
     before being written to the output directory. If neither is given, files
     are symlinked as in FilesystemFileRetriever.
-
-    Not thread safe: netCDF/HDF5 I/O must not be run from parallel threads.
     """
 
     def __init__(
