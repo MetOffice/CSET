@@ -20,7 +20,10 @@ import iris
 import iris.coords
 import iris.cube
 import iris.util
+import matplotlib.pyplot as plt
 import numpy as np
+import simpletrack.analysis as st_analysis
+from simpletrack.filter import InitFilter, NonInteractionFilter
 from simpletrack.frame import Timeline
 from simpletrack.track import Tracker
 
@@ -38,7 +41,8 @@ def track(
     tracking_nbhood: int = 5,
     overlap_threshold: float = 0.3,
     save_data: bool = False,
-):
+    _return_timeline: bool = False,
+) -> iris.cube.CubeList | tuple[iris.cube.CubeList, Timeline]:
     """Track features between subsequent timesteps.
 
     Parameters
@@ -70,6 +74,11 @@ def track(
     save_data: bool, optional
         If set to True, all tracking data is saved to disk for further analysis (including csv
         and txt files containing feature properties that are not returned in output cubes).
+        Default is False.
+    _return_timeline: bool, optional
+        If set to True, the Simple-Track Timeline object is returned in
+        addition to the output cubes. This is useful for other operators, not usually useful
+        for end users.
         Default is False.
 
     Returns
@@ -195,6 +204,8 @@ def track(
         tracking_cube.attributes["max_value"] = np.ma.max(tracking_data)
         tracking_cubelist.append(tracking_cube)
 
+    if _return_timeline:
+        return tracking_cubelist, timeline
     return tracking_cubelist
 
 
@@ -343,6 +354,89 @@ def cell_stats(
         )
 
     return cell_stats_cubelist
+
+
+def plot_feature_aggregate_phase_space(
+    cubes: iris.cube.Cube | iris.cube.CubeList,
+    x_axis: str = "get_size",
+    y_axis: str = "mean",
+    new_features_only: bool = True,
+    feature_aggregate: str = "mean",
+    lifetime_window: int = 10,
+    **tracking_kwargs,
+):
+    """Test docstring."""
+    # TODO: make plot produce different colour for different inputs
+    # TODO: support list input for lifetime_window (e.g., to account for different timesteps in models or radar)
+    fig, ax = plt.subplots(figsize=(8, 8))
+
+    if isinstance(cubes, iris.cube.Cube):
+        cubes = [cubes]
+
+    # Setup filters for new features only if requested
+    if new_features_only:
+        init_filter = InitFilter(boundary_buffer=10)
+        non_interaction_filter = NonInteractionFilter(lifetime_window=lifetime_window)
+
+    for cube in cubes:
+        # First, run tracking on cubes to get Timeline object
+        __, timeline = track(cube, _return_timeline=True, **tracking_kwargs)
+
+        # Restrict to new feature only using sequence of filters
+        if new_features_only:
+            timeline = init_filter.apply(timeline)
+            timeline = non_interaction_filter.apply(timeline)
+
+        # Simple-Track function handles most of the plotting
+        st_analysis.plot_lifetime_phase_space(
+            timeline=timeline,
+            x_property=x_axis,
+            y_property=y_axis,
+            feature_aggregate=feature_aggregate,
+            lifetime_window=lifetime_window,
+            axis=ax,
+        )
+
+    ax.legend()
+    plt.savefig(f"feature_aggregate_phase_space_{x_axis}_{y_axis}.png", dpi=300)
+
+
+def plot_feature_distributions(
+    cubes: iris.cube.Cube | iris.cube.CubeList,
+    property: str = "get_size",
+    bins: int = "default",
+    normalise: bool = True,
+    **tracking_kwargs,
+):
+    """Test docstring."""
+    # TODO: get labels from input cube names
+    fig, ax = plt.subplots(figsize=(10, 8))
+
+    if bins == "default":
+        # TODO: Hardcode for now, in future, limit maximum to max within all timelines
+        bins = np.array(
+            [0, 10, 25, 50, 100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600]
+        )
+
+    if isinstance(cubes, iris.cube.Cube):
+        cubes = [cubes]
+
+    timelines = []
+    for cube in cubes:
+        # First, run tracking on cubes to get Timeline object
+        __, timeline = track(cube, _return_timeline=True, **tracking_kwargs)
+        timelines.append(timeline)
+
+    # Simple-Track function handles most of the plotting
+    st_analysis.plot_feature_distributions(
+        timeline=timelines,
+        feature_property=property,
+        bins=bins,
+        normalise=normalise,
+        axis=ax,
+    )
+
+    plt.savefig(f"feature_distributions_{property}.png", dpi=300)
 
 
 def _check_uniform_grid(cube: iris.cube.Cube) -> bool:
