@@ -1621,7 +1621,7 @@ def test_probe_variables_no_long_names(tmp_path):
 
 def test_extract_projected_latlon_cuts_out_subarea(mercator_cube):
     """A box inside the domain returns a smaller cube on the same grid."""
-    result = read.extract_projected_latlon(
+    result = read._extract_projected_latlon(
         mercator_cube, lats=(51.0, 52.0), lons=(-3.0, -1.0)
     )
 
