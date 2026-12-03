@@ -1635,6 +1635,6 @@ def test_extract_projected_latlon_cuts_out_subarea(mercator_cube):
 def test_extract_projected_latlon_outside_domain_raises(mercator_cube):
     """A box with no grid points in it raises a ValueError."""
     with pytest.raises(ValueError, match="Region cutout error"):
-        read.extract_projected_latlon(
+        read._extract_projected_latlon(
             mercator_cube, lats=(10.0, 11.0), lons=(100.0, 101.0)
         )
