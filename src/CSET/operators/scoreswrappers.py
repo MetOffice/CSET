@@ -34,6 +34,7 @@ from CSET.operators._utils import (
     ensure_common_time_points,
     fully_equalise_attributes,
     get_cube_yxcoordname,
+    split_base_and_other,
 )
 from CSET.operators.constraints import (
     generate_realization_constraint,
@@ -75,7 +76,7 @@ def scores_rmse(
         A cubelist containing the RMSE between the base and other cube.
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(base, other, "rmse", preserved_coordinates)
@@ -111,7 +112,7 @@ def scores_mae(
         A cubelist containing the MAE between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(base, other, "mae", preserved_coordinates)
@@ -146,7 +147,7 @@ def scores_additive_bias(
         A cubelist containing the ME between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(
@@ -184,7 +185,7 @@ def scores_correlation_pearsonr(
         A cubelist containing the PC between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(
@@ -713,64 +714,6 @@ def _fix_spatial_coord(base_cube: Cube, scores_cube: Cube):
             scores_cube.coord(xy_name).coord_system = base_cube.coord(
                 xy_name
             ).coord_system
-
-
-def _sort_cube_into_base_and_other(cubes: CubeList) -> tuple[Cube, CubeList]:
-    r"""Sorts cube into base and other models.
-
-    Parameters
-    ----------
-    cubes: iris.cube.CubeList
-        A CubeList of multiple cubes.  One base cube and other model cubes.
-
-    Returns
-    -------
-    base: iris.cube.Cube
-        The cube from the "analysis" or observed cube in the same format as the other model.
-    others: iris.cube.CubeList
-        The cube list of containing the cube(s) from the model in the same format as the base model.
-
-    """
-    base: Cube = cubes.extract_cube(iris.AttributeConstraint(cset_comparison_base=1))
-    others: CubeList = cubes.extract(
-        iris.Constraint(
-            cube_func=lambda cube: "cset_comparison_base" not in cube.attributes
-        )
-    )
-
-    return base, others
-
-
-def _split_base_and_other(cubes: CubeList):
-    r"""Split the cube into base and other cubes.
-
-    Split depends on whether there
-    is an observed cube in the cubes.  If there is an observed cube,
-    then 'base' is the observed cube, if not then 'base' is the comparison
-    model cube.
-
-    Parameters
-    ----------
-    cubes: iris.cube.CubeList
-        Cubes to split into base and other cubes.
-
-    Returns
-    -------
-    tuple
-        A tuple containing a base cube, and other cube/cubelist.
-
-    """
-    obs_cube = [cb for cb in cubes if "observed" in (cb.long_name or "")]
-    if obs_cube:
-        if len(obs_cube) > 1:
-            raise ValueError(
-                f"Expected exactly one 'observed' cube, found {len(obs_cube)}"
-            )
-        base = obs_cube[0]
-        others = CubeList(cb for cb in cubes if cb is not base)
-        return base, others
-
-    return _sort_cube_into_base_and_other(cubes)
 
 
 def _ensure_increasing_pressure_coordinates(cubes: CubeList) -> CubeList:
