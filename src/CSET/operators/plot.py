@@ -35,7 +35,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 from cartopy.mpl.geoaxes import GeoAxes
-from iris.cube import Cube
+from iris.cube import Cube, CubeList
 from markdown_it import MarkdownIt
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 
@@ -3756,3 +3756,91 @@ def _plot_and_save_postage_stamps_in_single_plot_power_spectrum_series(
 
     # Save plot.
     _save_close_figure(fig, "power spectra postage stamp", filename)
+
+
+def plot_line_series_with_error_bars(
+    cubes=tuple[CubeList, CubeList, CubeList, CubeList],
+    filename: str | None = None,
+    series_coordinate: str = "time",
+    sequence_coordinate: str = "time",
+    single_plot: bool = False,
+    **kwargs,
+) -> tuple[CubeList, CubeList, CubeList, CubeList]:
+    # TODO FIX THIS DOC STRING
+    """Plot a line plot for the specified coordinate.
+
+    The Cube or CubeList must be 1D.
+
+    Parameters
+    ----------
+    iris.cube | iris.cube.CubeList
+        Cube or CubeList of the data to plot. The individual cubes should have a single dimension.
+        The cubes should cover the same phenomenon i.e. all cubes contain temperature data.
+        We do not support different data such as temperature and humidity in the same CubeList for plotting.
+    filename: str, optional
+        Name of the plot to write, used as a prefix for plot sequences. Defaults
+        to the recipe name.
+    series_coordinate: str, optional
+        Coordinate about which to make a series. Defaults to ``"time"``. This
+        coordinate must exist in the cube.
+
+    Returns
+    -------
+    iris.cube.Cube | iris.cube.CubeList
+        The original Cube or CubeList (so further operations can be applied).
+
+    Raises
+    ------
+    ValueError
+        If the cubes don't have the right dimensions.
+    TypeError
+        If the cube isn't a Cube or CubeList.
+    """
+    sig_cubes, lowerint_cubes, upperint_cubes, mean_cubes = cubes
+    # Ensure we have a name for the plot file.
+    recipe_title = get_recipe_metadata().get("title", mean_cubes[0].name())
+
+    num_models = get_num_models(mean_cubes)
+
+    validate_cube_shape(mean_cubes, num_models)
+    validate_cube_shape(upperint_cubes, num_models)
+    validate_cube_shape(lowerint_cubes, num_models)
+
+    # Iterate over all cubes and extract coordinate to plot.
+    cubes = iris.cube.CubeList(iter_maybe(mean_cubes))
+
+    coords = []
+    for model_cube in cubes:
+        try:
+            coords.append(model_cube.coord(series_coordinate))
+        except iris.exceptions.CoordinateNotFoundError as err:
+            raise ValueError(
+                f"Cube must have a {series_coordinate} coordinate."
+            ) from err
+        # Count cube dimensions and exclude realization and
+        # forecast_reference_time if they exist.
+        ndim = model_cube.ndim
+
+        if ndim > 2:
+            raise ValueError(
+                "Cube must be 1D or 2D (excluding any realization or forecast_reference_time dimensions)."
+            )
+
+    nplot = 1
+    seq_coord = coords[0]
+    plot_title, plot_filename = _set_title_and_filename(
+        seq_coord, nplot, recipe_title, filename
+    )
+
+    int_cubes = (lowerint_cubes, upperint_cubes)
+    _plot_and_save_line_series(
+        cubes, coords, "realization", plot_filename, plot_title, int_cubes=int_cubes
+    )
+
+    # append plot to list of plots
+    complete_plot_index = _append_to_plot_index([plot_filename])
+
+    # Make a page to display the plots.
+    _make_plot_html_page(complete_plot_index)
+
+    return cubes

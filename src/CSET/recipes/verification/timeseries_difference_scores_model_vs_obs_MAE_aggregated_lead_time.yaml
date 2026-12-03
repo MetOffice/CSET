@@ -63,7 +63,7 @@ steps:
 
   - operator: significance.bootstrap_significance
 
-  - operator: plot.plot_line_series
+  - operator: plot.plot_line_series_with_error_bars
     series_coordinate: "forecast_period"
 
   - operator: write.write_cube_to_nc
