@@ -192,7 +192,7 @@ def bootstrap_significance_mean_difference(
             dim_coords_and_dims.append((coord.copy(), new_dim))
 
         # Add attributes
-        attributes = base_cube.attributes.copy()
+        attributes = test_cube.attributes.copy()
 
         # Could be useful for later plotting (legend for error bars).
         attributes.update(
