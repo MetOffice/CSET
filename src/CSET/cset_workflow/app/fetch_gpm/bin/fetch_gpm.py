@@ -1,4 +1,4 @@
-#! /usr/bin/env python3
+#!/usr/bin/env python3
 
 """Retrieve Global Precipitation Measurement (GPM) observations. Specific to the Met Office."""
 
@@ -13,6 +13,7 @@ from typing import Literal
 import cf_units
 import iris
 import isodate
+import numpy as np
 from iris.coords import AuxCoord
 from iris.cube import Cube, CubeList
 
@@ -35,11 +36,15 @@ As of November 2026 the archive holds GPM V07 data
 from 1998-01-01 to 2025-09-30 inclusive.
 """
 
-GPM_MET_OFFICE = (
+GPM_PATH_MET_OFFICE = (
     Path(__file__).parent.parent / "file" / "restricted_gpm_met_office.json"
 )
-with open(GPM_MET_OFFICE, "rt") as file:
-    GPM_ARCHIVE_PATH = json.load(file)["GPM_ARCHIVE_PATH"]
+
+GPM_FILE_NAME_TEMPLATE = "gpm_imerg_production_V07B_%Y%m%d.nc"
+with open(GPM_PATH_MET_OFFICE, "rt") as file:
+    GPM_ARCHIVE_DIR = json.load(file)["GPM_ARCHIVE_DIR"]
+
+GPM_ARCHIVE_PATH = Path(GPM_ARCHIVE_DIR) / GPM_FILE_NAME_TEMPLATE
 GPM_DATA_PERIOD = isodate.parse_duration("PT24H")
 GPM_PRESET_DOMAINS: dict[str, list[float]] = {
     "ukv": [48.0, 62.0, -14.0, 5.0],
@@ -143,6 +148,10 @@ def _add_forecast_coords(cube: Cube, forecast_reference_time: datetime) -> None:
     time.convert_units(
         cf_units.Unit("hours since 1970-01-01 00:00:00", calendar=time.units.calendar)
     )
+    # Round to next half hour
+    time.points = np.ceil(time.points * 2 - 1e-6) / 2
+    if time.has_bounds():
+        time.bounds = np.ceil(time.bounds * 2 - 1e-6) / 2
     frt_hours = time.units.date2num(forecast_reference_time)
 
     cube.add_aux_coord(
@@ -188,6 +197,7 @@ def _combine_gpm_cubes(cubes: CubeList, forecast_reference_time: datetime) -> Cu
     )
 
     iris.util.equalise_attributes(cubes)
+
     cube = cubes.concatenate_cube()
 
     _add_forecast_coords(cube, forecast_reference_time)
