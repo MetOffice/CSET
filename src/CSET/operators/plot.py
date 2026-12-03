@@ -1546,7 +1546,7 @@ def _plot_and_save_histogram_series(
 
     # Set default that histograms will produce probability density function
     # at each bin (integral over range sums to 1).
-    if "feature" in cubes[0].long_name:
+    if cubes[0].long_name and "feature" in cubes[0].long_name:
         density = False
     else:
         density = True
@@ -1577,9 +1577,9 @@ def _plot_and_save_histogram_series(
             ax.set_xscale("log")
         elif "lightning" in title:
             bins = [0, 1, 2, 3, 4, 5]
-        elif "feature_size" in cube.long_name:
+        elif cubes[0].long_name and "feature_size" in cube.long_name:
             bins = np.linspace(0, 500, 51)
-        elif "feature_effective_diameter" in cube.long_name:
+        elif cubes[0].long_name and "feature_effective_diameter" in cube.long_name:
             # TODO: use grid_spacing attribute in cubes to find min bin size
             # for effective diameter, rather than being hard coded
             # Modified from RMED toolbox
@@ -1587,7 +1587,9 @@ def _plot_and_save_histogram_series(
             bins = np.insert(bins, 0, 0)
             vmin = bins[1]
             vmax = bins[-1]
-        elif "feature_mean" in cube.long_name or "feature_max" in cube.long_name:
+        elif cubes[0].long_name and (
+            "feature_mean" in cube.long_name or "feature_max" in cube.long_name
+        ):
             # From RMED toolbox
             bins = 10 ** (np.arange(-1, 2.7, 0.12))
             bins = np.insert(bins, 0, 0)
@@ -1602,7 +1604,7 @@ def _plot_and_save_histogram_series(
             np.max(bins),
         )
 
-        if "feature" in cube.long_name:
+        if cubes[0].long_name and "feature" in cube.long_name:
             ax.set_yscale("log")
             ax.set_xscale("log")
 
@@ -1647,7 +1649,7 @@ def _plot_and_save_histogram_series(
         ax.set_ylabel(
             f"Contribution to mean ({iter_maybe(cubes)[0].units})", fontsize=14
         )
-    if "feature" in cubes[0].long_name:
+    if cubes[0].long_name and "feature" in cubes[0].long_name:
         ax.set_ylabel("Frequency", fontsize=14)
 
     try:
