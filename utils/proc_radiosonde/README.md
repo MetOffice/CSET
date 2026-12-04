@@ -6,9 +6,11 @@ required by tephigram and trajectory-following diagnostics.
 
 ```bash
 python utils/proc_radiosonde/proc_radiosonde.py INPUT.txt OUTPUT.nc
+python utils/proc_radiosonde/proc_radiosonde.py INPUT.mwx OUTPUT.nc
 cfchecker OUTPUT.nc
 ```
 
 The output contains pressure, temperature, dew point, relative humidity, time,
 latitude, longitude, MSL altitude, ascent rate, wind, and launch-relative range
-and azimuth.
+and azimuth. `.mwx` input uses the archive's `SynchronizedSoundingData.xml`
+and derives dewpoint, trajectory range, and azimuth without extraction to disk.

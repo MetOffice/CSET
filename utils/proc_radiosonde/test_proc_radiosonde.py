@@ -1,8 +1,15 @@
 """Tests for the Vaisala radiosonde converter."""
 
+import zipfile
+
 import iris
 import numpy as np
-from utils.proc_radiosonde.proc_radiosonde import convert_vaisala, parse_vaisala
+from utils.proc_radiosonde.proc_radiosonde import (
+    convert_mwx,
+    convert_vaisala,
+    parse_mwx,
+    parse_vaisala,
+)
 
 from CSET.operators.read import read_cubes
 
@@ -28,6 +35,40 @@ s\thh:mm:ss\thPa\tC\t%\tC\tm/s\tdeg\tm/s\tm/s\tdeg\tdeg\tm/s\tm\tg/kg\tm\tdeg
 """,
         encoding="latin-1",
     )
+    return path
+
+
+def _write_mwx(tmp_path):
+    """Write a minimal representative Vaisala MWX archive."""
+    path = tmp_path / "vaisala.mwx"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(
+            "Soundings.xml",
+            """<Soundings>
+  <Row IdPk="sounding-id" BeginTime="2023-07-04T08:00:09"
+       LaunchTime="100.0" StationName="Reading"
+       Latitude="51.4" Longitude="-0.9" SoftwareVersion="MW41 2.11.0" />
+</Soundings>""",
+        )
+        archive.writestr(
+            "Radiosondes.xml",
+            '<Radiosondes><Row SoundingIdPk="sounding-id" '
+            'SerialNbr="R5040910" SondeFamily="RS41" /></Radiosondes>',
+        )
+        archive.writestr(
+            "SynchronizedSoundingData.xml",
+            """<SynchronizedSoundingData>
+  <Row SoundingIdPk="sounding-id" RadioRxTimePk="100.0"
+       Pressure="1000.0" Temperature="293.15" Humidity="80"
+       WindDir="225" WindSpeed="5.0" WindNorth="3.0" WindEast="4.0"
+       Height="70" Latitude="51.4" Longitude="-0.9" North="0" East="0" />
+  <Row SoundingIdPk="sounding-id" RadioRxTimePk="102.0"
+       Pressure="990.0" Temperature="291.15" Humidity="75"
+       WindDir="230" WindSpeed="6.0" WindNorth="4.0" WindEast="5.0"
+       Height="80" Latitude="51.4001" Longitude="-0.8999"
+       North="10" East="7" />
+</SynchronizedSoundingData>""",
+        )
     return path
 
 
@@ -92,3 +133,39 @@ def test_convert_vaisala_writes_cf_cubes_readable_by_cset(tmp_path):
     assert all(
         cube.attributes["model_name"] == "Test Radiosonde" for cube in cset_cubes
     )
+
+
+def test_parse_mwx_uses_synchronized_profile(tmp_path):
+    """Parse thermodynamic, wind, position, and trajectory MWX fields."""
+    metadata, times, values = parse_mwx(_write_mwx(tmp_path))
+
+    assert metadata["Station name"] == "Reading"
+    assert metadata["Sonde serial number"] == "R5040910"
+    assert times[1] - times[0] == 2.0
+    np.testing.assert_allclose(values["P"], [1000.0, 990.0])
+    np.testing.assert_allclose(values["Temp"], [20.0, 18.0])
+    np.testing.assert_allclose(values["CompRng"], [0.0, np.hypot(7.0, 10.0)])
+    assert values["Dewp"][0] < values["Temp"][0]
+
+
+def test_convert_mwx_writes_cset_readable_netcdf(tmp_path):
+    """Convert an MWX archive to standard profile cubes."""
+    output = tmp_path / "mwx.nc"
+
+    convert_mwx(_write_mwx(tmp_path), output)
+
+    cubes = read_cubes(output, model_names="Reading Radiosonde")
+    names = {cube.var_name for cube in cubes}
+
+    assert {
+        "air_pressure",
+        "air_temperature",
+        "dewpoint",
+        "relative_humidity",
+        "latitude",
+        "longitude",
+        "height",
+        "wind_speed",
+        "range",
+        "azimuth",
+    } <= names
