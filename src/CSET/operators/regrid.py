@@ -22,6 +22,8 @@ import iris.coord_systems
 import iris.cube
 import numpy as np
 from iris.analysis.cartography import rotate_pole
+from iris.coords import DimCoord
+from iris.cube import Cube
 
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
@@ -529,156 +531,6 @@ def interpolate_to_point_cube(
         return regridded_cubes
 
 
-from iris.coords import DimCoord
-from iris.cube import Cube
-
-
-def extract_neighbourhood_to_point_cube(
-    fld: Cube,
-    point_cube: Cube,
-    npoints: int = 5,
-) -> Cube:
-    """
-    Extract an npoints x npoints neighbourhood around each station.
-
-    Parameters
-    ----------
-    fld : Cube
-        Model cube with dimensions
-
-            (forecast_reference_time,
-             forecast_period,
-             latitude,
-             longitude)
-
-    point_cube : Cube
-        Observation/station cube containing station metadata.
-
-    npoints : int
-        Width of neighbourhood to extract (must be odd).
-
-    Returns
-    -------
-    Cube
-
-        (forecast_reference_time,
-         forecast_period,
-         station,
-         neighbourhood_y,
-         neighbourhood_x)
-    """
-    if npoints % 2 == 0:
-        raise ValueError(f"npoints must be odd, got {npoints}")
-
-    half_width = npoints // 2
-
-    lat_points = fld.coord("latitude").points
-    lon_points = fld.coord("longitude").points
-
-    station_lats = point_cube.coord("latitude").points
-    station_lons = point_cube.coord("longitude").points
-
-    nfrt = fld.shape[0]
-    nlead = fld.shape[1]
-    nstation = len(station_lats)
-
-    data = np.empty(
-        (
-            nfrt,
-            nlead,
-            nstation,
-            npoints,
-            npoints,
-        ),
-        dtype=fld.dtype,
-    )
-
-    for istation, (station_lat, station_lon) in enumerate(
-        zip(station_lats, station_lons)
-    ):
-        iy = np.argmin(np.abs(lat_points - station_lat))
-        ix = np.argmin(np.abs(lon_points - station_lon))
-
-        y0 = iy - half_width
-        y1 = iy + half_width + 1
-
-        x0 = ix - half_width
-        x1 = ix + half_width + 1
-
-        if y0 < 0 or x0 < 0 or y1 > len(lat_points) or x1 > len(lon_points):
-            station_name = point_cube.coord("Station_Name").points[istation]
-
-            raise ValueError(
-                f"Station '{station_name}' is too close "
-                f"to the domain boundary for a "
-                f"{npoints}x{npoints} neighbourhood."
-            )
-
-        data[:, :, istation, :, :] = fld.data[
-            :,
-            :,
-            y0:y1,
-            x0:x1,
-        ]
-
-    cube_out = Cube(
-        data,
-        standard_name=fld.standard_name,
-        long_name=fld.long_name,
-        var_name=fld.var_name,
-        units=fld.units,
-        attributes=fld.attributes.copy(),
-        dim_coords_and_dims=[
-            (
-                fld.coord("forecast_reference_time").copy(),
-                0,
-            ),
-            (
-                fld.coord("forecast_period").copy(),
-                1,
-            ),
-            (
-                DimCoord(
-                    np.arange(nstation),
-                    long_name="station",
-                ),
-                2,
-            ),
-            (
-                DimCoord(
-                    np.arange(npoints),
-                    long_name="neighbourhood_y",
-                ),
-                3,
-            ),
-            (
-                DimCoord(
-                    np.arange(npoints),
-                    long_name="neighbourhood_x",
-                ),
-                4,
-            ),
-        ],
-    )
-
-    #
-    # Preserve station metadata
-    #
-    for coord_name in [
-        "Station_Name",
-        "latitude",
-        "longitude",
-    ]:
-        coord = point_cube.coord(coord_name)
-
-        cube_out.add_aux_coord(
-            coord.copy(),
-            (2,),
-        )
-
-    return cube_out
-
-
 def interpolate_neighbourhood_to_point_cube(
     fld: Cube | iris.cube.CubeList,
     point_cube: Cube,
@@ -739,12 +591,11 @@ def _interpolate_neighbourhood_to_point_cube(
     point_cube: Cube,
     npoints: int,
 ) -> Cube:
-    """
-    Extract a neighbourhood around each station.
-    """
+    """Extract a neighbourhood around each station."""
     if npoints % 2 == 0:
         raise ValueError(f"npoints must be odd, got {npoints}")
 
+    # The window extends this many grid cells from its central cell in each direction.
     half_width = npoints // 2
 
     lat = fld.coord("grid_latitude").points
@@ -758,17 +609,7 @@ def _interpolate_neighbourhood_to_point_cube(
 
     nstation = len(station_lat)
 
-    #
-    # Output shape:
-    #
-    # original non-spatial dimensions
-    # +
-    # station
-    # +
-    # neighbourhood_y
-    # +
-    # neighbourhood_x
-    #
+    # Output shape (original non-spatial dimensions, station, neighbourhood_y, neighbourhood_x)
     input_shape = list(fld.shape)
 
     output_shape = input_shape[:lat_dim] + [nstation, npoints, npoints]
@@ -778,17 +619,20 @@ def _interpolate_neighbourhood_to_point_cube(
         dtype=fld.dtype,
     )
 
-    for istation, (slat, slon) in enumerate(zip(station_lat, station_lon)):
+    # Can use strict=True, as station_lat should always be the same shape as station_lon
+    for istation, (slat, slon) in enumerate(zip(station_lat, station_lon, strict=True)):
+        # Find the grid cell nearest to this station in rotated coordinates.
         iy = np.argmin(np.abs(lat - slat))
         ix = np.argmin(np.abs(lon - slon))
 
+        # Define a full-sized window centred on the nearest grid cell.
         y0 = iy - half_width
         y1 = iy + half_width + 1
 
         x0 = ix - half_width
         x1 = ix + half_width + 1
 
-        # Shift box back into domain if needed
+        # Shift edge windows inward to keep their requested size inside the grid.
         if y0 < 0:
             y1 -= y0
             y0 = 0
@@ -805,7 +649,7 @@ def _interpolate_neighbourhood_to_point_cube(
             x0 -= x1 - len(lon)
             x1 = len(lon)
 
-        # Flexible extraction
+        # Slice only the spatial axes; retain every value on all other axes.
         src_index = [slice(None)] * fld.ndim
         src_index[lat_dim] = slice(y0, y1)
         src_index[lon_dim] = slice(x0, x1)
@@ -816,9 +660,8 @@ def _interpolate_neighbourhood_to_point_cube(
 
         data[tuple(dst_index)] = fld.data[tuple(src_index)]
 
-    #
-    # Build output coordinates.
-    #
+    # Copy non-spatial dimension coordinates and replace the grid axes with
+    # station and neighbourhood indices.
     dim_coords_and_dims = []
 
     next_dim = 0
@@ -869,6 +712,7 @@ def _interpolate_neighbourhood_to_point_cube(
         ]
     )
 
+    # Keep the source field's metadata while attaching the new dimension coordinates.
     cube_out = Cube(
         data,
         standard_name=fld.standard_name,
@@ -879,9 +723,7 @@ def _interpolate_neighbourhood_to_point_cube(
         dim_coords_and_dims=dim_coords_and_dims,
     )
 
-    #
     # Preserve station metadata.
-    #
     for coord_name in [
         "Station_Name",
         "latitude",
