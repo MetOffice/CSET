@@ -1630,7 +1630,7 @@ def plot_tephigram(
 
     figure = plt.figure(figsize=(7, 7), dpi=150)
     tephigram = tephi.TephiAxes()
-    tephigram.add_isobars(text={"alpha": 0.0})
+    tephigram.add_isobars()
     tephigram.add_wet_adiabats()
     tephigram.add_mixing_ratios()
     tephigram.plot(

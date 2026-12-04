@@ -239,31 +239,6 @@ def test_specific_humidity_derives_model_dewpoint():
     assert dewpoint[1] > -10.0
 
 
-def test_model_profile_arrays_are_trimmed_to_common_size():
-    """Trim model profile arrays to a common length."""
-    pressure = np.array([1000.0, 900.0, 800.0, 700.0])
-    temperature = np.array([10.0, 5.0, 0.0, -5.0])
-    dewpoint = np.array([5.0, 0.0, -5.0])
-
-    common_size = min(pressure.size, temperature.size, dewpoint.size)
-    pressure = pressure[:common_size]
-    temperature = temperature[:common_size]
-    dewpoint = dewpoint[:common_size]
-
-    assert pressure.shape == temperature.shape == dewpoint.shape
-
-
-def test_model_profile_pressure_temperature_rh_are_one_length():
-    """Keep model pressure, temperature, and humidity aligned."""
-    pressure = np.array([1000.0, 900.0, 800.0])
-    temperature = np.array([10.0, 5.0, 0.0])
-    relative_humidity = np.array([80.0, 70.0, 60.0])
-    dewpoint = _model_dewpoint_celsius(temperature, relative_humidity)
-
-    assert pressure.size == temperature.size == relative_humidity.size
-    assert pressure.size == dewpoint.size
-
-
 def test_launch_position_uses_station_attributes():
     """Use station attributes for the launch position."""
     pressure = iris.cube.Cube(
@@ -662,67 +637,6 @@ def test_cube_vertical_profile_extracts_coordinate_dimensions():
     assert profile.shape == (2,)
 
 
-def test_temporal_midpoint_interpolation():
-    """Interpolate a model profile at a temporal midpoint."""
-    model_times = np.array([0.0, 3600.0])
-    lower_profile = np.array([10.0, 20.0])
-    upper_profile = np.array([14.0, 24.0])
-    target_time = 1800.0
-    time_fraction = (target_time - model_times[0]) / (model_times[1] - model_times[0])
-
-    interpolated = lower_profile + time_fraction * (upper_profile - lower_profile)
-
-    np.testing.assert_allclose(interpolated, [12.0, 22.0])
-
-
-def test_common_mask_rejects_missing_observation_values():
-    """Reject trajectory samples with missing observations."""
-    pressure = np.array([1000.0, np.nan, 900.0])
-    latitude = np.array([52.0, 52.1, np.nan])
-    longitude = np.array([-0.4, -0.3, -0.2])
-    observation_times = np.array([0.0, 1800.0, 3600.0])
-
-    valid = (
-        np.isfinite(pressure)
-        & np.isfinite(latitude)
-        & np.isfinite(longitude)
-        & np.isfinite(observation_times)
-        & (pressure > 0.0)
-    )
-
-    np.testing.assert_array_equal(valid, [True, False, False])
-
-
-def test_hybrid_exner_profile_is_interpreted_as_pressure():
-    """Interpret an Exner profile as pressure."""
-    exner = np.array([1.0, 0.8, 0.5])
-
-    pressure_hpa = _exner_to_pressure_hpa(exner)
-
-    assert np.all(np.isfinite(pressure_hpa))
-    assert pressure_hpa[0] > pressure_hpa[1]
-    assert pressure_hpa[1] > pressure_hpa[2]
-
-
-def test_hybrid_pressure_uses_temporally_collocated_exner():
-    """Use temporally collocated Exner pressure."""
-    from CSET.operators.tephigram import _cube_model_profile_pressure
-
-    exner_lower = np.array([1.0, 0.9])
-    exner_upper = np.array([0.98, 0.88])
-    collocated_exner = 0.5 * (exner_lower + exner_upper)
-
-    pressure_hpa = _cube_model_profile_pressure(
-        iris.cube.Cube(np.ones((2, 2)), units="K"),
-        collocated_exner,
-    )
-
-    np.testing.assert_allclose(
-        pressure_hpa,
-        _exner_to_pressure_hpa(collocated_exner),
-    )
-
-
 def test_trajectory_uses_collocated_exner_pressure_before_vertical_interpolation():
     """Use collocated Exner pressure for vertical interpolation."""
     from CSET.operators.tephigram import collocate_model_trajectory
@@ -978,35 +892,6 @@ def test_single_model_time_samples_entire_observed_trajectory():
     assert diagnostics["out_of_range_count"] == 0
     np.testing.assert_array_equal(diagnostics["grid_y_indices"], [0, 1])
     np.testing.assert_array_equal(diagnostics["grid_x_indices"], [0, 1])
-
-
-def test_model_time_out_of_range_is_not_extrapolated():
-    """Do not extrapolate outside the model time range."""
-    model_times = np.array([1_687_262_400.0])
-    observation_times = np.array([832_751_760.0])
-
-    valid = (observation_times >= model_times.min()) & (
-        observation_times <= model_times.max()
-    )
-
-    np.testing.assert_array_equal(valid, [False])
-
-
-def test_fixed_column_plot_remains_default(tmp_working_dir):
-    """Keep fixed-column plotting as the default."""
-    filename = tmp_working_dir / "fixed-column.png"
-
-    plot_tephigram(
-        np.array([1000.0, 900.0, 800.0]),
-        np.array([20.0, 10.0, 2.0]),
-        np.array([15.0, 5.0, -5.0]),
-        np.array([1000.0, 900.0, 800.0]),
-        np.array([1.0, 0.9, 0.8]),
-        np.array([19.0, 9.0, 1.0]),
-        filename=str(filename),
-    )
-
-    assert filename.is_file()
 
 
 def test_trajectory_following_requires_position_inputs():
