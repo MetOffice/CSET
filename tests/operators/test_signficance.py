@@ -117,6 +117,7 @@ def test_bootstrap_mean_difference_significance_identical():
 
     assert len(out) == 1
     assert np.all(out[0].data) == False
+    assert out[0].long_name == "bootstrap_significance_test_minus_test"
 
 
 def test_bootstrap_significance_mean_difference_constant_offset():
@@ -378,6 +379,21 @@ def test_bootstrap_significance_mean_difference_attributes():
     assert cube.attributes["bootstrap_lower_percentile"] == 10
 
     assert cube.attributes["bootstrap_upper_percentile"] == 90
+
+
+def test_bootstrap_significance_name_uses_model_names():
+    """Include model names in the significance field when available."""
+    base = make_cube(np.arange(20.0), is_base=True)
+    base.attributes["model_name"] = "base"
+    other = make_cube(np.arange(20.0) + 1.0)
+    other.attributes["model_name"] = "test"
+
+    output = bootstrap_significance_mean_difference(
+        iris.cube.CubeList([base, other]),
+        seed=0,
+    )
+
+    assert output[0].long_name == "bootstrap_significance_test_test_minus_base"
 
 
 def test_bootstrap_significance_mean_difference_mixed_significance():
