@@ -954,29 +954,34 @@ def _attach_scaler_time_coord_maybe(scores_cube: Cube, base: Cube) -> None:
 
 def scores_crps_model_obs(cubes: CubeList):
     """
-    Compute HiRA-style CRPS.
+    Compute neighbourhood-based (HiRA-style) CRPS for two models.
 
-    Compute HiRA-style CRPS from neighbourhoods and determine
-    significance via bootstrap resampling over forecast_reference_time.
+    Each model's neighbourhood values are treated as ensemble members and
+    scored against the point observations. A bootstrap test compares the
+    models' CRPS across ``forecast_reference_time``.
 
-    Inputs:
+    Parameters
+    ----------
+    cubes : CubeList
+        Cubes containing one observation field and two model fields. The
+        observation cube is identified by ``"observed"`` in its long name.
+        Expected dimensions are:
 
-        Obs:
-            (frt, lead, station)
+        - Observations: (forecast_reference_time, forecast_period, station)
+        - Models: (forecast_reference_time, forecast_period, station,
+          neighbourhood_y, neighbourhood_x)
 
-        Models:
-            (frt, lead, station,
-             neighbourhood_y,
-             neighbourhood_x)
-
-    Outputs:
-
-        model1 CRPS
-        model2 CRPS
-        significance_<var>
+    Returns
+    -------
+    CubeList
+        Contains the mean CRPS for each model, averaged over
+        ``forecast_reference_time``, followed by a bootstrap significance
+        mask for the difference between the second model and the comparison
+        base model.
     """
     model_list = CubeList()
 
+    # Separate the observation field from the two model neighbourhood fields.
     for cb in cubes:
         if "observed" in cb.long_name:
             observed = cb
@@ -990,7 +995,7 @@ def scores_crps_model_obs(cubes: CubeList):
     model2 = model_list[1]
 
     def neighbourhood_to_realization(cube):
-
+        """Flatten both neighbourhood axes into a single ensemble-member axis."""
         nrealization = cube.shape[-2] * cube.shape[-1]
 
         out = Cube(
@@ -1032,6 +1037,8 @@ def scores_crps_model_obs(cubes: CubeList):
     model1_flattened = neighbourhood_to_realization(model1)
     model2_flattened = neighbourhood_to_realization(model2)
 
+    # Score each neighbourhood ensemble against observations, retaining the
+    # forecast reference time for the subsequent bootstrap comparison.
     crps1 = xr.DataArray.to_iris(
         scores.probability.crps_for_ensemble(
             xr.DataArray.from_iris(model1_flattened),
@@ -1050,15 +1057,16 @@ def scores_crps_model_obs(cubes: CubeList):
         )
     )
 
-    # Some code to reconfigure what cset_comparison_base is for each cube (as this is lost in CRPS derivation
-    # and conversion between iris and xarray objects).
+    # Use model1 as the bootstrap base and model2 as the comparison field.
     crps2.attributes.pop("cset_comparison_base", None)
 
+    # Test whether the mean CRPS difference across forecast reference times is
+    # statistically distinguishable from zero.
     sig_cube = bootstrap_significance_mean_difference(
         iris.cube.CubeList([crps1, crps2])
     )[0]
 
-    # Mean CRPS versus lead time
+    # Average each model's CRPS across forecast reference times.
     crps1_mean = crps1.collapsed("forecast_reference_time", iris.analysis.MEAN)
     crps2_mean = crps2.collapsed("forecast_reference_time", iris.analysis.MEAN)
 
