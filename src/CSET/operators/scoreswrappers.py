@@ -26,6 +26,7 @@ import scores.categorical
 import scores.continuous
 import scores.probability
 import xarray as xr
+from iris.coords import DimCoord
 from iris.cube import Cube, CubeList
 from iris.util import reverse
 
@@ -34,6 +35,7 @@ from CSET.operators._utils import (
     ensure_common_time_points,
     fully_equalise_attributes,
     get_cube_yxcoordname,
+    split_base_and_other,
 )
 from CSET.operators.constraints import (
     generate_realization_constraint,
@@ -41,6 +43,7 @@ from CSET.operators.constraints import (
 )
 from CSET.operators.read import _realization_callback
 from CSET.operators.regrid import regrid_onto_cube
+from CSET.operators.significance import bootstrap_significance_mean_difference
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +77,7 @@ def scores_rmse(
         A cubelist containing the RMSE between the base and other cube.
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(base, other, "rmse", preserved_coordinates)
@@ -110,7 +113,7 @@ def scores_mae(
         A cubelist containing the MAE between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(base, other, "mae", preserved_coordinates)
@@ -145,7 +148,7 @@ def scores_additive_bias(
         A cubelist containing the ME between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(
@@ -183,7 +186,7 @@ def scores_correlation_pearsonr(
         A cubelist containing the PC between the base and other cube(s).
     """
     scores_cubelist = CubeList()
-    base, others = _split_base_and_other(cubes)
+    base, others = split_base_and_other(cubes)
 
     for other in others:
         scores_cube = _make_scores_cube(
@@ -714,64 +717,6 @@ def _fix_spatial_coord(base_cube: Cube, scores_cube: Cube):
             ).coord_system
 
 
-def _sort_cube_into_base_and_other(cubes: CubeList) -> tuple[Cube, CubeList]:
-    r"""Sorts cube into base and other models.
-
-    Parameters
-    ----------
-    cubes: iris.cube.CubeList
-        A CubeList of multiple cubes.  One base cube and other model cubes.
-
-    Returns
-    -------
-    base: iris.cube.Cube
-        The cube from the "analysis" or observed cube in the same format as the other model.
-    others: iris.cube.CubeList
-        The cube list of containing the cube(s) from the model in the same format as the base model.
-
-    """
-    base: Cube = cubes.extract_cube(iris.AttributeConstraint(cset_comparison_base=1))
-    others: CubeList = cubes.extract(
-        iris.Constraint(
-            cube_func=lambda cube: "cset_comparison_base" not in cube.attributes
-        )
-    )
-
-    return base, others
-
-
-def _split_base_and_other(cubes: CubeList):
-    r"""Split the cube into base and other cubes.
-
-    Split depends on whether there
-    is an observed cube in the cubes.  If there is an observed cube,
-    then 'base' is the observed cube, if not then 'base' is the comparison
-    model cube.
-
-    Parameters
-    ----------
-    cubes: iris.cube.CubeList
-        Cubes to split into base and other cubes.
-
-    Returns
-    -------
-    tuple
-        A tuple containing a base cube, and other cube/cubelist.
-
-    """
-    obs_cube = [cb for cb in cubes if "observed" in (cb.long_name or "")]
-    if obs_cube:
-        if len(obs_cube) > 1:
-            raise ValueError(
-                f"Expected exactly one 'observed' cube, found {len(obs_cube)}"
-            )
-        base = obs_cube[0]
-        others = CubeList(cb for cb in cubes if cb is not base)
-        return base, others
-
-    return _sort_cube_into_base_and_other(cubes)
-
-
 def _ensure_increasing_pressure_coordinates(cubes: CubeList) -> CubeList:
     r"""Ensure the pressure coordinate is increasing.
 
@@ -1005,3 +950,130 @@ def _attach_scaler_time_coord_maybe(scores_cube: Cube, base: Cube) -> None:
 
     except iris.exceptions.CoordinateNotFoundError:
         pass
+
+
+def scores_crps_model_obs(cubes: CubeList):
+    """
+    Compute neighbourhood-based (HiRA-style) CRPS for two models.
+
+    Each model's neighbourhood values are treated as ensemble members and
+    scored against the point observations. A bootstrap test compares the
+    models' CRPS across ``forecast_reference_time``.
+
+    Parameters
+    ----------
+    cubes : CubeList
+        Cubes containing one observation field and two model fields. The
+        observation cube is identified by ``"observed"`` in its long name.
+        Expected dimensions are:
+
+        - Observations: (forecast_reference_time, forecast_period, station)
+        - Models: (forecast_reference_time, forecast_period, station,
+          neighbourhood_y, neighbourhood_x)
+
+    Returns
+    -------
+    CubeList
+        Contains the mean CRPS for each model, averaged over
+        ``forecast_reference_time``, followed by a bootstrap significance
+        mask for the difference between the second model and the comparison
+        base model.
+    """
+    model_list = CubeList()
+
+    # Separate the observation field from the two model neighbourhood fields.
+    for cb in cubes:
+        if "observed" in cb.long_name:
+            observed = cb
+        else:
+            model_list.append(cb)
+
+    if len(model_list) != 2:
+        raise ValueError(f"Expected 2 model cubes, got {len(model_list)}")
+
+    model1 = model_list[0]
+    model2 = model_list[1]
+
+    def neighbourhood_to_realization(cube):
+        """Flatten both neighbourhood axes into a single ensemble-member axis."""
+        nrealization = cube.shape[-2] * cube.shape[-1]
+
+        out = Cube(
+            cube.data.reshape(
+                *cube.shape[:-2],
+                nrealization,
+            ),
+            standard_name=cube.standard_name,
+            long_name=cube.long_name,
+            var_name=cube.var_name,
+            units=cube.units,
+            attributes=cube.attributes.copy(),
+            dim_coords_and_dims=[
+                (cube.coord("forecast_reference_time").copy(), 0),
+                (cube.coord("forecast_period").copy(), 1),
+                (cube.coord("station").copy(), 2),
+                (
+                    DimCoord(
+                        np.arange(nrealization),
+                        long_name="realization",
+                    ),
+                    3,
+                ),
+            ],
+        )
+
+        for coord_name in [
+            "Station_Name",
+            "latitude",
+            "longitude",
+        ]:
+            out.add_aux_coord(
+                cube.coord(coord_name).copy(),
+                (2,),
+            )
+
+        return out
+
+    model1_flattened = neighbourhood_to_realization(model1)
+    model2_flattened = neighbourhood_to_realization(model2)
+
+    # Score each neighbourhood ensemble against observations, retaining the
+    # forecast reference time for the subsequent bootstrap comparison.
+    crps1 = xr.DataArray.to_iris(
+        scores.probability.crps_for_ensemble(
+            xr.DataArray.from_iris(model1_flattened),
+            xr.DataArray.from_iris(observed),
+            ensemble_member_dim="realization",
+            preserve_dims=["forecast_period", "forecast_reference_time"],
+        )
+    )
+
+    crps2 = xr.DataArray.to_iris(
+        scores.probability.crps_for_ensemble(
+            xr.DataArray.from_iris(model2_flattened),
+            xr.DataArray.from_iris(observed),
+            ensemble_member_dim="realization",
+            preserve_dims=["forecast_period", "forecast_reference_time"],
+        )
+    )
+
+    # Use model1 as the bootstrap base and model2 as the comparison field.
+    crps2.attributes.pop("cset_comparison_base", None)
+
+    # Test whether the mean CRPS difference across forecast reference times is
+    # statistically distinguishable from zero.
+    sig_cube = bootstrap_significance_mean_difference(
+        iris.cube.CubeList([crps1, crps2])
+    )[0]
+
+    # Average each model's CRPS across forecast reference times.
+    crps1_mean = crps1.collapsed("forecast_reference_time", iris.analysis.MEAN)
+    crps2_mean = crps2.collapsed("forecast_reference_time", iris.analysis.MEAN)
+
+    return CubeList(
+        [
+            crps1_mean,
+            crps2_mean,
+            sig_cube,
+        ]
+    )

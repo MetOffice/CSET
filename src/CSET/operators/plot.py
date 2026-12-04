@@ -21,6 +21,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 from typing import Literal
 
@@ -2831,7 +2832,7 @@ def qq_plot(
 
 
 def hinton_plot(
-    cubes: iris.cube.CubeList, base_name: str, other_name: str, magnitude: bool = False
+    cubes: iris.cube.CubeList, models: list, magnitude: bool = False
 ) -> None:
     """
     Plot a Hinton style triangle/scorecard plot.
@@ -2847,7 +2848,7 @@ def hinton_plot(
     cubes: iris.cube.CubeList
         A iris cubelist, containing at least two cubes of a skill metric to plot (model vs obs). Can
         include multiple variables, in which the plot will automatically scale for. If cubes containing
-        a name significance_<var> exist, containing a bool array, then it will also plot whether each
+        a name bootstrap_significance_<var> exist, containing a bool array, then it will also plot whether each
         triangle is significant by using a thick black outline. Each cube should be 1D, with
         forecast_period as the only dimension.
     base_name: str
@@ -2858,10 +2859,8 @@ def hinton_plot(
         Option bool when if True, then plot the numerical value difference in two values under each
         triangle.
     """
-    # Ensure we have a name for the plot file.
-    recipe_title = get_recipe_metadata().get("title", "Hinton")
-    title = f"{recipe_title}"
-    filename = slugify(recipe_title)
+    # Ignore first entry, as this will always be OBS.
+    base_name, other_name = models[1], models[2]
 
     # Check that all cubes only have one dimension called forecast_period
     for cube in cubes:
@@ -2876,6 +2875,10 @@ def hinton_plot(
     base_cubes = iris.cube.CubeList()
     other_cubes = iris.cube.CubeList()
     for c in cubes:
+        if c.long_name is not None and c.long_name.startswith(
+            "bootstrap_significance_"
+        ):
+            continue
         if c.attributes["model_name"] == base_name:
             base_cubes.append(c)
         elif c.attributes["model_name"] == other_name:
@@ -2917,7 +2920,11 @@ def hinton_plot(
 
         # See if there is a significance cube present, if not, set as None.
         sig_cube = next(
-            (cube for cube in cubes if cube.long_name == f"significance_{var}"),
+            (
+                cube
+                for cube in cubes
+                if cube.long_name.startswith(f"bootstrap_significance_{var}")
+            ),
             None,
         )
 
@@ -3058,7 +3065,7 @@ def hinton_plot(
             if signif is not None:
                 sig = bool(signif[i])
                 edgecolor = "black" if sig else "none"
-                linewidth = 0.6 if sig else 0.0
+                linewidth = 1.5 if sig else 0.0
             else:
                 edgecolor = "none"
                 linewidth = 0.0
@@ -3091,11 +3098,35 @@ def hinton_plot(
                         zorder=4,
                     )
 
+    # TItle is currently not very descriptive, needs to be % vs two models relative to obs.
+    # Might have to construct it manually.
+    # Ensure we have a name for the plot file.
+    recipe_title = get_recipe_metadata().get("title", "Hinton")
+
+    # Extract models from recipe_title if it contains a list
+    # Expected format: "CRPS Hinton for standard variables for ['OBS', 'MODEL1', 'MODEL2']"
+    match = re.search(r"\['([^']+)',\s*'([^']+)',\s*'([^']+)'\]", recipe_title)
+    if match:
+        base_model = match.group(1)
+        model1 = match.group(2)
+        model2 = match.group(3)
+        recipe_title = f"CRPS Hinton Plot for '{model2}' vs '{model1}' % change relative to '{base_model}'"
+
+    try:
+        ncase = base_cube.attributes["number_reference_times"]
+        recipe_title = f"{recipe_title} for {ncase} cases"
+    except KeyError:
+        logger.info("number_references_times already set, skipping.")
+
+    title = f"{recipe_title}"
+    filename = slugify(recipe_title)
+
     ax.set_title(title)
+    ax.set_xlabel("Forecast Period (hours)")
     plt.tight_layout()
 
     # Save plot.
-    _save_close_figure(fig, "hinton", filename)
+    _save_close_figure(fig, "Hinton", filename)
 
     # Add file extension.
     plot_filename = f"{filename.rsplit('.', 1)[0]}.png"
