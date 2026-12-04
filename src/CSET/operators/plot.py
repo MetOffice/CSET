@@ -2928,7 +2928,6 @@ def hinton_plot(
             None,
         )
 
-        # breakpoint()
         # Append row information.
         rows.append(
             {
