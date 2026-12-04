@@ -607,6 +607,15 @@ def _interpolate_neighbourhood_to_point_cube(
     station_lat = point_cube.coord("latitude").points
     station_lon = point_cube.coord("longitude").points
 
+    grid_system = fld.coord("grid_longitude").coord_system
+    if isinstance(grid_system, iris.coord_systems.RotatedGeogCS):
+        station_lon, station_lat = rotate_pole(
+            station_lon,
+            station_lat,
+            pole_lon=grid_system.grid_north_pole_longitude,
+            pole_lat=grid_system.grid_north_pole_latitude,
+        )
+
     nstation = len(station_lat)
 
     # Output shape (original non-spatial dimensions, station, neighbourhood_y, neighbourhood_x)
