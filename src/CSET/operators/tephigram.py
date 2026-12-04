@@ -913,6 +913,23 @@ def _profile_pair(pressure, values):
     return np.column_stack((pressure[order], values[order]))
 
 
+def _profile_at_or_below_surface_limit(profile, pressure_limit):
+    """Keep profile values at or above the requested minimum pressure."""
+    profile = np.asarray(profile, dtype=float)
+    if profile.ndim != 2 or profile.shape[1] != 2 or not profile.size:
+        return profile
+    return profile[profile[:, 0] >= pressure_limit]
+
+
+def _minimum_tephigram_pressure(observed_pressure, default=100.0):
+    """Use 100 hPa unless the observed profile terminates above it."""
+    pressure = np.asarray(observed_pressure, dtype=float)
+    finite = pressure[np.isfinite(pressure) & (pressure > 0.0)]
+    if finite.size == 0:
+        return default
+    return max(default, float(np.min(finite)))
+
+
 def _trajectory_values(values):
     """Return finite one-dimensional trajectory values."""
     if values is None:
@@ -1138,7 +1155,7 @@ def plot_radiosonde_trajectory_model_grid(
         "Plotted %d unique model grid points selected during collocation",
         len(grid["pairs"]),
     )
-    figure = plt.figure(figsize=(8, 7), dpi=100)
+    figure = plt.figure(figsize=(8, 7), dpi=150)
     axes = figure.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
 
     boundary_label = (
@@ -1232,11 +1249,13 @@ def plot_radiosonde_trajectory_model_grid(
         color="0.8",
         linestyle=":",
     )
+    gridlines.xlabel_style = {"size": 9}
+    gridlines.ylabel_style = {"size": 9}
     gridlines.top_labels = False
     gridlines.right_labels = False
     gridlines.xformatter = LongitudeFormatter()
     gridlines.yformatter = LatitudeFormatter()
-    axes.legend(loc="best", fontsize="small")
+    axes.legend(loc="best", fontsize="x-small")
     axes.set_title(title)
 
     figure.savefig(filename, dpi=150, bbox_inches="tight")
@@ -1270,7 +1289,7 @@ def plot_radiosonde_trajectory(
     else:
         pressure = np.full(common_size, np.nan)
 
-    figure = plt.figure(figsize=(7, 7), dpi=100)
+    figure = plt.figure(figsize=(7, 7), dpi=150)
     axis = figure.add_subplot(1, 1, 1, projection="polar")
     theta = np.deg2rad(azimuth)
     for label, lower_pressure, upper_pressure, color in PRESSURE_BANDS:
@@ -1585,23 +1604,31 @@ def plot_tephigram(
         if model_p.size != model_t.size and model_p.size == 1:
             model_p = np.repeat(model_p, model_t.size)
 
-        tropospheric = (
-            np.isfinite(model_p)
-            & np.isfinite(model_t)
-            & (model_p >= 100.0)
-            & (model_p <= 1050.0)
-        )
-        model_p = model_p[tropospheric]
-        model_t = model_t[tropospheric]
+        valid_model = np.isfinite(model_p) & np.isfinite(model_t) & (model_p <= 1050.0)
+        model_p = model_p[valid_model]
+        model_t = model_t[valid_model]
         if model_td.size:
-            model_td = model_td[:common_profile_size][tropospheric]
+            model_td = model_td[:common_profile_size][valid_model]
 
     obs_temp_profile = _profile_pair(obs_p, obs_t)
     obs_dew_profile = _profile_pair(obs_p, obs_td)
     model_temp_profile = _profile_pair(model_p, model_t)
     model_dew_profile = _profile_pair(model_p, model_td)
+    pressure_limit = _minimum_tephigram_pressure(obs_p)
+    obs_temp_profile = _profile_at_or_below_surface_limit(
+        obs_temp_profile, pressure_limit
+    )
+    obs_dew_profile = _profile_at_or_below_surface_limit(
+        obs_dew_profile, pressure_limit
+    )
+    model_temp_profile = _profile_at_or_below_surface_limit(
+        model_temp_profile, pressure_limit
+    )
+    model_dew_profile = _profile_at_or_below_surface_limit(
+        model_dew_profile, pressure_limit
+    )
 
-    figure = plt.figure(figsize=(7, 7), dpi=100)
+    figure = plt.figure(figsize=(7, 7), dpi=150)
     tephigram = tephi.TephiAxes()
     tephigram.add_isobars(text={"alpha": 0.0})
     tephigram.add_wet_adiabats()
@@ -1631,12 +1658,8 @@ def plot_tephigram(
             color="red",
         )
     if model_dew_profile.size:
-        model_dewpoint_label = (
-            "Trajectory model dewpoint" if trajectory_following else "Model dewpoint"
-        )
         tephigram.plot(
             model_dew_profile,
-            label=model_dewpoint_label,
             linewidth=1.5,
             linestyle="--",
             color="blue",
@@ -1651,7 +1674,7 @@ def plot_tephigram(
 
     if filename is None:
         filename = f"{slugify(title)}.png"
-    figure.savefig(filename, dpi=100)
+    figure.savefig(filename, dpi=150)
     plot_filenames = [Path(filename).name]
 
     if (

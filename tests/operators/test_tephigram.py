@@ -81,6 +81,32 @@ def test_masked_kelvin_profile_preserves_missing_values():
     np.testing.assert_allclose(converted[1], 10.0)
 
 
+def test_tephigram_pressure_limit_defaults_to_100_hpa():
+    """Use 100 hPa for profiles that extend into the stratosphere."""
+    from CSET.operators.tephigram import _minimum_tephigram_pressure
+
+    assert _minimum_tephigram_pressure(np.array([1000.0, 50.0])) == 100.0
+
+
+def test_tephigram_pressure_limit_zoom_follows_observation():
+    """Zoom to a higher observed termination pressure when appropriate."""
+    from CSET.operators.tephigram import _minimum_tephigram_pressure
+
+    assert _minimum_tephigram_pressure(np.array([1000.0, 250.0])) == 250.0
+
+
+def test_tephigram_profile_is_limited_by_observed_pressure():
+    """Remove model and observed values above the selected pressure limit."""
+    from CSET.operators.tephigram import _profile_at_or_below_surface_limit
+
+    profile = np.array([[500.0, 0.0], [200.0, -20.0], [100.0, -40.0]])
+
+    np.testing.assert_array_equal(
+        _profile_at_or_below_surface_limit(profile, 200.0),
+        [[500.0, 0.0], [200.0, -20.0]],
+    )
+
+
 def test_model_temperature_cube_keeps_units_through_nearest_time_slice():
     """Preserve units when selecting a model time slice."""
     from CSET.operators.tephigram import _nearest_time_slice
