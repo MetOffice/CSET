@@ -1,0 +1,905 @@
+# © Crown copyright, Met Office (2022-2026) and CSET contributors.
+
+"""Tests for tephigram plotting operator."""
+
+import iris
+import iris.coords
+import iris.cube
+import matplotlib.pyplot as plt
+import numpy as np
+import pytest
+
+from CSET.operators.tephigram import (
+    _exner_to_pressure_hpa,
+    _launch_position,
+    _log_pressure_interpolate,
+    _model_dewpoint_celsius,
+    _potential_temperature_to_celsius,
+    _pressure_profile,
+    _specific_humidity_dewpoint_celsius,
+    _temperature_to_celsius,
+    plot_tephigram,
+)
+
+
+def test_plot_tephigram_array_profiles(tmp_working_dir):
+    """Plot array-based observed and model profiles."""
+    pressure = np.array([1000.0, 900.0, 800.0])
+    obs_temperature = np.array([20.0, 10.0, 2.0])
+    obs_dewpoint = np.array([15.0, 5.0, -5.0])
+    model_temperature = np.array([19.0, 9.0, 1.0])
+    model_dewpoint = np.array([14.0, 4.0, -6.0])
+    filename = tmp_working_dir / "tephigram.png"
+
+    plot_tephigram(
+        pressure,
+        obs_temperature,
+        obs_dewpoint,
+        pressure,
+        model_temperature,
+        model_dewpoint,
+        filename=str(filename),
+    )
+
+    assert filename.is_file()
+    assert filename.stat().st_size > 0
+
+
+def test_model_temperature_kelvin_converts_to_celsius():
+    """Convert Kelvin model temperatures to Celsius."""
+    temperature = iris.cube.Cube(
+        np.array([273.15, 283.15]),
+        long_name="temperature_at_pressure_levels",
+        units="K",
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord(
+                    [1000.0, 900.0], long_name="pressure", units="hPa"
+                ),
+                0,
+            )
+        ],
+    )
+
+    np.testing.assert_allclose(
+        _temperature_to_celsius(temperature),
+        [0.0, 10.0],
+    )
+
+
+def test_masked_kelvin_profile_preserves_missing_values():
+    """Keep masked temperature fill values missing during unit conversion."""
+    temperature = iris.cube.Cube(
+        np.ma.masked_equal(np.array([-9999.0, 283.15]), -9999.0),
+        long_name="air_temperature",
+        units="K",
+    )
+
+    converted = _temperature_to_celsius(temperature)
+
+    assert np.isnan(converted[0])
+    np.testing.assert_allclose(converted[1], 10.0)
+
+
+def test_tephigram_pressure_limit_defaults_to_100_hpa():
+    """Use 100 hPa for profiles that extend into the stratosphere."""
+    from CSET.operators.tephigram import _minimum_tephigram_pressure
+
+    assert _minimum_tephigram_pressure(np.array([1000.0, 50.0])) == 100.0
+
+
+def test_tephigram_pressure_limit_zoom_follows_observation():
+    """Zoom to a higher observed termination pressure when appropriate."""
+    from CSET.operators.tephigram import _minimum_tephigram_pressure
+
+    assert _minimum_tephigram_pressure(np.array([1000.0, 250.0])) == 250.0
+
+
+def test_tephigram_profile_is_limited_by_observed_pressure():
+    """Remove model and observed values above the selected pressure limit."""
+    from CSET.operators.tephigram import _profile_at_or_below_surface_limit
+
+    profile = np.array([[500.0, 0.0], [200.0, -20.0], [100.0, -40.0]])
+
+    np.testing.assert_array_equal(
+        _profile_at_or_below_surface_limit(profile, 200.0),
+        [[500.0, 0.0], [200.0, -20.0]],
+    )
+
+
+def test_model_temperature_cube_keeps_units_through_nearest_time_slice():
+    """Preserve units when selecting a model time slice."""
+    from CSET.operators.tephigram import _nearest_time_slice
+
+    temperature = iris.cube.Cube(
+        np.array([[273.15, 283.15], [274.15, 284.15]]),
+        long_name="temperature_at_pressure_levels",
+        units="K",
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord(
+                    [0, 1],
+                    standard_name="time",
+                    units="hours",
+                ),
+                0,
+            ),
+            (
+                iris.coords.DimCoord(
+                    [1000.0, 900.0],
+                    long_name="pressure",
+                    units="hPa",
+                ),
+                1,
+            ),
+        ],
+    )
+
+    sliced_cube = _nearest_time_slice(temperature, None)
+
+    np.testing.assert_allclose(
+        _temperature_to_celsius(sliced_cube),
+        [0.0, 10.0, 1.0, 11.0],
+    )
+
+
+def test_model_pressure_pascal_converts_to_hpa():
+    """Convert model pressure from pascals to hectopascals."""
+    pressure = iris.cube.Cube(
+        np.array([100000.0, 90000.0]),
+        long_name="pressure",
+        units="Pa",
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord(
+                    [100000.0, 90000.0], long_name="pressure", units="Pa"
+                ),
+                0,
+            )
+        ],
+    )
+
+    np.testing.assert_allclose(
+        _pressure_profile(pressure, None),
+        [1000.0, 900.0],
+    )
+
+
+def test_model_dewpoint_is_derived_in_celsius():
+    """Derive model dewpoint in Celsius from relative humidity."""
+    temperature = np.array([10.0, 20.0])
+    relative_humidity = np.array([50.0, 50.0])
+
+    dewpoint = _model_dewpoint_celsius(temperature, relative_humidity)
+
+    assert np.all(np.isfinite(dewpoint))
+    assert dewpoint[0] < temperature[0]
+    assert dewpoint[1] < temperature[1]
+
+
+def test_unitless_kelvin_and_pascal_arrays_are_normalised():
+    """Normalise unitless Kelvin and pascal arrays."""
+    from CSET.operators.tephigram import _pressure_to_hpa
+
+    np.testing.assert_allclose(
+        _temperature_to_celsius(np.array([273.15, 283.15])),
+        [0.0, 10.0],
+    )
+    np.testing.assert_allclose(
+        _pressure_to_hpa(np.array([100000.0, 90000.0])),
+        [1000.0, 900.0],
+    )
+
+
+def test_subzero_dewpoint_uses_ice_saturation():
+    """Use ice saturation for subzero model temperatures."""
+    temperature = np.array([-20.0, -10.0, 10.0])
+    relative_humidity = np.array([50.0, 50.0, 50.0])
+
+    dewpoint = _model_dewpoint_celsius(temperature, relative_humidity)
+
+    assert np.all(np.isfinite(dewpoint))
+    assert dewpoint[0] < temperature[0]
+    assert dewpoint[1] < temperature[1]
+
+
+def test_potential_temperature_and_exner_convert_to_celsius():
+    """Convert potential temperature and Exner pressure to Celsius."""
+    theta = iris.cube.Cube(
+        np.array([300.0, 280.0]),
+        long_name="air_potential_temperature",
+        units="K",
+    )
+
+    np.testing.assert_allclose(
+        _potential_temperature_to_celsius(theta, np.array([1.0, 0.8])),
+        [26.85, -49.15],
+    )
+
+
+def test_exner_pressure_conversion_returns_hpa():
+    """Convert Exner pressure to hectopascals."""
+    np.testing.assert_allclose(
+        _exner_to_pressure_hpa(np.array([1.0, 0.8])),
+        [1000.0, 457.8],
+        rtol=1e-3,
+    )
+
+
+def test_specific_humidity_derives_model_dewpoint():
+    """Derive model dewpoint from specific humidity."""
+    dewpoint = _specific_humidity_dewpoint_celsius(
+        np.array([20.0, 10.0]),
+        np.array([0.010, 0.007]),
+        np.array([1000.0, 900.0]),
+    )
+
+    assert np.all(np.isfinite(dewpoint))
+    assert dewpoint[0] > 0.0
+    assert dewpoint[1] > -10.0
+
+
+def test_launch_position_uses_station_attributes():
+    """Use station attributes for the launch position."""
+    pressure = iris.cube.Cube(
+        np.array([100000.0]),
+        long_name="air_pressure",
+        units="Pa",
+        attributes={
+            "station_latitude": 51.241,
+            "station_longitude": -1.777,
+        },
+    )
+
+    latitude, longitude = _launch_position(None, None, pressure)
+
+    assert latitude == 51.241
+    assert longitude == -1.777
+
+
+def test_trajectory_range_converts_metres_to_kilometres():
+    """Convert current metre-valued trajectory ranges to kilometres."""
+    from CSET.operators.tephigram import _trajectory_range_km
+
+    trajectory_range = iris.cube.Cube(
+        np.array([0.0, 1000.0, 48298.0]),
+        units="m",
+    )
+
+    np.testing.assert_allclose(
+        _trajectory_range_km(trajectory_range),
+        [0.0, 1.0, 48.298],
+    )
+
+
+def test_trajectory_range_accepts_legacy_mislabelled_kilometres():
+    """Keep kilometre-valued legacy files labelled as metres unchanged."""
+    from CSET.operators.tephigram import _trajectory_range_km
+
+    trajectory_range = iris.cube.Cube(
+        np.array([0.0, 50.0, 113.7]),
+        units="m",
+    )
+
+    np.testing.assert_allclose(
+        _trajectory_range_km(trajectory_range),
+        [0.0, 50.0, 113.7],
+    )
+
+
+def test_model_grid_geometry_uses_collocation_indices():
+    """Use only the grid indices selected by trajectory collocation."""
+    from CSET.operators.tephigram import _model_grid_geometry
+
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0, 52.0],
+        standard_name="latitude",
+        units="degrees",
+        bounds=[[49.5, 50.5], [50.5, 51.5], [51.5, 52.5]],
+    )
+    longitude = iris.coords.DimCoord(
+        [1.0, 2.0, 3.0],
+        standard_name="longitude",
+        units="degrees",
+        bounds=[[0.5, 1.5], [1.5, 2.5], [2.5, 3.5]],
+    )
+    model = iris.cube.Cube(
+        np.ones((3, 3)),
+        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
+    )
+
+    geometry = _model_grid_geometry(
+        model,
+        np.array([1, 1, 2, -1]),
+        np.array([1, 1, 2, -1]),
+    )
+
+    np.testing.assert_array_equal(geometry["pairs"], [[1, 1], [2, 2]])
+    np.testing.assert_array_equal(geometry["latitude"], [51.0, 52.0])
+    np.testing.assert_array_equal(geometry["longitude"], [2.0, 3.0])
+    assert geometry["boundaries"]
+    assert geometry["approximate_boundaries"] is False
+
+
+def test_model_grid_geometry_transforms_rotated_centres():
+    """Transform selected rotated model centres to geographic coordinates."""
+    import cartopy.crs as ccrs
+
+    from CSET.operators.tephigram import _model_grid_geometry
+
+    grid = iris.coord_systems.RotatedGeogCS(38.8, 177.9)
+    latitude = iris.coords.DimCoord(
+        [-1.0, 0.0, 1.0],
+        standard_name="grid_latitude",
+        units="degrees",
+        coord_system=grid,
+    )
+    longitude = iris.coords.DimCoord(
+        [359.0, 360.0, 361.0],
+        standard_name="grid_longitude",
+        units="degrees",
+        coord_system=grid,
+    )
+    model = iris.cube.Cube(
+        np.ones((3, 3)),
+        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
+    )
+
+    geometry = _model_grid_geometry(model, np.array([1]), np.array([1]))
+    expected = ccrs.PlateCarree().transform_point(
+        0.0,
+        latitude.points[1],
+        grid.as_cartopy_crs(),
+    )
+
+    np.testing.assert_allclose(
+        [geometry["longitude"][0], geometry["latitude"][0]],
+        expected,
+    )
+    assert geometry["approximate_boundaries"] is True
+
+
+def test_model_grid_geometry_uses_curvilinear_bounds():
+    """Use supplied curvilinear bounds instead of approximating cells."""
+    from CSET.operators.tephigram import _model_grid_geometry
+
+    latitude_points = np.array([[50.0, 50.1], [51.0, 51.1]])
+    longitude_points = np.array([[1.0, 2.0], [1.1, 2.1]])
+    latitude_bounds = np.array(
+        [
+            [[49.5, 50.5, 50.5, 49.5], [49.6, 50.6, 50.6, 49.6]],
+            [[50.5, 51.5, 51.5, 50.5], [50.6, 51.6, 51.6, 50.6]],
+        ]
+    )
+    longitude_bounds = np.array(
+        [
+            [[0.5, 0.5, 1.5, 1.5], [1.5, 1.5, 2.5, 2.5]],
+            [[0.6, 0.6, 1.6, 1.6], [1.6, 1.6, 2.6, 2.6]],
+        ]
+    )
+    latitude = iris.coords.AuxCoord(
+        latitude_points,
+        standard_name="latitude",
+        units="degrees",
+        bounds=latitude_bounds,
+    )
+    longitude = iris.coords.AuxCoord(
+        longitude_points,
+        standard_name="longitude",
+        units="degrees",
+        bounds=longitude_bounds,
+    )
+    model = iris.cube.Cube(
+        np.ones((2, 2)),
+        aux_coords_and_dims=[(latitude, (0, 1)), (longitude, (0, 1))],
+    )
+
+    geometry = _model_grid_geometry(model, np.array([1]), np.array([1]))
+
+    assert geometry["boundaries"]
+    assert geometry["approximate_boundaries"] is False
+    np.testing.assert_allclose(
+        [geometry["longitude"][0], geometry["latitude"][0]],
+        [2.1, 51.1],
+    )
+
+
+def test_plot_model_grid_uses_pressure_bands_and_trajectory_extent(
+    tmp_path, monkeypatch
+):
+    """Plot selected cells, pressure colours, markers, and a tight extent."""
+    from CSET.operators.tephigram import plot_radiosonde_trajectory_model_grid
+
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0], standard_name="latitude", units="degrees"
+    )
+    longitude = iris.coords.DimCoord(
+        [1.0, 2.0], standard_name="longitude", units="degrees"
+    )
+    model = iris.cube.Cube(
+        np.ones((2, 2)),
+        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
+    )
+    diagnostics = {
+        "grid_y_indices": np.array([0, 1, 1]),
+        "grid_x_indices": np.array([0, 1, 1]),
+    }
+    monkeypatch.setattr("CSET.operators.tephigram.plt.close", lambda figure: None)
+
+    filename = tmp_path / "trajectory_model_grid.png"
+    plot_radiosonde_trajectory_model_grid(
+        model,
+        np.array([900.0, np.nan, 400.0]),
+        np.array([50.1, 50.5, 51.1]),
+        np.array([1.1, 1.5, 2.1]),
+        diagnostics,
+        filename,
+    )
+
+    figure = plt.gcf()
+    axes = figure.axes[0]
+    line_labels = {line.get_label(): line for line in axes.lines}
+    assert "850 hPa to surface" in line_labels
+    assert line_labels["850 hPa to surface"].get_color() == "green"
+    assert "350–550 hPa" in line_labels
+    assert line_labels["350–550 hPa"].get_color() == "royalblue"
+    selected_cells = next(
+        collection
+        for collection in axes.collections
+        if collection.get_label() == "Selected model grid points"
+    )
+    assert len(selected_cells.get_offsets()) == 2
+    extent = axes.get_extent()
+    assert extent[0] < 1.0 and extent[1] > 2.1
+    assert extent[2] < 50.0 and extent[3] > 51.1
+    assert filename.is_file()
+    monkeypatch.undo()
+    plt.close(figure)
+
+
+def test_plot_model_grid_rejects_missing_trajectory():
+    """Reject plotting when no finite trajectory coordinates remain."""
+    from CSET.operators.tephigram import plot_radiosonde_trajectory_model_grid
+
+    model = iris.cube.Cube(
+        np.ones((1, 1)),
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord([50.0], standard_name="latitude", units="degrees"),
+                0,
+            ),
+            (
+                iris.coords.DimCoord([1.0], standard_name="longitude", units="degrees"),
+                1,
+            ),
+        ],
+    )
+
+    with pytest.raises(ValueError, match="finite radiosonde trajectory"):
+        plot_radiosonde_trajectory_model_grid(
+            model,
+            np.array([1000.0]),
+            np.array([np.nan]),
+            np.array([1.0]),
+            {"grid_y_indices": [0], "grid_x_indices": [0]},
+            "missing.png",
+        )
+
+
+def test_model_cube_selects_spatial_cube_from_mixed_input():
+    """Select model humidity rather than an observation profile."""
+    from CSET.operators.tephigram import _model_cube
+
+    observation = iris.cube.Cube(
+        np.array([0.01, 0.02]),
+        long_name="specific_humidity",
+        dim_coords_and_dims=[
+            (iris.coords.DimCoord([0, 1], standard_name="time", units="hours"), 0)
+        ],
+    )
+    model = iris.cube.Cube(
+        np.ones((2, 2, 2)),
+        long_name="specific_humidity",
+        dim_coords_and_dims=[
+            (iris.coords.DimCoord([1, 2], long_name="model_level_number"), 0),
+            (
+                iris.coords.DimCoord(
+                    [50.0, 51.0], standard_name="latitude", units="degrees"
+                ),
+                1,
+            ),
+            (
+                iris.coords.DimCoord(
+                    [1.0, 2.0], standard_name="longitude", units="degrees"
+                ),
+                2,
+            ),
+        ],
+    )
+
+    assert _model_cube(iris.cube.CubeList([observation, model])) is model
+
+
+def test_log_pressure_interpolation_without_extrapolation():
+    """Interpolate in log pressure without extrapolation."""
+    values = _log_pressure_interpolate(
+        np.array([1000.0, 900.0, 800.0]),
+        np.array([20.0, 10.0, 0.0]),
+        np.array([950.0, 1100.0, 850.0]),
+    )
+
+    assert np.isfinite(values[0])
+    assert np.isnan(values[1])
+    assert np.isfinite(values[2])
+    np.testing.assert_allclose(values[[0, 2]], [15.13164, 5.147144])
+
+
+def test_nearest_grid_indices_change_as_latitude_changes():
+    """Track changing latitudes to nearest model grid rows."""
+    from CSET.operators.tephigram import _nearest_grid_indices
+
+    latitudes = iris.coords.DimCoord(
+        [50.0, 51.0, 52.0],
+        standard_name="latitude",
+        units="degrees",
+    )
+    longitudes = iris.coords.DimCoord(
+        [1.0, 2.0, 3.0],
+        standard_name="longitude",
+        units="degrees",
+    )
+    cube = iris.cube.Cube(
+        np.ones((3, 3)),
+        dim_coords_and_dims=[
+            (latitudes, 0),
+            (longitudes, 1),
+        ],
+    )
+
+    y_indices, x_indices, _, _ = _nearest_grid_indices(
+        cube,
+        np.array([50.1, 51.1, 52.1]),
+        np.array([1.1, 1.1, 1.1]),
+    )
+
+    assert len(np.unique(y_indices)) == 3
+    assert np.all(x_indices == 0)
+
+
+def test_nearest_rotated_grid_indices_wrap_longitude_coordinates():
+    """Compare transformed longitudes against wrapped model grid values."""
+    import cartopy.crs as ccrs
+
+    from CSET.operators.tephigram import _nearest_grid_indices
+
+    grid = iris.coord_systems.RotatedGeogCS(38.8, 177.9)
+    latitude = iris.coords.DimCoord(
+        [-0.1, 0.0, 0.1],
+        standard_name="grid_latitude",
+        units="degrees",
+        coord_system=grid,
+    )
+    longitude = iris.coords.DimCoord(
+        [359.9, 360.0, 360.1],
+        standard_name="grid_longitude",
+        units="degrees",
+        coord_system=grid,
+    )
+    cube = iris.cube.Cube(
+        np.ones((3, 3)),
+        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
+    )
+    model_longitude, model_latitude = ccrs.PlateCarree().transform_point(
+        0.0,
+        0.0,
+        grid.as_cartopy_crs(),
+    )
+
+    y_indices, x_indices, _, _ = _nearest_grid_indices(
+        cube,
+        np.array([model_latitude]),
+        np.array([model_longitude]),
+    )
+
+    np.testing.assert_array_equal(y_indices, [1])
+    np.testing.assert_array_equal(x_indices, [1])
+
+
+def test_cube_vertical_profile_extracts_coordinate_dimensions():
+    """Extract a vertical profile across coordinate dimensions."""
+    from CSET.operators.tephigram import _cube_vertical_profile
+
+    time = iris.coords.DimCoord([0.0, 1.0], standard_name="time", units="hours")
+    level = iris.coords.DimCoord([1000.0, 900.0], long_name="pressure", units="hPa")
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0], standard_name="latitude", units="degrees"
+    )
+    longitude = iris.coords.DimCoord(
+        [1.0, 2.0], standard_name="longitude", units="degrees"
+    )
+    cube = iris.cube.Cube(
+        np.array(
+            [
+                [[[20.0, 21.0], [10.0, 11.0]], [[19.0, 20.0], [9.0, 10.0]]],
+                [[[18.0, 19.0], [8.0, 9.0]], [[17.0, 18.0], [7.0, 8.0]]],
+            ]
+        ),
+        dim_coords_and_dims=[
+            (time, 0),
+            (level, 1),
+            (latitude, 2),
+            (longitude, 3),
+        ],
+    )
+
+    profile = _cube_vertical_profile(cube, 1, 1, 0)
+
+    assert profile.shape == (2,)
+
+
+def test_trajectory_uses_collocated_exner_pressure_before_vertical_interpolation():
+    """Use collocated Exner pressure for vertical interpolation."""
+    from CSET.operators.tephigram import collocate_model_trajectory
+
+    time = iris.coords.DimCoord(
+        [0.0, 1.0],
+        standard_name="time",
+        units="hours since 1970-01-01 00:00:00",
+    )
+    level = iris.coords.DimCoord([1, 2], long_name="model_level_number")
+    geog = iris.coord_systems.GeogCS(6371229.0)
+    latitude = iris.coords.DimCoord(
+        [52.0],
+        standard_name="latitude",
+        units="degrees",
+        coord_system=geog,
+    )
+    longitude = iris.coords.DimCoord(
+        [-0.5],
+        standard_name="longitude",
+        units="degrees",
+        coord_system=geog,
+    )
+    dims = [(time, 0), (level, 1), (latitude, 2), (longitude, 3)]
+    theta = iris.cube.Cube(
+        np.array(
+            [
+                [[[300.0]], [[290.0]]],
+                [[[300.0]], [[290.0]]],
+            ]
+        ),
+        long_name="air_potential_temperature",
+        units="K",
+        dim_coords_and_dims=dims,
+    )
+    humidity = iris.cube.Cube(
+        np.full((2, 2, 1, 1), 0.01),
+        long_name="specific_humidity",
+        units="1",
+        dim_coords_and_dims=dims,
+    )
+    exner = iris.cube.Cube(
+        np.array(
+            [
+                [[[1.0]], [[0.90]]],
+                [[[0.98]], [[0.88]]],
+            ]
+        ),
+        long_name="dimensionless_exner_function",
+        units="1",
+        dim_coords_and_dims=dims,
+    )
+    collocated_exner = np.array([0.99, 0.89])
+    target_pressure = _exner_to_pressure_hpa(collocated_exner)[0]
+
+    temperature_profile, dewpoint_profile, _ = collocate_model_trajectory(
+        theta,
+        humidity,
+        exner,
+        None,
+        np.array([target_pressure]),
+        np.array([52.0]),
+        np.array([-0.5]),
+        np.array([1800.0]),
+    )
+
+    expected_temperature = 300.0 * collocated_exner[0] - 273.15
+    np.testing.assert_allclose(temperature_profile[0], expected_temperature)
+    assert np.isfinite(dewpoint_profile[0])
+
+
+def test_explicit_pressure_coordinate_profile_preserves_units():
+    """Preserve units from an explicit pressure coordinate."""
+    from CSET.operators.tephigram import _cube_model_profile_pressure
+
+    pressure = iris.coords.DimCoord(
+        [100000.0, 90000.0, 80000.0],
+        long_name="pressure",
+        units="Pa",
+    )
+    cube = iris.cube.Cube(
+        np.ones((3, 2, 2)),
+        dim_coords_and_dims=[
+            (pressure, 0),
+            (iris.coords.DimCoord([50.0, 51.0], standard_name="latitude"), 1),
+            (iris.coords.DimCoord([1.0, 2.0], standard_name="longitude"), 2),
+        ],
+    )
+
+    pressure_hpa = _cube_model_profile_pressure(cube, None)
+
+    np.testing.assert_allclose(pressure_hpa, [1000.0, 900.0, 800.0])
+
+
+def test_observation_time_cube_produces_absolute_seconds():
+    """Convert observation time coordinates to absolute seconds."""
+    from CSET.operators.tephigram import _observed_time_seconds
+
+    time_coord = iris.coords.DimCoord(
+        [0.0, 3600.0],
+        standard_name="time",
+        units="hours since 1970-01-01 00:00:00",
+    )
+    cube = iris.cube.Cube(
+        np.ones(2),
+        dim_coords_and_dims=[(time_coord, 0)],
+    )
+
+    seconds = _observed_time_seconds(cube)
+
+    assert seconds.shape == (2,)
+    assert np.all(np.isfinite(seconds))
+
+
+def test_full_trajectory_collocation_changes_grid_and_pressure():
+    """Collocate a trajectory across changing grid points."""
+    from CSET.operators.tephigram import collocate_model_trajectory
+
+    time = iris.coords.DimCoord([0.0, 3600.0], standard_name="time", units="hours")
+    pressure = iris.coords.DimCoord([1000.0, 900.0], long_name="pressure", units="hPa")
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0], standard_name="latitude", units="degrees"
+    )
+    longitude = iris.coords.DimCoord(
+        [1.0, 2.0], standard_name="longitude", units="degrees"
+    )
+
+    temperature = iris.cube.Cube(
+        np.array(
+            [
+                [[[20.0, 21.0], [10.0, 11.0]], [[19.0, 20.0], [9.0, 10.0]]],
+                [[[18.0, 19.0], [8.0, 9.0]], [[17.0, 18.0], [7.0, 8.0]]],
+            ]
+        ),
+        units="K",
+        dim_coords_and_dims=[(time, 0), (pressure, 1), (latitude, 2), (longitude, 3)],
+    )
+    humidity = iris.cube.Cube(
+        np.array(
+            [
+                [[[0.010, 0.009], [0.008, 0.007]], [[0.010, 0.009], [0.008, 0.007]]],
+                [[[0.010, 0.009], [0.008, 0.007]], [[0.010, 0.009], [0.008, 0.007]]],
+            ]
+        ),
+        units="1",
+        dim_coords_and_dims=[(time, 0), (pressure, 1), (latitude, 2), (longitude, 3)],
+    )
+    exner = iris.cube.Cube(
+        np.array(
+            [
+                [[[1.0, 1.0], [0.9, 0.9]], [[1.0, 1.0], [0.9, 0.9]]],
+                [[[1.0, 1.0], [0.9, 0.9]], [[1.0, 1.0], [0.9, 0.9]]],
+            ]
+        ),
+        units="1",
+        dim_coords_and_dims=[(time, 0), (pressure, 1), (latitude, 2), (longitude, 3)],
+    )
+
+    temperature_profile, dewpoint_profile, diagnostics = collocate_model_trajectory(
+        temperature,
+        humidity,
+        exner,
+        None,
+        np.array([1000.0, 900.0]),
+        np.array([50.1, 51.1]),
+        np.array([1.1, 2.1]),
+        np.array([0.0, 1800.0]),
+    )
+
+    assert len(temperature_profile) == 2
+    assert len(dewpoint_profile) == 2
+    np.testing.assert_array_equal(diagnostics["grid_y_indices"], [0, 1])
+    np.testing.assert_array_equal(diagnostics["grid_x_indices"], [0, 1])
+    assert np.all(np.isfinite(temperature_profile))
+    assert np.all(np.isfinite(dewpoint_profile))
+
+
+def test_single_model_time_samples_entire_observed_trajectory():
+    """Use a single model time throughout the observed ascent."""
+    from CSET.operators.tephigram import (
+        _cube_time_seconds,
+        collocate_model_trajectory,
+    )
+
+    level = iris.coords.DimCoord([1, 2], long_name="model_level_number")
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0], standard_name="latitude", units="degrees"
+    )
+    longitude = iris.coords.DimCoord(
+        [1.0, 2.0], standard_name="longitude", units="degrees"
+    )
+    time_scalar = iris.coords.AuxCoord(
+        468684.0,
+        standard_name="time",
+        units="hours since 1970-01-01 00:00:00",
+    )
+
+    theta = iris.cube.Cube(
+        np.array(
+            [
+                [[300.0, 301.0], [302.0, 303.0]],
+                [[290.0, 291.0], [292.0, 293.0]],
+            ]
+        ),
+        long_name="air_potential_temperature",
+        units="K",
+        dim_coords_and_dims=[(level, 0), (latitude, 1), (longitude, 2)],
+        aux_coords_and_dims=[(time_scalar, ())],
+    )
+    humidity = iris.cube.Cube(
+        np.full((2, 2, 2), 0.01),
+        long_name="specific_humidity",
+        units="1",
+        dim_coords_and_dims=[
+            (level.copy(), 0),
+            (latitude.copy(), 1),
+            (longitude.copy(), 2),
+        ],
+        aux_coords_and_dims=[(time_scalar.copy(), ())],
+    )
+    exner = iris.cube.Cube(
+        np.array(
+            [
+                [[1.0, 1.0], [1.0, 1.0]],
+                [[0.9, 0.9], [0.9, 0.9]],
+            ]
+        ),
+        long_name="dimensionless_exner_function",
+        units="1",
+        dim_coords_and_dims=[
+            (level.copy(), 0),
+            (latitude.copy(), 1),
+            (longitude.copy(), 2),
+        ],
+        aux_coords_and_dims=[(time_scalar.copy(), ())],
+    )
+    model_pressure = _exner_to_pressure_hpa([1.0, 0.9])
+    model_time = _cube_time_seconds(theta)[0]
+
+    temperature, dewpoint, diagnostics = collocate_model_trajectory(
+        theta,
+        humidity,
+        exner,
+        None,
+        np.array([model_pressure[0], model_pressure[1]]),
+        np.array([50.1, 51.1]),
+        np.array([1.1, 2.1]),
+        np.array([model_time + 1, model_time + 7200]),
+    )
+
+    assert np.all(np.isfinite(temperature))
+    assert np.all(np.isfinite(dewpoint))
+    assert diagnostics["out_of_range_count"] == 0
+    np.testing.assert_array_equal(diagnostics["grid_y_indices"], [0, 1])
+    np.testing.assert_array_equal(diagnostics["grid_x_indices"], [0, 1])
+
+
+def test_trajectory_following_requires_position_inputs():
+    """Require position inputs for trajectory following."""
+    with pytest.raises(ValueError, match="(?i)trajectory-following"):
+        plot_tephigram(
+            np.array([1000.0, 900.0]),
+            np.array([20.0, 10.0]),
+            np.array([15.0, 5.0]),
+            trajectory_following=True,
+        )
