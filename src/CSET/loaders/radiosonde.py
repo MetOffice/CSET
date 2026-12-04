@@ -18,21 +18,20 @@ def load(conf: Config):
 
     models = get_models(conf.asdict())
     observation_models = [
-        model for model in models if "CARDINGTON" in model["name"].upper()
+        model for model in models if "RADIOSONDE" in model["name"].upper()
     ]
     forecast_models = [
-        model for model in models if "CARDINGTON" not in model["name"].upper()
+        model for model in models if "RADIOSONDE" not in model["name"].upper()
     ]
 
     if len(observation_models) != 1:
         raise ValueError(
-            "Exactly one Cardington radiosonde input must be configured; "
+            "Exactly one model with 'Radiosonde' in its name must be configured; "
             f"found {len(observation_models)}."
         )
     if len(forecast_models) != 1:
         raise ValueError(
-            "Exactly one forecast model must be configured for the "
-            "Cardington radiosonde diagnostics; "
+            "Exactly one forecast model must be configured for the radiosonde diagnostics; "
             f"found {len(forecast_models)}."
         )
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+from pathlib import Path
 
 import iris
 import iris.cube
@@ -21,12 +22,23 @@ from matplotlib.ticker import FuncFormatter
 
 from CSET._common import get_recipe_metadata, slugify
 from CSET.operators._utils import get_cube_yxcoordname
-from CSET.operators.regrid import (
-    regrid_to_single_point,
-    transform_lat_long_points,
-)
+from CSET.operators.regrid import regrid_to_single_point
 
 logger = logging.getLogger(__name__)
+
+PRESSURE_BANDS = (
+    ("850 hPa to surface", 850.0, np.inf, "green"),
+    ("550–850 hPa", 550.0, 850.0, "orange"),
+    ("350–550 hPa", 350.0, 550.0, "royalblue"),
+    ("200–350 hPa", 200.0, 350.0, "orangered"),
+    ("below 200 hPa", -np.inf, 200.0, "purple"),
+)
+
+
+def _float_values(values):
+    """Return numeric values with masked entries represented as NaN."""
+    masked_values = np.ma.asarray(values, dtype=float)
+    return np.asarray(masked_values.filled(np.nan), dtype=float)
 
 
 def _first_cube(cubes):
@@ -36,6 +48,28 @@ def _first_cube(cubes):
     if isinstance(cubes, iris.cube.CubeList) and cubes:
         return cubes[0]
     raise ValueError("A tephigram profile cube is missing")
+
+
+def _model_cube(cubes):
+    """Select the spatial model cube from a mixed observation/model CubeList."""
+    if isinstance(cubes, iris.cube.Cube):
+        return cubes
+    if not isinstance(cubes, iris.cube.CubeList) or not cubes:
+        raise ValueError("A tephigram model cube is missing")
+
+    spatial_cubes = []
+    for cube in cubes:
+        try:
+            y_coord, x_coord = get_cube_yxcoordname(cube)
+        except ValueError:
+            continue
+        if cube.coord_dims(y_coord) and cube.coord_dims(x_coord):
+            spatial_cubes.append(cube)
+    if len(spatial_cubes) == 1:
+        return spatial_cubes[0]
+    if len(spatial_cubes) > 1:
+        raise ValueError("More than one spatial model cube matched the tephigram")
+    return cubes[0]
 
 
 def _cube_launch_datetime(cube):
@@ -93,7 +127,7 @@ def _cube_profile(cube, launch_datetime=None):
     """Flatten a profile cube, selecting nearest model time if needed."""
     cube = _first_cube(cube)
     cube = _nearest_time_slice(cube, launch_datetime)
-    values = np.asarray(cube.data).squeeze()
+    values = _float_values(cube.data).squeeze()
     return np.asarray(values, dtype=float).reshape(-1)
 
 
@@ -244,20 +278,17 @@ def _nearest_grid_indices(cube, latitudes, longitudes):
     coord_system = cube.coord(x_coord).coord_system
 
     if isinstance(coord_system, iris.coord_systems.RotatedGeogCS):
-        rotated_lats = np.empty(latitudes.size, dtype=float)
-        rotated_lons = np.empty(longitudes.size, dtype=float)
-        for index, (latitude, longitude) in enumerate(
-            zip(latitudes, longitudes, strict=True)
-        ):
-            rotated_lon, rotated_lat = transform_lat_long_points(
-                longitude,
-                latitude,
-                cube,
-            )
-            rotated_lats[index] = rotated_lat
-            rotated_lons[index] = rotated_lon
-        latitude_values = rotated_lats
-        longitude_values = rotated_lons
+        import cartopy.crs as ccrs
+
+        rotated_points = coord_system.as_cartopy_crs().transform_points(
+            ccrs.Geodetic(),
+            longitudes,
+            latitudes,
+        )
+        latitude_values = rotated_points[:, 1]
+        longitude_values = rotated_points[:, 0]
+        if np.max(x_values) > 180.0:
+            x_values = np.mod(x_values + 180.0, 360.0) - 180.0
     else:
         latitude_values = latitudes
         if np.asarray(y_values).size and np.asarray(x_values).size:
@@ -295,8 +326,7 @@ def _nearest_grid_indices(cube, latitudes, longitudes):
 
 def _cube_vertical_profile(cube, time_index, y_index, x_index):
     """Extract one vertical profile from a model cube without fixed axis assumptions."""
-    data = np.asarray(cube.data, dtype=float)
-    index = [slice(None)] * data.ndim
+    index = [slice(None)] * cube.ndim
 
     time_dims = cube.coord_dims("time") if cube.coords("time") else ()
     if time_dims:
@@ -310,7 +340,7 @@ def _cube_vertical_profile(cube, time_index, y_index, x_index):
     if x_dims:
         index[x_dims[0]] = x_index
 
-    profile = np.asarray(data[tuple(index)], dtype=float).reshape(-1)
+    profile = np.asarray(cube[tuple(index)].data, dtype=float).reshape(-1)
     return profile
 
 
@@ -384,7 +414,7 @@ def _pressure_profile(cube, launch_datetime=None):
             values = np.asarray(cube.coord("air_pressure").points)
             units = cube.coord("air_pressure").units
         else:
-            values = np.asarray(cube.data).squeeze()
+            values = _float_values(cube.data).squeeze()
             units = cube.units
     else:
         values = np.asarray(cube, dtype=float).squeeze()
@@ -406,7 +436,7 @@ def _profile_values(cube, launch_datetime=None):
     """Return one profile in pressure-order dimensions for a model cube."""
     cube = _first_cube(cube)
     cube = _nearest_time_slice(cube, launch_datetime)
-    values = np.asarray(cube.data).squeeze()
+    values = _float_values(cube.data).squeeze()
     return values.reshape(-1)
 
 
@@ -414,7 +444,7 @@ def _temperature_to_celsius(cube_or_values):
     """Convert temperature-like values or cubes to Celsius."""
     if isinstance(cube_or_values, (iris.cube.Cube, iris.cube.CubeList)):
         cube = _first_cube(cube_or_values)
-        values = np.asarray(cube.data).squeeze().reshape(-1)
+        values = _float_values(cube.data).squeeze().reshape(-1)
         units = cube.units
     else:
         values = np.asarray(cube_or_values, dtype=float).squeeze().reshape(-1)
@@ -435,7 +465,7 @@ def _potential_temperature_to_celsius(potential_temperature, exner):
     """Convert model potential temperature and Exner pressure to Celsius."""
     if isinstance(potential_temperature, (iris.cube.Cube, iris.cube.CubeList)):
         cube = _first_cube(potential_temperature)
-        theta = np.asarray(cube.data).squeeze().reshape(-1).astype(float)
+        theta = _float_values(cube.data).squeeze().reshape(-1)
         if cube.units.is_convertible("degC"):
             try:
                 theta = cube.units.convert(theta, "K")
@@ -502,9 +532,9 @@ def collocate_model_trajectory(
     model_time_missing = model_times is None
     if model_times is None:
         model_times = np.asarray([0.0])
-        observation_times = observation_times - observation_times.min()
     if model_times.size < 1:
         raise ValueError("Model time coordinates are unavailable")
+    fixed_model_time = model_times.size == 1
 
     out_of_range_count = 0
 
@@ -527,41 +557,56 @@ def collocate_model_trajectory(
     y_separation[valid_indices] = y_sep
     x_separation[valid_indices] = x_sep
 
-    if model_time_missing:
-        diagnostics = {
-            "grid_y_indices": y_indices,
-            "grid_x_indices": x_indices,
-            "grid_y_separation": y_separation,
-            "grid_x_separation": x_separation,
-            "model_sampling_times": model_sampling_times,
-            "out_of_range_count": int(valid_indices.size),
-            "model_time_missing": True,
-        }
-        return temperature_profile, dewpoint_profile, diagnostics
+    profile_cache = {
+        "temperature": {},
+        "humidity": {},
+        "exner": {},
+        "pressure": {},
+    }
+
+    def cached_profile(name, cube, time_index, y_index, x_index):
+        if cube is None:
+            return None
+        key = (time_index, y_index, x_index)
+        if key not in profile_cache[name]:
+            profile_cache[name][key] = _cube_vertical_profile(
+                cube,
+                time_index,
+                y_index,
+                x_index,
+            )
+        return profile_cache[name][key]
 
     for observation_index in valid_indices:
         target_time = observation_times[observation_index]
-        if not model_time_missing and (
+        if not fixed_model_time and (
             target_time < model_times.min() or target_time > model_times.max()
         ):
             out_of_range_count += 1
             continue
-        lower_time_index = np.searchsorted(model_times, target_time, side="right") - 1
-        upper_time_index = lower_time_index + 1
-        if lower_time_index < 0:
+        if fixed_model_time:
             lower_time_index = upper_time_index = 0
-        elif upper_time_index >= model_times.size:
-            lower_time_index = upper_time_index = model_times.size - 1
+        else:
+            lower_time_index = (
+                np.searchsorted(model_times, target_time, side="right") - 1
+            )
+            upper_time_index = lower_time_index + 1
+            if lower_time_index < 0:
+                lower_time_index = upper_time_index = 0
+            elif upper_time_index >= model_times.size:
+                lower_time_index = upper_time_index = model_times.size - 1
 
         y_index = y_indices[observation_index]
         x_index = x_indices[observation_index]
-        lower_profile = _cube_vertical_profile(
+        lower_profile = cached_profile(
+            "temperature",
             temperature_cube,
             lower_time_index,
             y_index,
             x_index,
         )
-        upper_profile = _cube_vertical_profile(
+        upper_profile = cached_profile(
+            "temperature",
             temperature_cube,
             upper_time_index,
             y_index,
@@ -578,13 +623,15 @@ def collocate_model_trajectory(
             upper_profile - lower_profile
         )
 
-        humidity_profile_level = _cube_vertical_profile(
+        humidity_profile_level = cached_profile(
+            "humidity",
             humidity_cube,
             lower_time_index,
             y_index,
             x_index,
         )
-        humidity_profile_upper = _cube_vertical_profile(
+        humidity_profile_upper = cached_profile(
+            "humidity",
             humidity_cube,
             upper_time_index,
             y_index,
@@ -594,13 +641,15 @@ def collocate_model_trajectory(
             humidity_profile_upper - humidity_profile_level
         )
         if exner_cube is not None:
-            exner_profile_level = _cube_vertical_profile(
+            exner_profile_level = cached_profile(
+                "exner",
                 exner_cube,
                 lower_time_index,
                 y_index,
                 x_index,
             )
-            exner_profile_upper = _cube_vertical_profile(
+            exner_profile_upper = cached_profile(
+                "exner",
                 exner_cube,
                 upper_time_index,
                 y_index,
@@ -647,13 +696,15 @@ def collocate_model_trajectory(
                 lower_time_index,
             )
         elif pressure_cube is not None:
-            lower_pressure = _cube_vertical_profile(
+            lower_pressure = cached_profile(
+                "pressure",
                 pressure_cube,
                 lower_time_index,
                 y_index,
                 x_index,
             )
-            upper_pressure = _cube_vertical_profile(
+            upper_pressure = cached_profile(
+                "pressure",
                 pressure_cube,
                 upper_time_index,
                 y_index,
@@ -783,7 +834,7 @@ def _pressure_to_hpa(cube_or_values):
     """Convert pressure-like values or cubes to hPa."""
     if isinstance(cube_or_values, (iris.cube.Cube, iris.cube.CubeList)):
         cube = _first_cube(cube_or_values)
-        values = np.asarray(cube.data).squeeze().reshape(-1)
+        values = _float_values(cube.data).squeeze().reshape(-1)
         units = cube.units
     else:
         values = np.asarray(cube_or_values, dtype=float).squeeze().reshape(-1)
@@ -868,7 +919,7 @@ def _trajectory_values(values):
         return np.empty(0, dtype=float)
     if isinstance(values, (iris.cube.Cube, iris.cube.CubeList)):
         values = _first_cube(values)
-        values = np.asarray(values.data).squeeze().reshape(-1)
+        values = _float_values(values.data).squeeze().reshape(-1)
     else:
         values = np.asarray(values).squeeze().reshape(-1)
     try:
@@ -876,6 +927,321 @@ def _trajectory_values(values):
     except (TypeError, ValueError):
         return np.empty(0, dtype=float)
     return numeric[np.isfinite(numeric)]
+
+
+def _trajectory_range_km(values):
+    """Return trajectory range in kilometres, handling legacy metre metadata."""
+    numeric = _trajectory_values(values)
+    if numeric.size == 0:
+        return numeric
+
+    units = None
+    if isinstance(values, (iris.cube.Cube, iris.cube.CubeList)):
+        units = _first_cube(values).units
+
+    if units is not None and units.is_convertible("km"):
+        # Older radiosonde files have kilometre-valued data mislabelled as
+        # metres. Current Vaisala and archive values correctly use metres.
+        if units.is_convertible("m") and np.nanmax(np.abs(numeric)) < 1000.0:
+            return numeric
+        return np.asarray(units.convert(numeric, "km"), dtype=float)
+
+    # Unitless profile values follow the historical plotting convention:
+    # plausible kilometre magnitudes are already in km; metre magnitudes are not.
+    if np.nanmax(np.abs(numeric)) >= 1000.0:
+        return numeric / 1000.0
+    return numeric
+
+
+def _coordinate_edges(points):
+    """Infer coordinate edges from regularly spaced one-dimensional points."""
+    points = np.asarray(points, dtype=float).reshape(-1)
+    if points.size == 1:
+        return None
+    edges = np.empty(points.size + 1, dtype=float)
+    edges[1:-1] = (points[:-1] + points[1:]) / 2.0
+    edges[0] = points[0] - (edges[1] - points[0])
+    edges[-1] = points[-1] + (points[-1] - edges[-2])
+    return edges
+
+
+def _grid_longitude_latitude(model_cube, x_values, y_values):
+    """Transform model x/y coordinate values to longitude/latitude."""
+    y_name, x_name = get_cube_yxcoordname(model_cube)
+    y_coord = model_cube.coord(y_name)
+    x_coord = model_cube.coord(x_name)
+    x_values = np.asarray(x_values, dtype=float)
+    y_values = np.asarray(y_values, dtype=float)
+    x_values, y_values = np.broadcast_arrays(x_values, y_values)
+
+    coord_system = x_coord.coord_system or y_coord.coord_system
+    if coord_system is None:
+        return x_values, y_values
+    if x_name in {"longitude", "grid_longitude"} and np.nanmax(x_values) > 180.0:
+        x_values = np.mod(x_values + 180.0, 360.0) - 180.0
+
+    import cartopy.crs as ccrs
+
+    transformed = ccrs.PlateCarree().transform_points(
+        coord_system.as_cartopy_crs(),
+        x_values,
+        y_values,
+    )
+    return transformed[..., 0], transformed[..., 1]
+
+
+def _model_grid_geometry(model_cube, y_indices, x_indices):
+    """Return selected model centres and available grid-cell boundaries."""
+    y_name, x_name = get_cube_yxcoordname(model_cube)
+    y_coord = model_cube.coord(y_name)
+    x_coord = model_cube.coord(x_name)
+    pairs = np.unique(np.column_stack((y_indices, x_indices)), axis=0)
+    pairs = pairs[(pairs[:, 0] >= 0) & (pairs[:, 1] >= 0)]
+    if pairs.size == 0:
+        raise ValueError("No selected model grid cells are available")
+
+    y_points = np.asarray(y_coord.points)
+    x_points = np.asarray(x_coord.points)
+    if y_points.ndim == 1 and x_points.ndim == 1:
+        selected_x = x_points[pairs[:, 1]]
+        selected_y = y_points[pairs[:, 0]]
+    elif y_points.shape == x_points.shape and y_points.ndim >= 2:
+        selected_x = x_points[pairs[:, 0], pairs[:, 1]]
+        selected_y = y_points[pairs[:, 0], pairs[:, 1]]
+    else:
+        raise ValueError("Model latitude and longitude coordinates are not aligned")
+    centre_lon, centre_lat = _grid_longitude_latitude(
+        model_cube, selected_x, selected_y
+    )
+
+    boundaries = []
+    approximate_boundaries = False
+    y_min = max(int(pairs[:, 0].min()) - 1, 0)
+    y_max = min(int(pairs[:, 0].max()) + 1, y_points.shape[0] - 1)
+    x_min = max(int(pairs[:, 1].min()) - 1, 0)
+    x_max = min(int(pairs[:, 1].max()) + 1, x_points.shape[-1] - 1)
+
+    if y_coord.has_bounds() and x_coord.has_bounds():
+        y_bounds = np.asarray(y_coord.bounds)
+        x_bounds = np.asarray(x_coord.bounds)
+        if y_points.ndim == 1 and x_points.ndim == 1:
+            for y_index in range(y_min, y_max + 1):
+                for x_index in range(x_min, x_max + 1):
+                    y0, y1 = y_bounds[y_index]
+                    x0, x1 = x_bounds[x_index]
+                    boundaries.append(
+                        (
+                            np.asarray([x0, x1, x1, x0, x0]),
+                            np.asarray([y0, y0, y1, y1, y0]),
+                        )
+                    )
+        elif (
+            y_bounds.shape == x_bounds.shape
+            and y_bounds.ndim >= 3
+            and y_bounds.shape[-1] >= 3
+        ):
+            for y_index in range(y_min, y_max + 1):
+                for x_index in range(x_min, x_max + 1):
+                    polygon_x = np.asarray(x_bounds[y_index, x_index]).reshape(-1)
+                    polygon_y = np.asarray(y_bounds[y_index, x_index]).reshape(-1)
+                    if polygon_x.size == polygon_y.size:
+                        boundaries.append(
+                            (
+                                np.concatenate((polygon_x, polygon_x[:1])),
+                                np.concatenate((polygon_y, polygon_y[:1])),
+                            )
+                        )
+    elif y_points.ndim == 1 and x_points.ndim == 1:
+        x_edges = _coordinate_edges(x_points)
+        y_edges = _coordinate_edges(y_points)
+        if x_edges is not None and y_edges is not None:
+            approximate_boundaries = True
+            for y_index in range(y_min, y_max + 1):
+                for x_index in range(x_min, x_max + 1):
+                    boundaries.append(
+                        (
+                            np.asarray(
+                                [
+                                    x_edges[x_index],
+                                    x_edges[x_index + 1],
+                                    x_edges[x_index + 1],
+                                    x_edges[x_index],
+                                    x_edges[x_index],
+                                ]
+                            ),
+                            np.asarray(
+                                [
+                                    y_edges[y_index],
+                                    y_edges[y_index],
+                                    y_edges[y_index + 1],
+                                    y_edges[y_index + 1],
+                                    y_edges[y_index],
+                                ]
+                            ),
+                        )
+                    )
+
+    transformed_boundaries = []
+    for boundary_x, boundary_y in boundaries:
+        boundary_lon, boundary_lat = _grid_longitude_latitude(
+            model_cube, boundary_x, boundary_y
+        )
+        transformed_boundaries.append((boundary_lon, boundary_lat))
+
+    return {
+        "pairs": pairs,
+        "longitude": np.asarray(centre_lon, dtype=float),
+        "latitude": np.asarray(centre_lat, dtype=float),
+        "boundaries": transformed_boundaries,
+        "approximate_boundaries": approximate_boundaries,
+    }
+
+
+def plot_radiosonde_trajectory_model_grid(
+    model_cube,
+    obs_pressure,
+    obs_latitude,
+    obs_longitude,
+    collocation_diagnostics,
+    filename,
+    title="Radiosonde trajectory on model grid",
+):
+    """Plot a radiosonde trajectory and the model cells used for collocation."""
+    import cartopy.crs as ccrs
+    from cartopy.mpl.ticker import LatitudeFormatter, LongitudeFormatter
+
+    pressure = _pressure_to_hpa(obs_pressure).reshape(-1)
+    latitude = np.asarray(obs_latitude, dtype=float).reshape(-1)
+    longitude = np.asarray(obs_longitude, dtype=float).reshape(-1)
+    y_indices = np.asarray(collocation_diagnostics["grid_y_indices"], dtype=int)
+    x_indices = np.asarray(collocation_diagnostics["grid_x_indices"], dtype=int)
+    common_size = min(
+        pressure.size,
+        latitude.size,
+        longitude.size,
+        y_indices.size,
+        x_indices.size,
+    )
+    pressure = pressure[:common_size]
+    latitude = latitude[:common_size]
+    longitude = longitude[:common_size]
+    y_indices = y_indices[:common_size]
+    x_indices = x_indices[:common_size]
+    valid_trajectory = (
+        np.isfinite(pressure) & np.isfinite(latitude) & np.isfinite(longitude)
+    )
+    if not np.any(valid_trajectory):
+        raise ValueError("No finite radiosonde trajectory coordinates are available")
+
+    grid = _model_grid_geometry(model_cube, y_indices, x_indices)
+    logger.info(
+        "Plotted %d unique model grid points selected during collocation",
+        len(grid["pairs"]),
+    )
+    figure = plt.figure(figsize=(8, 7), dpi=100)
+    axes = figure.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
+
+    boundary_label = (
+        "Approximate model grid-cell boundaries"
+        if grid["approximate_boundaries"]
+        else "Model grid-cell boundaries"
+    )
+    for boundary_index, (boundary_lon, boundary_lat) in enumerate(grid["boundaries"]):
+        axes.plot(
+            boundary_lon,
+            boundary_lat,
+            color="0.7",
+            linewidth=0.5,
+            transform=ccrs.PlateCarree(),
+            label=boundary_label if boundary_index == 0 else None,
+        )
+
+    axes.scatter(
+        grid["longitude"],
+        grid["latitude"],
+        s=18,
+        color="black",
+        marker="o",
+        label="Selected model grid points",
+        transform=ccrs.PlateCarree(),
+        zorder=4,
+    )
+    for label, lower_pressure, upper_pressure, color in PRESSURE_BANDS:
+        in_band = (
+            valid_trajectory
+            & (pressure >= lower_pressure)
+            & (pressure < upper_pressure)
+        )
+        if np.any(in_band):
+            axes.plot(
+                longitude[in_band],
+                latitude[in_band],
+                color=color,
+                linewidth=2.0,
+                label=label,
+                transform=ccrs.PlateCarree(),
+                zorder=3,
+            )
+
+    valid_positions = np.flatnonzero(valid_trajectory)
+    launch_index = valid_positions[0]
+    final_index = valid_positions[-1]
+    axes.plot(
+        longitude[launch_index],
+        latitude[launch_index],
+        marker="^",
+        markersize=8,
+        color="green",
+        label="Launch",
+        transform=ccrs.PlateCarree(),
+        zorder=5,
+    )
+    axes.plot(
+        longitude[final_index],
+        latitude[final_index],
+        marker="s",
+        markersize=7,
+        color="red",
+        label="Final position",
+        transform=ccrs.PlateCarree(),
+        zorder=5,
+    )
+
+    extent_longitudes = [longitude[valid_trajectory], grid["longitude"]]
+    extent_latitudes = [latitude[valid_trajectory], grid["latitude"]]
+    for boundary_lon, boundary_lat in grid["boundaries"]:
+        extent_longitudes.append(boundary_lon)
+        extent_latitudes.append(boundary_lat)
+    all_longitudes = np.concatenate(extent_longitudes)
+    all_latitudes = np.concatenate(extent_latitudes)
+    longitude_padding = max(float(np.ptp(all_longitudes)) * 0.08, 0.005)
+    latitude_padding = max(float(np.ptp(all_latitudes)) * 0.08, 0.005)
+    axes.set_extent(
+        [
+            np.nanmin(all_longitudes) - longitude_padding,
+            np.nanmax(all_longitudes) + longitude_padding,
+            np.nanmin(all_latitudes) - latitude_padding,
+            np.nanmax(all_latitudes) + latitude_padding,
+        ],
+        crs=ccrs.PlateCarree(),
+    )
+    axes.set_aspect("equal")
+    gridlines = axes.gridlines(
+        draw_labels=True,
+        linewidth=0.4,
+        color="0.8",
+        linestyle=":",
+    )
+    gridlines.top_labels = False
+    gridlines.right_labels = False
+    gridlines.xformatter = LongitudeFormatter()
+    gridlines.yformatter = LatitudeFormatter()
+    axes.legend(loc="best", fontsize="small")
+    axes.set_title(title)
+
+    figure.savefig(filename, dpi=150, bbox_inches="tight")
+    plt.close(figure)
+    return filename
 
 
 def plot_radiosonde_trajectory(
@@ -887,7 +1253,7 @@ def plot_radiosonde_trajectory(
 ):
     """Plot a radiosonde launch-relative polar trajectory."""
     azimuth = _trajectory_values(obs_azimuth)
-    trajectory_range = _trajectory_values(obs_range)
+    trajectory_range = _trajectory_range_km(obs_range)
     pressure = _trajectory_values(obs_pressure)
     common_size = min(
         azimuth.size,
@@ -907,14 +1273,7 @@ def plot_radiosonde_trajectory(
     figure = plt.figure(figsize=(7, 7), dpi=100)
     axis = figure.add_subplot(1, 1, 1, projection="polar")
     theta = np.deg2rad(azimuth)
-    pressure_bands = [
-        ("850 hPa to surface", 850.0, np.inf, "green"),
-        ("550–850 hPa", 550.0, 850.0, "royalblue"),
-        ("350–550 hPa", 350.0, 550.0, "orange"),
-        ("200–350 hPa", 200.0, 350.0, "orangered"),
-        ("below 200 hPa", -np.inf, 200.0, "purple"),
-    ]
-    for label, lower_pressure, upper_pressure, color in pressure_bands:
+    for label, lower_pressure, upper_pressure, color in PRESSURE_BANDS:
         in_band = (
             np.isfinite(pressure)
             & (pressure >= lower_pressure)
@@ -989,6 +1348,8 @@ def plot_tephigram(
     obs_td = _temperature_to_celsius(obs_dewpoint)
 
     trajectory_model_profile = None
+    trajectory_latitude_values = None
+    trajectory_longitude_values = None
 
     model_temp_cube = None
     model_rh_cube = None
@@ -996,15 +1357,15 @@ def plot_tephigram(
     model_pressure_cube = None
     model_exner_cube = None
     if isinstance(model_temperature, (iris.cube.Cube, iris.cube.CubeList)):
-        model_temp_cube = _first_cube(model_temperature)
+        model_temp_cube = _model_cube(model_temperature)
     if isinstance(model_relative_humidity, (iris.cube.Cube, iris.cube.CubeList)):
-        model_rh_cube = _first_cube(model_relative_humidity)
+        model_rh_cube = _model_cube(model_relative_humidity)
     if isinstance(model_specific_humidity, (iris.cube.Cube, iris.cube.CubeList)):
-        model_q_cube = _first_cube(model_specific_humidity)
+        model_q_cube = _model_cube(model_specific_humidity)
     if isinstance(model_pressure, (iris.cube.Cube, iris.cube.CubeList)):
-        model_pressure_cube = _first_cube(model_pressure)
+        model_pressure_cube = _model_cube(model_pressure)
     if isinstance(model_exner, (iris.cube.Cube, iris.cube.CubeList)):
-        model_exner_cube = _first_cube(model_exner)
+        model_exner_cube = _model_cube(model_exner)
 
     if trajectory_following:
         has_explicit_pressure = model_temp_cube is not None and (
@@ -1040,6 +1401,8 @@ def plot_tephigram(
             obs_longitude_cube.data,
             dtype=float,
         ).reshape(-1)
+        trajectory_latitude_values = latitude_values
+        trajectory_longitude_values = longitude_values
         trajectory_model_profile = collocate_model_trajectory(
             model_temp_cube,
             model_q_cube,
@@ -1240,33 +1603,25 @@ def plot_tephigram(
 
     figure = plt.figure(figsize=(7, 7), dpi=100)
     tephigram = tephi.TephiAxes()
-    #  (1, 1, 1),
-    #  figure=figure,
-    #  isotherm_locator=20,
-    #  dry_adiabat_locator=20,
-    # )
     tephigram.add_isobars(text={"alpha": 0.0})
     tephigram.add_wet_adiabats()
     tephigram.add_mixing_ratios()
     tephigram.plot(
         obs_temp_profile,
-        label="Observed temperature",
+        label="Observed",
         linewidth=2.0,
         linestyle="-",
         color="red",
     )
     tephigram.plot(
         obs_dew_profile,
-        label="Observed dewpoint",
         linewidth=2.0,
         linestyle="-",
         color="blue",
     )
     if model_temp_profile.size:
         model_temperature_label = (
-            "Trajectory-following model temperature"
-            if trajectory_following
-            else "Model temperature"
+            "Trajectory model" if trajectory_following else "Single grid point model"
         )
         tephigram.plot(
             model_temp_profile,
@@ -1277,9 +1632,7 @@ def plot_tephigram(
         )
     if model_dew_profile.size:
         model_dewpoint_label = (
-            "Trajectory-following model dewpoint"
-            if trajectory_following
-            else "Model dewpoint"
+            "Trajectory model dewpoint" if trajectory_following else "Model dewpoint"
         )
         tephigram.plot(
             model_dew_profile,
@@ -1288,6 +1641,8 @@ def plot_tephigram(
             linestyle="--",
             color="blue",
         )
+    for axis in tephigram.axis.values():
+        axis.major_ticklabels.set_fontsize(8)
 
     title = get_recipe_metadata().get("title", "")
     if launch_datetime is not None:
@@ -1297,6 +1652,25 @@ def plot_tephigram(
     if filename is None:
         filename = f"{slugify(title)}.png"
     figure.savefig(filename, dpi=100)
+    plot_filenames = [Path(filename).name]
+
+    if (
+        trajectory_model_profile is not None
+        and trajectory_latitude_values is not None
+        and trajectory_longitude_values is not None
+        and np.any(np.asarray(trajectory_diagnostics["grid_y_indices"]) >= 0)
+    ):
+        grid_filename = f"{str(filename).removesuffix('.png')}_model_grid.png"
+        plot_radiosonde_trajectory_model_grid(
+            model_temp_cube,
+            obs_p,
+            trajectory_latitude_values,
+            trajectory_longitude_values,
+            trajectory_diagnostics,
+            filename=grid_filename,
+            title=f"Trajectory-following model grid\n{title}",
+        )
+        plot_filenames.append(Path(grid_filename).name)
 
     if obs_azimuth is not None and obs_range is not None:
         trajectory_filename = str(filename).replace(".png", "_trajectory.png")
@@ -1307,7 +1681,14 @@ def plot_tephigram(
             filename=trajectory_filename,
             title="",
         )
+        plot_filenames.append(Path(trajectory_filename).name)
     plt.close(figure)
+
+    if Path("meta.json").is_file():
+        from CSET.operators.plot import _append_to_plot_index, _make_plot_html_page
+
+        complete_plot_index = _append_to_plot_index(plot_filenames)
+        _make_plot_html_page(complete_plot_index)
 
     if isinstance(obs_pressure, (iris.cube.Cube, iris.cube.CubeList)):
         return obs_pressure

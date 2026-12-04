@@ -8,7 +8,7 @@ from CSET.loaders import radiosonde
 from CSET.recipes import Config
 
 MODELS = [
-    {"id": "obs", "name": "Cardington"},
+    {"id": "obs", "name": "Chilbolton Radiosonde"},
     {"id": "model", "name": "Test Model"},
 ]
 
@@ -23,7 +23,7 @@ def test_radiosonde_loader_yields_recipe(monkeypatch):
     assert len(recipes) == 1
     assert recipes[0].recipe == "radiosonde_tephigram.yaml"
     assert recipes[0].model_ids == ["obs", "model"]
-    assert recipes[0].variables["OBS_NAME"] == "Cardington"
+    assert recipes[0].variables["OBS_NAME"] == "Chilbolton Radiosonde"
     assert recipes[0].variables["MODEL_NAME"] == "Test Model"
     assert recipes[0].variables["TRAJECTORY_FOLLOWING"] is False
 
@@ -53,7 +53,7 @@ def test_radiosonde_loader_disabled(monkeypatch):
 
 
 def test_radiosonde_loader_requires_one_observation(monkeypatch):
-    """Require exactly one Cardington observation model."""
+    """Require exactly one named radiosonde observation model."""
     monkeypatch.setattr(
         radiosonde,
         "get_models",
@@ -61,5 +61,5 @@ def test_radiosonde_loader_requires_one_observation(monkeypatch):
     )
     conf = Config({"RADIOSONDE_TEPHIGRAM": True})
 
-    with pytest.raises(ValueError, match="Exactly one Cardington"):
+    with pytest.raises(ValueError, match="Exactly one model.*Radiosonde"):
         list(radiosonde.load(conf))
