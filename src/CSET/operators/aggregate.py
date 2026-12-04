@@ -567,6 +567,8 @@ def _aggregate_in_time_multiple_frt(
     aggregated_cycles = iris.cube.CubeList()
     for frt_cube in cube.slices_over("forecast_reference_time"):
         forecast_period = frt_cube.coord("forecast_period")
+
+        # Remove bounds, just for the purpose of aggregation here.
         forecast_period.bounds = None
 
         iris.coord_categorisation.add_categorised_coord(
@@ -581,10 +583,7 @@ def _aggregate_in_time_multiple_frt(
         )
         agg.remove_coord("interval")
 
-        # # Drop singleton [0,0] interval
-        # agg = agg[1:]
-
-        # Relabel points to upper bound
+        # Relabel points to upper bound - created by aggregated_by.
         fp = agg.coord("forecast_period")
         fp.points = fp.bounds[:, 1]
 
