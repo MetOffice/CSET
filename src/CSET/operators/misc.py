@@ -410,7 +410,6 @@ def _extract_common_time_points_multiplecubes(
     cubes: iris.cube.CubeList,
 ) -> iris.cube.CubeList:
     """Equalise forecast periods across all cubes."""
-
     if len(cubes) < 2:
         return cubes
 
@@ -423,8 +422,7 @@ def _extract_common_time_points_multiplecubes(
 
             if not np.array_equal(reference_frts, cube_frts):
                 raise ValueError(
-                    "Cubes do not share the same "
-                    "forecast_reference_time values."
+                    "Cubes do not share the same forecast_reference_time values."
                 )
 
     except iris.exceptions.CoordinateNotFoundError as err:
@@ -558,7 +556,6 @@ def extract_common_points(cubes: iris.cube.CubeList, coordinate: str):
         CubeList containing the two cubes sliced to common points
         for the given coordinate.
     """
-
     # Check type of input
     if type(cubes) is not iris.cube.CubeList:
         raise TypeError(f"Not a CubeList, got type {type(cubes)}")
