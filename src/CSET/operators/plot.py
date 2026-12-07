@@ -1603,7 +1603,7 @@ def _plot_and_save_histogram_series(
             np.max(bins),
         )
 
-        if cubes[0].long_name and "feature" in cube.long_name:
+        if is_feature:
             ax.set_yscale("log")
             ax.set_xscale("log")
 
