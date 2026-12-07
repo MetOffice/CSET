@@ -760,7 +760,7 @@ def custom_colormap_curv(cube: iris.cube.Cube):
     norm: BoundaryNorm.
     """
     if "16" in cube.long_name:
-        levels = [-17, -15, -13, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 11, 13, 15, 17]
+        levels = [-17, -15, -11, -7, -3, 3, 7, 11, 15, 17]
         colors = [
             "#01153e",
             "#030764",
