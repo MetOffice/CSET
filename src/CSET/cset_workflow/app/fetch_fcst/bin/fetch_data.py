@@ -376,7 +376,7 @@ def fetch_obs(obs_retriever: FileRetrieverABC):
 
 
 class SubsettingFilesystemFileRetriever(FilesystemFileRetriever):
-    """Retrieve files from the filesystem, subsetting in time and space them before saving.
+    """Retrieve files from the filesystem, subsetting them in time and space before saving.
 
     Intended for large gridded files where symlinking the whole file is
     wasteful. Cubes are trimmed to a time window and/or cut to a subarea
