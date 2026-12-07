@@ -1588,9 +1588,7 @@ def _plot_and_save_histogram_series(
             bins = np.insert(bins, 0, 0)
             vmin = bins[1]
             vmax = bins[-1]
-        elif cubes[0].long_name and (
-            "feature_mean" in cube.long_name or "feature_max" in cube.long_name
-        ):
+        elif any(s in (cubes[0].long_name or "") for s in ("feature_mean", "feature_max")):
             # From RMED toolbox
             bins = 10 ** (np.arange(-1, 2.7, 0.12))
             bins = np.insert(bins, 0, 0)
