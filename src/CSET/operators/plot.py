@@ -1648,7 +1648,7 @@ def _plot_and_save_histogram_series(
         ax.set_ylabel(
             f"Contribution to mean ({iter_maybe(cubes)[0].units})", fontsize=14
         )
-    if cubes[0].long_name and "feature" in cubes[0].long_name:
+    if is_feature:
         ax.set_ylabel("Frequency", fontsize=14)
 
     try:
