@@ -217,7 +217,7 @@ def load(conf: Config):
 
     scores_timeseries_difference_methods_model_vs_obs_aggregated = (
         _get_scores_timeseries_difference_methods_model_vs_obs_aggregated(conf)
-    )
+    ) if len(models) > 1 else []
 
     scores_timeseries_categorical = _get_scores_timeseries_categorical(conf)
 
