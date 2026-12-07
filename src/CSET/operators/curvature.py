@@ -92,7 +92,7 @@ def global_curv(
         bearing = np.linspace(0.0, 360.0, num_radial_points + 1)[:-1]
     else:
         raise ValueError(
-            f"Number of radial points should be 8 or 16. You have provided {num_radial_points}. Support may be added in the future for different numbers of points."
+            f"Number of radial points should be 8 or 16. You have provided {num_radial_points}."
         )
 
     logger.info(
