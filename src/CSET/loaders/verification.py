@@ -129,6 +129,20 @@ def _get_scores_timeseries_methods_model_vs_obs_aggregated(conf):
     return scores_timeseries_methods_model_vs_obs_aggregated
 
 
+def _get_scores_timeseries_difference_methods_model_vs_obs_aggregated(conf):
+    """Compile list of the required scores model vs observations timeseries plots."""
+    scores_timeseries_difference_methods_model_vs_obs_aggregated = []
+
+    if conf.SCORES_ALL_MODEL_VS_OBS:
+        return list(CONTINUOUS_METHODS.values())
+
+    for key, value in CONTINUOUS_METHODS.items():
+        if getattr(conf, f"SCORES_TIMESERIES_DIFFERENCE_{key}_MODEL_VS_OBS"):
+            scores_timeseries_difference_methods_model_vs_obs_aggregated.append(value)
+
+    return scores_timeseries_difference_methods_model_vs_obs_aggregated
+
+
 def _get_scores_timeseries_categorical(conf):
     """List of categorical scores metrics, all model vs obs."""
     scores_timeseries_categorical = []
@@ -200,6 +214,10 @@ def load(conf: Config):
     scores_timeseries_methods_model_vs_obs_aggregated = (
         _get_scores_timeseries_methods_model_vs_obs_aggregated(conf)
     )
+
+    scores_timeseries_difference_methods_model_vs_obs_aggregated = (
+        _get_scores_timeseries_difference_methods_model_vs_obs_aggregated(conf)
+    ) if len(models) > 1 else []
 
     scores_timeseries_categorical = _get_scores_timeseries_categorical(conf)
 
@@ -294,7 +312,7 @@ def load(conf: Config):
         )
 
     # ==================================================================
-    # 2. TIME SERIES SPATIAL SCORES
+    # 2. TIME SERIES SCORES
     # ==================================================================
 
     for field, scores_method in itertools.product(
@@ -326,54 +344,66 @@ def load(conf: Config):
             aggregation=False,
         )
 
-    if scores_timeseries_methods_aggregated:
-        # Produce timeseries plots of scores metrics averaged over the domain for each case study.
-        for field, scores_method in itertools.product(
-            conf.SURFACE_FIELDS, scores_timeseries_methods_aggregated
-        ):
-            yield RawRecipe(
-                recipe=f"timeseries_scores_{scores_method}_aggregated_lead_time.yaml",
-                variables={
-                    "VARNAME": field,
-                    "BASE_MODEL": base_model["name"],
-                    "OTHER_MODELS": [model["name"] for model in models[1:]],
-                    **subarea_vars,
-                },
-                model_ids=[base_model["id"]] + [model["id"] for model in models[1:]],
-                aggregation=True,
-            )
+    # Produce timeseries plots of scores metrics averaged over the domain for each case study.
+    for field, scores_method in itertools.product(
+        conf.SURFACE_FIELDS, scores_timeseries_methods_aggregated
+    ):
+        yield RawRecipe(
+            recipe=f"timeseries_scores_{scores_method}_aggregated_lead_time.yaml",
+            variables={
+                "VARNAME": field,
+                "BASE_MODEL": base_model["name"],
+                "OTHER_MODELS": [model["name"] for model in models[1:]],
+                **subarea_vars,
+            },
+            model_ids=[base_model["id"]] + [model["id"] for model in models[1:]],
+            aggregation=True,
+        )
 
-    if scores_timeseries_methods_model_vs_obs:
-        # Produce model vs observation timeseries plots of scores metrics averaged over the domain for each case study.
-        for field, scores_method in itertools.product(
-            conf.POINT_OBS_FIELDS, scores_timeseries_methods_model_vs_obs
-        ):
-            yield RawRecipe(
-                recipe=f"timeseries_scores_model_vs_obs_{scores_method}.yaml",
-                variables={
-                    "VARNAME": field,
-                    "MODEL_NAME": ["OBS"] + [model["name"] for model in models],
-                    **subarea_vars,
-                },
-                model_ids=["OBS"] + [model["id"] for model in models],
-                aggregation=False,
-            )
+    # Produce model vs observation timeseries plots of scores metrics averaged over the domain for each case study.
+    for field, scores_method in itertools.product(
+        conf.POINT_OBS_FIELDS, scores_timeseries_methods_model_vs_obs
+    ):
+        yield RawRecipe(
+            recipe=f"timeseries_scores_model_vs_obs_{scores_method}.yaml",
+            variables={
+                "VARNAME": field,
+                "MODEL_NAME": ["OBS"] + [model["name"] for model in models],
+                **subarea_vars,
+            },
+            model_ids=["OBS"] + [model["id"] for model in models],
+            aggregation=False,
+        )
 
-    if scores_timeseries_methods_model_vs_obs_aggregated:
-        for field, scores_method in itertools.product(
-            conf.POINT_OBS_FIELDS,
-            scores_timeseries_methods_model_vs_obs_aggregated,
-        ):
-            yield RawRecipe(
-                recipe=f"timeseries_scores_model_vs_obs_{scores_method}_aggregated_lead_time.yaml",
-                variables={
-                    "VARNAME": field,
-                    "MODEL_NAME": ["OBS"] + [model["name"] for model in models],
-                    **subarea_vars,
-                },
-                model_ids=["OBS"] + [model["id"] for model in models],
-                aggregation=True,
-            )
+    for field, scores_method in itertools.product(
+        conf.POINT_OBS_FIELDS,
+        scores_timeseries_methods_model_vs_obs_aggregated,
+    ):
+        yield RawRecipe(
+            recipe=f"timeseries_scores_model_vs_obs_{scores_method}_aggregated_lead_time.yaml",
+            variables={
+                "VARNAME": field,
+                "MODEL_NAME": ["OBS"] + [model["name"] for model in models],
+                **subarea_vars,
+            },
+            model_ids=["OBS"] + [model["id"] for model in models],
+            aggregation=True,
+        )
+
+    for field, scores_method in itertools.product(
+        conf.POINT_OBS_FIELDS,
+        scores_timeseries_difference_methods_model_vs_obs_aggregated,
+    ):
+        yield RawRecipe(
+            recipe=f"timeseries_difference_scores_model_vs_obs_{scores_method}_aggregated_lead_time.yaml",
+            variables={
+                "VARNAME": field,
+                "MODEL_NAME": ["OBS"] + [model["name"] for model in models],
+                **subarea_vars,
+            },
+            model_ids=["OBS"] + [model["id"] for model in models],
+            aggregation=True,
+        )
 
     # ==================================================================
     # 3. VERTICAL PROFILE SCORES
