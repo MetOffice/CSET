@@ -662,8 +662,8 @@ def _make_scores_cube(
     if not base.long_name or not "observed" in base.long_name:
         base, other = _process_cubes_for_verification(base, other)
 
-    base.data = np.ma.masked_invalid(base.data)
-    other.data = np.ma.masked_invalid(other.data)
+    base.data = np.ma.masked_greater(base.data, 1e36)
+    other.data = np.ma.masked_greater(other.data, 1e36)
 
     other_xr = xr.DataArray.from_iris(other)
     base_xr = xr.DataArray.from_iris(base)
