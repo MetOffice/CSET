@@ -394,6 +394,7 @@ class SubsettingFilesystemFileRetriever(FilesystemFileRetriever):
         self.subarea_extent = subarea_extent
         self.time_window = time_window
 
+    @property
     def _has_subarea(self) -> bool:
         """Check whether to perform a subarea cutout."""
         return self.subarea_type is not None and self.subarea_extent is not None
