@@ -948,7 +948,7 @@ def _plot_and_save_postage_stamp_spatial_plot(
 def _plot_and_save_line_series(
     cubes: iris.cube.CubeList,
     coords: list[iris.coords.Coord],
-    ensemble_coord: str,
+    ensemble_coord: str | None,
     filename: str,
     title: str,
     **kwargs,
@@ -968,6 +968,7 @@ def _plot_and_save_line_series(
     title: str
         Plot title.
     """
+    int_cubes = kwargs.get("int_cubes", False)
     fig = plt.figure(figsize=(10, 10), facecolor="w", edgecolor="k")
 
     model_colors_map = get_model_colors_map(cubes)
@@ -984,9 +985,26 @@ def _plot_and_save_line_series(
         if model_colors_map:
             label = cube.attributes.get("model_name")
             color = model_colors_map.get(label)
+
         if not cube.coords(ensemble_coord):
             # No ensemble coordinate — plot the cube directly as a single line.
             iplt.plot(coord, cube, color=color, marker="o", ls="-", lw=3, label=label)
+            if int_cubes:
+                lower_cubes, upper_cubes = int_cubes
+                constraint = iris.AttributeConstraint(
+                    model_name=cube.attributes.get("model_name")
+                )
+                lower = lower_cubes.extract_cube(constraint).data
+                upper = upper_cubes.extract_cube(constraint).data
+
+                plt.fill_between(
+                    coord.points,
+                    lower,
+                    upper,
+                    color=color,
+                    alpha=0.2,
+                    lw=0,
+                )
         else:
             for cube_slice in cube.slices_over(ensemble_coord):
                 # Label with (control) if part of an ensemble or not otherwise.
