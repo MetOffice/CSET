@@ -1578,7 +1578,7 @@ def _plot_and_save_histogram_series(
             ax.set_xscale("log")
         elif "lightning" in title:
             bins = [0, 1, 2, 3, 4, 5]
-        elif cubes[0].long_name and "feature_size" in cube.long_name:
+        elif "feature_size" in (cubes[0].long_name or ""):
             bins = np.linspace(0, 500, 51)
         elif cubes[0].long_name and "feature_effective_diameter" in cube.long_name:
             # TODO: use grid_spacing attribute in cubes to find min bin size
