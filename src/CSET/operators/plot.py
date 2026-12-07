@@ -1546,7 +1546,8 @@ def _plot_and_save_histogram_series(
 
     # Set default that histograms will produce probability density function
     # at each bin (integral over range sums to 1).
-    if cubes[0].long_name and "feature" in cubes[0].long_name:
+    is_feature = "feature" in (cubes[0].long_name or "")
+    if is_feature
         density = False
     else:
         density = True
