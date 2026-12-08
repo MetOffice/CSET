@@ -231,8 +231,8 @@ def read_cubes(
     iris.util.unify_time_units(cubes)
 
     # Select sub region.
-    if subarea_extent is not None:
-        cubes = cutout_cubes(cubes, subarea_type, subarea_extent)
+
+    cubes = cutout_cubes(cubes, subarea_type, subarea_extent)
 
     # Clean unwanted cube attributes
     cubes = _clean_unwanted_cube_attributes(cubes, preserve_attributes)
@@ -359,6 +359,10 @@ def cutout_cubes(
     """Cut out a subarea from a CubeList."""
     if subarea_type is None:
         logger.debug("Subarea selection is disabled.")
+        return cubes
+
+    if subarea_extent is None:
+        logger.debug("No subarea extent provided, or using a preset extent.")
         return cubes
 
     # If selected, cutout according to number of grid cells to trim from each edge.
