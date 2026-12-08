@@ -6,6 +6,7 @@
     'gdata/'~PROJECT,
     'gdata/access',
     'gdata/hr22',
+    'scratch/hc46',
 ] + (NCI_STORAGE|default([]))%}
 
 # Site configuration for NCI Gadi
@@ -45,8 +46,9 @@
     [[root]]
         platform = gadi_background
         init-script = """
-            module use /g/data/access/ngm/modules
-            module load cset/{{CSET_MODULE_VERSION}}
+            #module use /g/data/access/ngm/modules
+            #module load cset/{{CSET_MODULE_VERSION}}
+            module load /scratch/hc46/saw562/ngm/modules/cset-dev
             """
         [[[ environment ]]]
             PROJECT = {{ PROJECT }}
@@ -100,7 +102,7 @@
             -l mem      = 180gb
             -W umask    = 0022
         [[[ environment ]]]
-            BUNCH_POOL_SIZE = $PBS_NCPUS
+            BUNCH_POOL_SIZE = ${PBS_NCPUS:-}
 
     [[bake_aggregation_recipes]]
         platform = gadi_pbs
@@ -112,7 +114,7 @@
             -l mem      = 180gb
             -W umask    = 0022
         [[[ environment ]]]
-            BUNCH_POOL_SIZE = $PBS_NCPUS
+            BUNCH_POOL_SIZE = ${PBS_NCPUS:-}
 
     [[root]]
         [[[ directives ]]]

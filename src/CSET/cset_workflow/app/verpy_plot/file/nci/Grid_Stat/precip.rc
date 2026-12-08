@@ -1,7 +1,7 @@
 [VerPy_common]
 comment = common defs
+inherit = VerPy_truth
 system = MET
-truth = ["GPM", "Rainfields3"]
 interp = NEAREST
 param = ["APCP @ 3"]
 
@@ -40,6 +40,7 @@ interp = NBRHD_SQUARE
 scales = [1]
 stats = ["FSS (FcVsObs)"]
 output = fcrseries
+compare_on_plot = thresh
 
 [VerPyPlot_gs_precip_nbr_ts]
 comment = gs_precip_ts
@@ -51,6 +52,7 @@ scales = [1]
 stats = ["FSS (FcVsObs)"]
 output = timeseries
 aggopts = fcrs
+compare_on_plot = thresh
 
 [VerPyPlot_gs_precip_nbr_di]
 comment = gs_precip_di
@@ -62,6 +64,7 @@ scales = [1]
 stats = ["FSS (FcVsObs)"]
 output = diurnal
 aggopts = fcrs
+compare_on_plot = thresh
 
 # [VerPyPlot_gs_precip_taylor]
 # comment = gs_precip_taylor
