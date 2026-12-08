@@ -17,25 +17,36 @@
 from CSET.recipes import Config, RawRecipe
 
 
+def subarea_variables(conf: Config) -> dict:
+    """Recipe variables describing the subarea."""
+    if conf.PRESET_GPM_DOMAIN:
+        return {
+            "SUBAREA_NAME": conf.PRESET_GPM_DOMAIN_NAME,
+            "SUBAREA_TYPE": "realworld",
+            "SUBAREA_EXTENT": None,
+        }
+    if conf.SELECT_SUBAREA:
+        return {
+            "SUBAREA_NAME": conf.SUBAREA_NAME,
+            "SUBAREA_TYPE": conf.SUBAREA_TYPE,
+            "SUBAREA_EXTENT": conf.SUBAREA_EXTENT,
+        }
+    return {"SUBAREA_NAME": "", "SUBAREA_TYPE": None, "SUBAREA_EXTENT": None}
+
+
 def load(conf: Config):
     """Yield recipes from the given workflow configuration."""
     # Surface (2D) fields for GPM rainfall.
-    #
-    if conf.GPM_OBS:
-        if conf.PRESET_GPM_DOMAIN:
-            subarea_name = conf.PRESET_GPM_DOMAIN_NAME
-        else:
-            subarea_name = conf.SUBAREA_NAME or ""
 
+    subarea_vars = subarea_variables(conf)
+    if conf.GPM_OBS:
         yield RawRecipe(
             recipe="generic_surface_spatial_plot_sequence_gpm_rainfall.yaml",
             model_ids=["GPM"],
             variables={
                 "VARNAME": "precipitation_flux",
                 "METHOD": "SEQ",
-                "SUBAREA_TYPE": conf.SUBAREA_TYPE if conf.SELECT_SUBAREA else None,
-                "SUBAREA_EXTENT": conf.SUBAREA_EXTENT if conf.SELECT_SUBAREA else None,
-                "SUBAREA_NAME": subarea_name,
+                **subarea_vars,
             },
             aggregation=False,
         )
