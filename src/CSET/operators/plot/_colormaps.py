@@ -762,36 +762,26 @@ def custom_colormap_curv(cube: iris.cube.Cube):
     if "16" in cube.long_name:
         levels = [-17, -15, -11, -7, -3, 3, 7, 11, 15, 17]
         colors = [
-            "#01153e",
-            "#030764",
-            "#00008b",
-            "#0000ff",
-            "#0323df",
-            "#069af3",
-            "#00ffff",
-            "#7fffd4",
-            "#ffffff",
-            "#ffd700",
-            "#fac205",
-            "#ffa500",
-            "#f97306",
-            "#ff4500",
-            "#ff0000",
-            "#dc143c",
-            "#a52a2a",
+            "red",
+            "coral",
+            "lightsalmon",
+            "peachpuff",
+            "white",
+            "powderblue",
+            "skyblue",
+            "deepskyblue",
+            "dodgerblue",
         ]
     else:
-        levels = [-9, -7, -5, -3, -1, 1, 3, 5, 7, 9]
+        levels = [-9, -7, -5, -3, 3, 5, 7, 9]
         colors = [
-            "#01153e",
-            "#00008b",
-            "#0323df",
-            "#00ffff",
-            "#ffffff",
-            "#fac205",
-            "#f97306",
-            "#ff0000",
-            "#a52a2a",
+            "coral",
+            "lightsalmon",
+            "peachpuff",
+            "white",
+            "powderblue",
+            "skyblue",
+            "deepskyblue",
         ]
     # Create a custom colormap
     cmap = mcolors.ListedColormap(colors)
