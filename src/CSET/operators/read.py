@@ -231,7 +231,8 @@ def read_cubes(
     iris.util.unify_time_units(cubes)
 
     # Select sub region.
-    cubes = cutout_cubes(cubes, subarea_type, subarea_extent)
+    if subarea_extent is not None:
+        cubes = cutout_cubes(cubes, subarea_type, subarea_extent)
 
     # Clean unwanted cube attributes
     cubes = _clean_unwanted_cube_attributes(cubes, preserve_attributes)
