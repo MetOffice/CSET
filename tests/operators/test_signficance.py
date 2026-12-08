@@ -35,8 +35,8 @@ def forecast_reference_time_coord():
 
 
 def make_cube(data, is_base=False):
-    """Make a basic cube."""
-    attributes = {}
+    """Make a basic cube with model metadata."""
+    attributes = {"model_name": "base" if is_base else "model"}
 
     if is_base:
         attributes["cset_comparison_base"] = 1
@@ -60,13 +60,13 @@ def make_cube(data, is_base=False):
 
 
 def make_2d_cube(data, is_base=False):
-    """Make a basic 2D cube.
+    """Make a basic 2D cube with model metadata.
 
     Dimensions:
         0: forecast_reference_time
         1: forecast_period
     """
-    attributes = {}
+    attributes = {"model_name": "base" if is_base else "model"}
 
     if is_base:
         attributes["cset_comparison_base"] = 1
@@ -372,6 +372,8 @@ def test_bootstrap_significance_mean_difference_attributes():
     )
 
     cube = sig[0]
+
+    assert cube.long_name == "bootstrap_significance_test_model_minus_base"
 
     assert cube.attributes["bootstrap_n_samples"] == 123
 
