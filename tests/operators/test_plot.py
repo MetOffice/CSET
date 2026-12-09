@@ -95,7 +95,7 @@ def test_setup_spatial_map_spole_half_domain(south_polar_cube):
     """Setup spatial map for Antarctic example crossing the dateline."""
     cube = south_polar_cube.copy()
     cube.coord("longitude").circular = True
-    cube = cube.intersection(longitude=(90, 270))  # 90 to 260, crosses dateline
+    cube = cube.intersection(longitude=(90, 270))
 
     figure = mpl.figure.Figure()
     axes_gl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
