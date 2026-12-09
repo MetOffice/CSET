@@ -2873,6 +2873,10 @@ def hinton_plot(
             raise ValueError(
                 f"Single coord should be forecast_period, not {cube.dim_coords[0].name()}"
             )
+        # Temporary, and should be removed when we have a cleaner naming convention of
+        # our cubes. This is needed so it knows these phenomena are the same when comparing.
+        if cube.long_name == "visibility_including_precipitation_at_screen_level":
+            cube.long_name = "visibility_in_air"
 
     # Separate out base cubes and other cubes.
     base_cubes = iris.cube.CubeList()
@@ -3051,9 +3055,6 @@ def hinton_plot(
             val = scaled[i]
 
             if np.isnan(val):
-                continue
-
-            if abs(val) < 0.01:
                 continue
 
             size = max_marker_size * abs(val)

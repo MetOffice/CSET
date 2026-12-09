@@ -1,8 +1,38 @@
 category: Hinton
 title: CRPS Hinton for standard variables for $MODEL_NAME
-description: Hinton CRPS plot for temperature_at_screen_level, wind_speed_at_10m, visibility_in_air,
-             air_pressure_at_mean_sea_level, dew_point_temperature_at_screen_level.
-             [how computed, use of spatial ensemble like HiRA, aggregation of data.]
+description: |
+  Compares two forecast models with a neighbourhood-based (HiRA-style) Continuous
+  Ranked Probability Score (CRPS), verified against station observations. The
+  variables included are screen-level temperature, 10 m wind speed, visibility,
+  mean sea-level pressure, and screen-level dew-point temperature.
+
+  For each variable, observations from the forecast cycles are combined, and the
+  model fields are assembled across cases. At each station, the model grid cell
+  nearest to the station is found and a 5-by-5 neighbourhood (25 grid points) is
+  extracted. If this window reaches beyond the model domain, it is shifted
+  inwards to retain 25 points; the station may therefore not be at the centre
+  of the extracted neighbourhood. The 25 model values are treated as ensemble
+  members and scored against the station observation.
+
+  Model and observation data are aggregated to 3-hour intervals using the mean,
+  and only times shared by both are retained. CRPS is calculated for each model,
+  forecast cycle, and lead time. Lower CRPS indicates better agreement with the
+  observations. The plotted CRPS for each model is the mean across forecast
+  cycles.
+
+  For each lead time, a paired bootstrap compares the models' per-cycle CRPS
+  differences (second model minus first model). It resamples forecast cycles
+  with replacement 10,000 times and uses the 2.5th and 97.5th percentiles as a
+  95% confidence interval. A difference is marked significant when this
+  interval excludes zero.
+
+  The Hinton plot has one row per variable and one column per forecast lead
+  time. Triangle direction and colour indicate whether the second-minus-first
+  CRPS difference is above or below its mean across lead times for that
+  variable. Triangle size represents the size of that deviation, scaled
+  relative to the largest deviation in the row; it is not a percentage change.
+  A black outline marks a statistically significant difference. Numerical
+  difference values are displayed underneath.
 steps:
   - operator: read.read_cubes
     file_paths: $INPUT_PATHS
@@ -202,7 +232,7 @@ steps:
     # Plot the data.
   - operator: plot.hinton_plot
     models: $MODEL_NAME
-    magnitude: false
+    magnitude: true
 
   - operator: write.write_cube_to_nc
     overwrite: true
