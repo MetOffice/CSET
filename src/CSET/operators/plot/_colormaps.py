@@ -773,8 +773,9 @@ def custom_colormap_curv(cube: iris.cube.Cube):
             "red",
         ]
     else:
-        levels = [-9, -7, -5, -3, 3, 5, 7, 9]
+        levels = [-9, -7, -5, -3, -1, 1, 3, 5, 7, 9]
         colors = [
+            "dodgerblue",
             "deepskyblue",
             "skyblue",
             "powderblue",
@@ -782,6 +783,7 @@ def custom_colormap_curv(cube: iris.cube.Cube):
             "peachpuff",
             "lightsalmon",
             "coral",
+            "red",
         ]
     # Create a custom colormap
     cmap = mcolors.ListedColormap(colors)
