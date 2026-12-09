@@ -12,9 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Load Global Precipitation Measurement, GMP,  recipes."""
+"""Load Global Precipitation Measurement, GPM,  recipes."""
+
+import logging
 
 from CSET.recipes import Config, RawRecipe
+
+logger = logging.getLogger(__name__)
+NO_SUBAREA = {
+    "SUBAREA_NAME": "FALL BACK DOMAIN",
+    "SUBAREA_TYPE": None,
+    "SUBAREA_EXTENT": None,
+}
 
 
 def subarea_variables(conf: Config) -> dict:
@@ -26,12 +35,20 @@ def subarea_variables(conf: Config) -> dict:
             "SUBAREA_EXTENT": None,
         }
     if conf.SELECT_SUBAREA:
+        if conf.SUBAREA_TYPE != "realworld":
+            logger.warning(
+                "SUBAREA_TYPE '%s' is relative to the model grid and cannot be "
+                "applied to GPM observations; plotting the full GPM domain. "
+                "Use a 'realworld' subarea or PRESET_GPM_DOMAIN to cut GPM.",
+                conf.SUBAREA_TYPE,
+            )
+            return NO_SUBAREA
         return {
             "SUBAREA_NAME": conf.SUBAREA_NAME,
             "SUBAREA_TYPE": conf.SUBAREA_TYPE,
             "SUBAREA_EXTENT": conf.SUBAREA_EXTENT,
         }
-    return {"SUBAREA_NAME": "", "SUBAREA_TYPE": None, "SUBAREA_EXTENT": None}
+    return NO_SUBAREA
 
 
 def load(conf: Config):
