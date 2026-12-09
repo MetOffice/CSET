@@ -219,7 +219,9 @@ def bootstrap_significance_mean_difference(
         # Create new significance cube.
         sig_cube = Cube(
             significance,
-            long_name=significance_name,
+            long_name=(
+                f"bootstrap_significance_{test_cube.long_name}_{test_cube.attributes['model_name']}_minus_{base_cube.attributes['model_name']}"
+            ),
             units="1",
             attributes=attributes,
             dim_coords_and_dims=dim_coords_and_dims,
