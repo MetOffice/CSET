@@ -104,8 +104,18 @@ def fetch_gpm():
         subarea_type = "realworld"
         subarea_extent = _get_preset_gpm_domain(v["preset_gpm_domain_name"])
     else:
+        GLOBAL_EXTENT = [-90.0, 90.0, -180.0, 180.0]
         subarea_type = v["subarea_type"]
-        subarea_extent = v["subarea_extent"]
+        if subarea_type == "realworld":
+            subarea_extent = v["subarea_extent"]
+        else:
+            logger.warning(
+                "Subarea type %s not supported for GPM. Falling back to global domain. "
+                "Please use realworld subarea type for GPM.",
+                subarea_type,
+            )
+            subarea_extent = GLOBAL_EXTENT
+
     retriever = SubsettingFilesystemFileRetriever(
         subarea_type, subarea_extent, time_bounds
     )
@@ -195,6 +205,8 @@ def _add_forecast_time_coords(cube: Cube, forecast_reference_time: datetime) -> 
         ),
         cube.coord_dims("time"),
     )
+    cube.attributes["source"] = "GPM IMERG"
+    cube.attributes["is_gpm"] = 1
 
 
 def _combine_gpm_cubes(cubes: CubeList, forecast_reference_time: datetime) -> Cube:
