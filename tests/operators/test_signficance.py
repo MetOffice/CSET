@@ -117,7 +117,7 @@ def test_bootstrap_mean_difference_significance_identical():
 
     assert len(out) == 1
     assert np.all(out[0].data) == False
-    assert out[0].long_name == "bootstrap_significance_test_minus_test"
+    assert out[0].long_name == "bootstrap_significance_test_model_minus_base"
 
 
 def test_bootstrap_significance_mean_difference_constant_offset():
