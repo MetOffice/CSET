@@ -203,19 +203,6 @@ def bootstrap_significance_mean_difference(
             }
         )
 
-        test_model_name = test_cube.attributes.get("model_name")
-        base_model_name = base_cube.attributes.get("model_name")
-        if test_model_name is None or base_model_name is None:
-            significance_name = (
-                f"bootstrap_significance_{test_cube.name()}_minus_{base_cube.name()}"
-            )
-        else:
-            field_name = test_cube.long_name or test_cube.name()
-            significance_name = (
-                f"bootstrap_significance_{field_name}_{test_model_name}"
-                f"_minus_{base_model_name}"
-            )
-
         # Create new significance cube.
         sig_cube = Cube(
             significance,
