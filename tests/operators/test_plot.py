@@ -88,6 +88,19 @@ def test_setup_spatial_map_spole(south_polar_cube):
         south_polar_cube, figure, mpl.colormaps["viridis"]
     )
     assert axes_gl == figure.gca()
+    assert axes_gl.projection == ccrs.SouthPolarStereo(central_longitude=0.0)
+
+
+def test_setup_spatial_map_spole_half_domain(south_polar_cube):
+    """Setup spatial map for Antarctic example crossing the dateline."""
+    cube = south_polar_cube.copy()
+    cube.coord("longitude").circular = True
+    cube = cube.intersection(longitude=(90, 270))  # 90 to 260, crosses dateline
+
+    figure = mpl.figure.Figure()
+    axes_gl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
+
+    assert axes_gl == figure.gca()
     assert axes_gl.projection == ccrs.SouthPolarStereo(central_longitude=180.0)
 
 

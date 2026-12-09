@@ -191,8 +191,11 @@ def _setup_spatial_map(
         ymin = np.nanmin(cube.coord(lat_axis).points)
         ymax = np.nanmax(cube.coord(lat_axis).points)
 
-        # Adjust bounds within +/- 180.0 if x dimension extends beyond half-globe.
-        if np.abs(xmax - xmin) > 180.0:
+        # Adjust bounds within +/- 180.0 if x dimension extends beyond half-globe
+        # and is defined on 0-360 (data already on -180..180 needs no shift).
+        on_0_to_360 = xmax > 180.0
+        spans_half_globe = xmax - xmin > 180
+        if on_0_to_360 and spans_half_globe:
             xmin = xmin - 180.0
             xmax = xmax - 180.0
             logger.debug("Adjusting plot bounds to fit global extent.")
@@ -781,7 +784,7 @@ def _plot_and_save_spatial_plot(
             cbarB.set_ticklabels([f"{level:.2f}" for level in over_levels])
             if any(
                 var in overlay_cube.name()
-                for var in ("rainfall", "snowfall", "visibility")
+                for var in ("rainfall", "snowfall", "visibility", "precipitation")
             ):
                 cbarB.set_ticklabels([f"{level:.3g}" for level in over_levels])
             logger.debug("Set secondary colorbar ticks and labels.")
@@ -796,7 +799,10 @@ def _plot_and_save_spatial_plot(
     if levels is not None and len(levels) < 20:
         cbar.set_ticks(levels)
         cbar.set_ticklabels([f"{level:.2f}" for level in levels])
-        if any(var in cube.name() for var in ("rainfall", "snowfall", "visibility")):
+        if any(
+            var in cube.name()
+            for var in ("rainfall", "snowfall", "visibility", "precipitation")
+        ):
             cbar.set_ticklabels([f"{level:.3g}" for level in levels])
         # Tick labels for rainfall rates from Nimrod radar data.
         if "rainfall rate composite" in cube.name():
@@ -811,7 +817,10 @@ def _plot_and_save_spatial_plot(
             cbar.set_ticklabels([f"{level:.3g}" for level in tick_levels])
             cbar.set_label(label=f"{cube.name()}", size=14)
         # Tick labels for model rainfall data.
-        if "surface_microphysical" in cube.name():
+        if (
+            "surface_microphysical" in cube.name()
+            or "precipitation_flux" in cube.name()
+        ):
             cbar.set_ticklabels([f"{level:.3g}" for level in levels])
         # Tick labels for Nimrod weights data.
         logger.debug("Set colorbar ticks and labels.")
@@ -1560,6 +1569,7 @@ def _plot_and_save_histogram_series(
             ("surface_microphysical" in title)
             or ("rain accumulation" in title)
             or ("Rainfall rate Composite" in title)
+            or ("precipitation_flux" in title)
             or ("Nimrod_5min" in title)
         ):
             if "amount" in title:
@@ -1625,6 +1635,7 @@ def _plot_and_save_histogram_series(
             ("surface_microphysical" in title and "amount" in title)
             or ("rain_accumulation" in title)
             or ("Rainfall rate Composite" in title)
+            or ("precipitation_flux" in title)
             or ("Nimrod_5min" in title)
         ):
             bin_mean = (bins[:-1] + bins[1:]) / 2.0
