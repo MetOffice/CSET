@@ -445,7 +445,7 @@ def load(conf: Config):
             )
 
     # ==================================================================
-    # 5. SCORES AGGREGATION METHODS
+    # 5. SCORES SCORECARD METHODS
     # ==================================================================
 
     if conf.HINTON_CRPS:

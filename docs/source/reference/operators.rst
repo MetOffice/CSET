@@ -205,9 +205,3 @@ CSET.operators.ageofair
 
 .. automodule:: CSET.operators.ageofair
    :members:
-
-CSET.operators.significance
------------------------
-
-.. automodule:: CSET.operators.significance
-   :members:
