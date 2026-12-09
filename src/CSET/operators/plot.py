@@ -193,7 +193,6 @@ def _setup_spatial_map(
 
         # Adjust bounds within +/- 180.0 if x dimension extends beyond half-globe
         # and is defined on 0-360 (data already on -180..180 needs no shift).
-
         on_0_to_360 = xmax > 180.0
         spans_half_globe = xmax - xmin > 180
         if on_0_to_360 and spans_half_globe:
