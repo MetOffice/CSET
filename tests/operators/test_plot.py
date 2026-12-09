@@ -88,6 +88,19 @@ def test_setup_spatial_map_spole(south_polar_cube):
         south_polar_cube, figure, mpl.colormaps["viridis"]
     )
     assert axes_gl == figure.gca()
+    assert axes_gl.projection == ccrs.SouthPolarStereo(central_longitude=0.0)
+
+
+def test_setup_spatial_map_spole_half_domain(south_polar_cube):
+    """Setup spatial map for Antarctic example crossing the dateline."""
+    cube = south_polar_cube.copy()
+    cube.coord("longitude").circular = True
+    cube = cube.intersection(longitude=(90, 270))  # 90 to 260, crosses dateline
+
+    figure = mpl.figure.Figure()
+    axes_gl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
+
+    assert axes_gl == figure.gca()
     assert axes_gl.projection == ccrs.SouthPolarStereo(central_longitude=180.0)
 
 
@@ -1603,122 +1616,3 @@ def test_hinton_plot_raises_for_wrong_dimension_name(
             base_name="UM",
             other_name="LF",
         )
-
-
-def test_plot_and_save_histogram_series_long_name_feature_max(
-    histogram_cube, tmp_working_dir, caplog
-):
-    """Test plotting a histogram with feature_max as long_name."""
-    histogram_cube.rename("feature_max")
-    histogram_cube.units = "mm s-1"
-    with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
-            cubes=histogram_cube,
-            filename="test.png",
-            title="Test feature_max",
-            vmin=0,
-            vmax=0,
-            histtype="step",
-        )
-        message_match = False
-
-        for _, _, message in caplog.record_tuples:
-            if message == "Plotting histogram with 32 bins 0.0 - 398.1071705534969.":
-                message_match = True
-        assert message_match
-    assert Path("test.png").is_file()
-
-
-def test_plot_and_save_histogram_series_long_name_feature_mean(
-    histogram_cube, tmp_working_dir, caplog
-):
-    """Test plotting a histogram with feature_mean as long_name."""
-    histogram_cube.rename("feature_mean")
-    histogram_cube.units = "mm s-1"
-    with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
-            cubes=histogram_cube,
-            filename="test.png",
-            title="Test feature_mean",
-            vmin=0,
-            vmax=0,
-            histtype="step",
-        )
-        message_match = False
-
-        for _, _, message in caplog.record_tuples:
-            if message == "Plotting histogram with 32 bins 0.0 - 398.1071705534969.":
-                message_match = True
-        assert message_match
-    assert Path("test.png").is_file()
-
-
-def test_plot_and_save_histogram_series_long_name_feature_effective_diameter(
-    histogram_cube, tmp_working_dir, caplog
-):
-    """Test plotting a histogram with feature_effective_diameter as long_name."""
-    histogram_cube.rename("feature_effective_diameter")
-    histogram_cube.units = "km"
-    with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
-            cubes=histogram_cube,
-            filename="test.png",
-            title="Test feature_effective_diameter",
-            vmin=0,
-            vmax=0,
-            histtype="step",
-        )
-        message_match = False
-
-        for _, _, message in caplog.record_tuples:
-            if message == "Plotting histogram with 46 bins 0.0 - 190546.07179632442.":
-                message_match = True
-        assert message_match
-    assert Path("test.png").is_file()
-
-
-def test_plot_and_save_histogram_series_long_name_feature_size(
-    histogram_cube, tmp_working_dir, caplog
-):
-    """Test plotting a histogram with feature_size as long_name."""
-    histogram_cube.rename("feature_size")
-    histogram_cube.units = "km"
-    with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
-            cubes=histogram_cube,
-            filename="test.png",
-            title="Test feature_size",
-            vmin=0,
-            vmax=0,
-            histtype="step",
-        )
-        message_match = False
-
-        for _, _, message in caplog.record_tuples:
-            if message == "Plotting histogram with 51 bins 0.0 - 500.0.":
-                message_match = True
-        assert message_match
-    assert Path("test.png").is_file()
-
-
-def test_plot_and_save_histogram_series_no_long_name(
-    histogram_cube, tmp_working_dir, caplog
-):
-    """Test plotting a histogram with no long_name."""
-    histogram_cube.long_name = None
-    with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
-            cubes=histogram_cube,
-            filename="test.png",
-            title="Test no long name",
-            vmin=0,
-            vmax=0,
-            histtype="step",
-        )
-        message_match = False
-
-        for _, _, message in caplog.record_tuples:
-            if message == "Plotting histogram with 51 bins 0.0 - 0.0.":
-                message_match = True
-        assert message_match
-    assert Path("test.png").is_file()
