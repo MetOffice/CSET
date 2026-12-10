@@ -55,7 +55,7 @@ def bootstrap_significance_mean_difference(
         will be used to split the cubes and repeat the bootstrap.
 
     lower_percentile : float
-        Lower confidence interval percentile. Defaults to the 5th percentile.
+        Lower confidence interval percentile. Defaults to the 2.5th percentile.
 
     upper_percentile : float
         Upper confidence interval percentile. Defaults to the 97.5th percentile.

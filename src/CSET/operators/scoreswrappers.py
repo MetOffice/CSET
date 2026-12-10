@@ -26,6 +26,7 @@ import scores.categorical
 import scores.continuous
 import scores.probability
 import xarray as xr
+from iris.coords import DimCoord
 from iris.cube import Cube, CubeList
 from iris.util import reverse
 
@@ -42,6 +43,7 @@ from CSET.operators.constraints import (
 )
 from CSET.operators.read import _realization_callback
 from CSET.operators.regrid import regrid_onto_cube
+from CSET.operators.significance import bootstrap_significance_mean_difference
 
 logger = logging.getLogger(__name__)
 
@@ -948,3 +950,130 @@ def _attach_scaler_time_coord_maybe(scores_cube: Cube, base: Cube) -> None:
 
     except iris.exceptions.CoordinateNotFoundError:
         pass
+
+
+def scores_crps_model_obs(cubes: CubeList):
+    """
+    Compute neighbourhood-based (HiRA-style) CRPS for two models.
+
+    Each model's neighbourhood values are treated as ensemble members and
+    scored against the point observations. A bootstrap test compares the
+    models' CRPS across ``forecast_reference_time``.
+
+    Parameters
+    ----------
+    cubes : CubeList
+        Cubes containing one observation field and two model fields. The
+        observation cube is identified by ``"observed"`` in its long name.
+        Expected dimensions are:
+
+        - Observations: (forecast_reference_time, forecast_period, station)
+        - Models: (forecast_reference_time, forecast_period, station,
+          neighbourhood_y, neighbourhood_x)
+
+    Returns
+    -------
+    CubeList
+        Contains the mean CRPS for each model, averaged over
+        ``forecast_reference_time``, followed by a bootstrap significance
+        mask for the difference between the second model and the comparison
+        base model.
+    """
+    model_list = CubeList()
+
+    # Separate the observation field from the two model neighbourhood fields.
+    for cb in cubes:
+        if "observed" in cb.long_name:
+            observed = cb
+        else:
+            model_list.append(cb)
+
+    if len(model_list) != 2:
+        raise ValueError(f"Expected 2 model cubes, got {len(model_list)}")
+
+    model1 = model_list[0]
+    model2 = model_list[1]
+
+    def neighbourhood_to_realization(cube):
+        """Flatten both neighbourhood axes into a single ensemble-member axis."""
+        nrealization = cube.shape[-2] * cube.shape[-1]
+
+        out = Cube(
+            cube.data.reshape(
+                *cube.shape[:-2],
+                nrealization,
+            ),
+            standard_name=cube.standard_name,
+            long_name=cube.long_name,
+            var_name=cube.var_name,
+            units=cube.units,
+            attributes=cube.attributes.copy(),
+            dim_coords_and_dims=[
+                (cube.coord("forecast_reference_time").copy(), 0),
+                (cube.coord("forecast_period").copy(), 1),
+                (cube.coord("station").copy(), 2),
+                (
+                    DimCoord(
+                        np.arange(nrealization),
+                        long_name="realization",
+                    ),
+                    3,
+                ),
+            ],
+        )
+
+        for coord_name in [
+            "Station_Name",
+            "latitude",
+            "longitude",
+        ]:
+            out.add_aux_coord(
+                cube.coord(coord_name).copy(),
+                (2,),
+            )
+
+        return out
+
+    model1_flattened = neighbourhood_to_realization(model1)
+    model2_flattened = neighbourhood_to_realization(model2)
+
+    # Score each neighbourhood ensemble against observations, retaining the
+    # forecast reference time for the subsequent bootstrap comparison.
+    crps1 = xr.DataArray.to_iris(
+        scores.probability.crps_for_ensemble(
+            xr.DataArray.from_iris(model1_flattened),
+            xr.DataArray.from_iris(observed),
+            ensemble_member_dim="realization",
+            preserve_dims=["forecast_period", "forecast_reference_time"],
+        )
+    )
+
+    crps2 = xr.DataArray.to_iris(
+        scores.probability.crps_for_ensemble(
+            xr.DataArray.from_iris(model2_flattened),
+            xr.DataArray.from_iris(observed),
+            ensemble_member_dim="realization",
+            preserve_dims=["forecast_period", "forecast_reference_time"],
+        )
+    )
+
+    # Use model1 as the bootstrap base and model2 as the comparison field.
+    crps2.attributes.pop("cset_comparison_base", None)
+
+    # Test whether the mean CRPS difference across forecast reference times is
+    # statistically distinguishable from zero.
+    sig_cube = bootstrap_significance_mean_difference(
+        iris.cube.CubeList([crps1, crps2])
+    )[0]
+
+    # Average each model's CRPS across forecast reference times.
+    crps1_mean = crps1.collapsed("forecast_reference_time", iris.analysis.MEAN)
+    crps2_mean = crps2.collapsed("forecast_reference_time", iris.analysis.MEAN)
+
+    return CubeList(
+        [
+            crps1_mean,
+            crps2_mean,
+            sig_cube,
+        ]
+    )
