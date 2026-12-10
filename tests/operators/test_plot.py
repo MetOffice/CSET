@@ -1722,3 +1722,85 @@ def test_plot_and_save_histogram_series_no_long_name(
                 message_match = True
         assert message_match
     assert Path("test.png").is_file()
+
+
+def _scorecard_cubes(model_name: str, variables: dict[str, float]):
+    """Make mean bias and significance cubes for each variable in the scorecard."""
+    cubes = iris.cube.CubeList()
+    for var, scale in variables.items():
+        for prefix, data in (
+            ("mean_bias_", scale * np.array([-1.0, 0.5, 2.0, np.nan])),
+            ("bootstrap_significance_", np.array([True, False, True, False])),
+        ):
+            cube = iris.cube.Cube(
+                data,
+                long_name=f"{prefix}{var}",
+                units="K" if prefix == "mean_bias_" else "1",
+                dim_coords_and_dims=[
+                    (
+                        iris.coords.DimCoord(
+                            np.array([3.0, 6.0, 9.0, 12.0]),
+                            standard_name="forecast_period",
+                            units="hours",
+                        ),
+                        0,
+                    )
+                ],
+                attributes={
+                    "scorecard_variable": var,
+                    "model_name": model_name,
+                    "base_model_name": "base",
+                },
+            )
+            cubes.append(cube)
+    return cubes
+
+
+def test_scorecard_plot_runs(tmp_working_dir):
+    """A scorecard is saved, handling NaNs and rows with different scales."""
+    cubes = _scorecard_cubes("model_a", {"temperature": 1.0, "pressure": 100.0})
+    plot.scorecard_plot(cubes)
+    assert Path("mean_bias_scorecard.png").is_file()
+
+
+def test_scorecard_plot_without_significance_or_annotation(tmp_working_dir):
+    """A scorecard can be made without significance cubes or cell values."""
+    cubes = iris.cube.CubeList(
+        c
+        for c in _scorecard_cubes("model_a", {"temperature": 1.0})
+        if "bias" in c.name()
+    )
+    plot.scorecard_plot(cubes, annotate=False)
+    assert Path("mean_bias_scorecard.png").is_file()
+
+
+def test_scorecard_plot_all_zero_bias(tmp_working_dir):
+    """A row of zero bias doesn't cause a divide by zero when scaling."""
+    cubes = _scorecard_cubes("model_a", {"temperature": 0.0})
+    plot.scorecard_plot(cubes)
+    assert Path("mean_bias_scorecard.png").is_file()
+
+
+def test_scorecard_plot_one_plot_per_model(tmp_working_dir):
+    """A scorecard is made for each model compared to the base."""
+    cubes = _scorecard_cubes("model_a", {"temperature": 1.0})
+    cubes.extend(_scorecard_cubes("model_b", {"temperature": 2.0}))
+    plot.scorecard_plot(cubes)
+    assert Path("mean_bias_scorecard_model_a.png").is_file()
+    assert Path("mean_bias_scorecard_model_b.png").is_file()
+
+
+def test_scorecard_plot_raises_without_bias_cubes(tmp_working_dir):
+    """An error is raised if there is nothing to plot."""
+    with pytest.raises(ValueError, match="No mean bias cubes"):
+        plot.scorecard_plot(iris.cube.CubeList())
+
+
+def test_scorecard_plot_raises_for_wrong_dimension(tmp_working_dir):
+    """An error is raised if the bias cube is not over forecast_period."""
+    cubes = _scorecard_cubes("model_a", {"temperature": 1.0})
+    coord = cubes[0].coord("forecast_period")
+    coord.standard_name = None
+    coord.long_name = "height"
+    with pytest.raises(ValueError, match="only have a forecast_period dimension"):
+        plot.scorecard_plot(cubes)

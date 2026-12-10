@@ -1,0 +1,55 @@
+category: verification
+plot_type: scorecard
+title: "Mean bias scorecard of $OTHER_MODELS minus $BASE_MODEL $SUBAREA_NAME"
+description: |
+  A scorecard summarising the mean bias (also known as the additive bias or mean error) of
+  $OTHER_MODELS relative to $BASE_MODEL as a function of lead time, for the variables
+  selected by the user.
+
+  For each variable, the data from all of the case studies are aggregated into a single cube
+  with `forecast_reference_time` and `forecast_period` dimensions. Only the case studies and
+  lead times present in both models are used. Each field is then averaged over the whole
+  domain (or sub-area, if one is selected). The mean bias is the difference between the
+  domain average of $OTHER_MODELS and of $BASE_MODEL, averaged over all of the case studies, so
+  a positive value means $OTHER_MODELS has larger values than $BASE_MODEL.
+
+  Whether the bias is statistically different from zero is determined with a paired bootstrap
+  across `forecast_reference_time`. The case study differences are resampled with replacement
+  10,000 times, and the bias is significant if the interval between the 2.5th and 97.5th
+  percentiles of the resampled means does not contain zero.
+
+  The scorecard has lead time on the x axis and one row for each variable. As variables have
+  different units, the colour of each cell is the mean bias scaled by the largest absolute
+  mean bias in that row, using a diverging colour map centred on zero. The mean bias, in the
+  units of the variable, is written in each cell. Cells where the bias is significantly
+  different from zero are outlined in black and their values shown in bold.
+
+steps:
+  - operator: read.read_cubes
+    file_paths: $INPUT_PATHS
+    model_names: [$BASE_MODEL, $OTHER_MODELS]
+    constraint:
+      operator: constraints.combine_constraints
+      varname_constraint:
+        operator: constraints.generate_var_constraint
+        varname: $VARNAMES
+      cell_methods_constraint:
+        operator: constraints.generate_cell_methods_constraint
+        cell_methods: []
+      pressure_level_constraint:
+        operator: constraints.generate_level_constraint
+        coordinate: "pressure"
+        levels: []
+    subarea_type: $SUBAREA_TYPE
+    subarea_extent: $SUBAREA_EXTENT
+
+  - operator: aggregate.ensure_aggregatable_across_cases
+
+  - operator: collapse.collapse
+    coordinate: ["grid_latitude", "grid_longitude"]
+    method: MEAN
+
+  - operator: scoreswrappers.scores_mean_bias_with_significance
+    varnames: $VARNAMES
+
+  - operator: plot.scorecard_plot

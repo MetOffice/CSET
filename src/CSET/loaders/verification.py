@@ -443,8 +443,29 @@ def load(conf: Config):
                 model_ids=["OBS"] + [model["id"] for model in models],
                 aggregation=False,
             )
+
     # ==================================================================
-    # 5. SCORES ENSEMBLE METHODS
+    # 5. SCORECARDS
+    # ==================================================================
+
+    if conf.SCORECARD_MEAN_BIAS and conf.SCORECARD_MEAN_BIAS_FIELDS:
+        # One scorecard for each model compared to the base model, aggregating
+        # across all of the case studies.
+        for model in models[1:]:
+            yield RawRecipe(
+                recipe="scorecard_mean_bias.yaml",
+                variables={
+                    "VARNAMES": conf.SCORECARD_MEAN_BIAS_FIELDS,
+                    "BASE_MODEL": base_model["name"],
+                    "OTHER_MODELS": model["name"],
+                    **subarea_vars,
+                },
+                model_ids=[base_model["id"], model["id"]],
+                aggregation=True,
+            )
+
+    # ==================================================================
+    # 6. SCORES ENSEMBLE METHODS
     # ==================================================================
 
     if conf.SCORES_CRPS_FOR_ENSEMBLE:

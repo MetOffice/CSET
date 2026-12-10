@@ -3110,6 +3110,162 @@ def hinton_plot(
     _make_plot_html_page(plot_index)
 
 
+def scorecard_plot(cubes: iris.cube.CubeList, annotate: bool = True) -> None:
+    """
+    Plot a scorecard of the mean bias against lead time for multiple variables.
+
+    A scorecard is produced for each model that was compared to the base model.
+    Lead time is on the x axis and variable on the y axis. As the variables have
+    different units, the colour of each cell shows the mean bias scaled by the
+    largest absolute mean bias for that variable, so every row uses the full
+    range of the colour map. The unscaled mean bias is written in each cell. If
+    the bias is significantly different from zero then the cell is outlined in
+    black and its value shown in bold.
+
+    Parameters
+    ----------
+    cubes: iris.cube.CubeList
+        Cubes as produced by ``scoreswrappers.scores_mean_bias_with_significance``.
+        Each ``mean_bias_<variable>`` cube should be 1D with a ``forecast_period``
+        dimension, and can have a matching ``bootstrap_significance_`` cube of
+        booleans, paired up using the ``scorecard_variable`` and ``model_name``
+        attributes.
+    annotate: bool, optional
+        If True (the default) the value of the mean bias is written in each cell.
+
+    Raises
+    ------
+    ValueError
+        If there are no mean bias cubes, or a cube does not have only a
+        ``forecast_period`` dimension.
+    """
+    recipe_title = get_recipe_metadata().get("title", "Mean bias scorecard")
+
+    bias_cubes = [c for c in cubes if (c.long_name or "").startswith("mean_bias_")]
+    if not bias_cubes:
+        raise ValueError("No mean bias cubes were provided to plot.")
+    sig_cubes = {
+        (c.attributes["scorecard_variable"], c.attributes["model_name"]): c
+        for c in cubes
+        if (c.long_name or "").startswith("bootstrap_significance_")
+    }
+
+    def lead_hours(cube: iris.cube.Cube) -> np.ndarray:
+        if cube.ndim != 1 or cube.dim_coords[0].name() != "forecast_period":
+            raise ValueError(
+                f"Cubes should only have a forecast_period dimension: {cube}"
+            )
+        coord = cube.coord("forecast_period")
+        return np.round(coord.units.convert(coord.points.astype(float), "hours"), 6)
+
+    model_names = list(dict.fromkeys(c.attributes["model_name"] for c in bias_cubes))
+    filenames = []
+    for model_name in model_names:
+        model_cubes = [
+            c for c in bias_cubes if c.attributes["model_name"] == model_name
+        ]
+        base_name = model_cubes[0].attributes["base_model_name"]
+
+        # Columns are the lead times found in any variable.
+        lead_times = sorted({h for cube in model_cubes for h in lead_hours(cube)})
+        column = {h: i for i, h in enumerate(lead_times)}
+        ny, nx = len(model_cubes), len(lead_times)
+
+        bias = np.full((ny, nx), np.nan)
+        significant = np.zeros((ny, nx), dtype=bool)
+        row_labels = []
+        for j, cube in enumerate(model_cubes):
+            columns = [column[h] for h in lead_hours(cube)]
+            bias[j, columns] = np.ma.filled(cube.data.astype(float), np.nan)
+            sig_cube = sig_cubes.get(
+                (cube.attributes["scorecard_variable"], model_name)
+            )
+            if sig_cube is not None:
+                significant[j, columns] = np.ma.filled(sig_cube.data, False)
+            row_labels.append(f"{cube.attributes['scorecard_variable']} ({cube.units})")
+
+        # Scale each row by its largest absolute bias, as units differ.
+        scaled = np.zeros_like(bias)
+        for j in range(ny):
+            finite = np.abs(bias[j][np.isfinite(bias[j])])
+            scale = finite.max() if finite.size else 0.0
+            scaled[j] = (
+                bias[j] / scale
+                if scale > 0
+                else np.where(np.isfinite(bias[j]), 0.0, np.nan)
+            )
+
+        fig, ax = plt.subplots(
+            figsize=(max(6.0, 0.9 * nx + 5.0), max(3.0, 0.7 * ny + 2.0))
+        )
+        mesh = ax.pcolormesh(
+            np.arange(nx + 1),
+            np.arange(ny + 1),
+            np.ma.masked_invalid(scaled),
+            cmap="RdBu_r",
+            vmin=-1,
+            vmax=1,
+            edgecolors="0.7",
+            linewidth=0.5,
+        )
+        ax.set_xticks(np.arange(nx) + 0.5)
+        ax.set_xticklabels([f"{h:g}" for h in lead_times])
+        ax.set_yticks(np.arange(ny) + 0.5)
+        ax.set_yticklabels(row_labels)
+        ax.set_xlabel("Lead time (hours)")
+        ax.invert_yaxis()
+        ax.set_aspect("equal")
+
+        for j, i in itertools.product(range(ny), range(nx)):
+            if not np.isfinite(bias[j, i]):
+                continue
+            if significant[j, i]:
+                ax.add_patch(
+                    mpl.patches.Rectangle(
+                        (i, j), 1, 1, fill=False, edgecolor="black", linewidth=2.5
+                    )
+                )
+            if annotate:
+                value = bias[j, i]
+                ax.text(
+                    i + 0.5,
+                    j + 0.5,
+                    f"{value:.2f}" if abs(value) < 100 else f"{value:.0f}",
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    fontweight="bold" if significant[j, i] else "normal",
+                    color="white" if abs(scaled[j, i]) > 0.6 else "black",
+                )
+
+        colorbar = fig.colorbar(mesh, ax=ax, shrink=0.8)
+        colorbar.set_label("Mean bias scaled by largest absolute bias of each variable")
+
+        title = (
+            recipe_title if len(model_names) == 1 else f"{recipe_title}: {model_name}"
+        )
+        subtitle = f"Mean bias of {model_name} relative to {base_name}"
+        if sig_cubes:
+            attrs = next(iter(sig_cubes.values())).attributes
+            subtitle += (
+                "\nOutlined: significantly different from zero "
+                f"({attrs.get('bootstrap_lower_percentile', 2.5)}th to "
+                f"{attrs.get('bootstrap_upper_percentile', 97.5)}th percentile "
+                "bootstrap interval)"
+            )
+        ax.set_title(f"{title}\n{subtitle}", fontsize=10)
+
+        filename = f"{slugify(title)}.png"
+        _save_close_figure(fig, "scorecard", filename)
+        filenames.append(filename)
+
+    # Add list of plots to plot metadata.
+    plot_index = _append_to_plot_index(filenames)
+
+    # Make a page to display the plots.
+    _make_plot_html_page(plot_index)
+
+
 def scatter_plot(
     cube_x: iris.cube.Cube | iris.cube.CubeList,
     cube_y: iris.cube.Cube | iris.cube.CubeList,

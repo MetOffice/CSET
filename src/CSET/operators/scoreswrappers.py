@@ -29,7 +29,7 @@ import xarray as xr
 from iris.cube import Cube, CubeList
 from iris.util import reverse
 
-from CSET._common import is_increasing
+from CSET._common import is_increasing, iter_maybe
 from CSET.operators._utils import (
     ensure_common_time_points,
     fully_equalise_attributes,
@@ -40,8 +40,10 @@ from CSET.operators.constraints import (
     generate_realization_constraint,
     generate_remove_single_ensemble_member_constraint,
 )
+from CSET.operators.misc import extract_common_points
 from CSET.operators.read import _realization_callback
 from CSET.operators.regrid import regrid_onto_cube
+from CSET.operators.significance import bootstrap_significance_mean_difference
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +158,103 @@ def scores_additive_bias(
         scores_cubelist.append(scores_cube)
 
     return scores_cubelist[0] if len(scores_cubelist) == 1 else scores_cubelist
+
+
+def scores_mean_bias_with_significance(
+    cubes: CubeList,
+    varnames: str | list[str],
+    lower_percentile: float = 2.5,
+    upper_percentile: float = 97.5,
+    n_bootstrap: int = 10000,
+    seed: int | None = None,
+) -> CubeList:
+    r"""Calculate the mean bias against a base model and its significance.
+
+    The input cubes should already have been aggregated across cases and
+    collapsed to a domain average, so that each cube has a
+    ``forecast_reference_time`` and a ``forecast_period`` dimension. For each
+    variable and each non-base model, the difference from the base model is
+    averaged over ``forecast_reference_time`` to give the mean bias as a
+    function of lead time. The bootstrap significance operator is used to
+    determine whether that bias is significantly different from zero.
+
+    Parameters
+    ----------
+    cubes: iris.cube.CubeList
+        Domain averaged cubes for the base model (with the attribute
+        ``cset_comparison_base``) and one or more other models, for all of the
+        variables in ``varnames``.
+    varnames: str | list[str]
+        Names of the variables to calculate the bias of. A cube is matched if
+        its ``long_name``, ``standard_name`` or ``var_name`` equals the name.
+    lower_percentile: float, optional
+        Lower confidence interval percentile. Defaults to 2.5.
+    upper_percentile: float, optional
+        Upper confidence interval percentile. Defaults to 97.5.
+    n_bootstrap: int, optional
+        Number of bootstrap resamples. Defaults to 10000.
+    seed: int, optional
+        Random seed, for reproducing results.
+
+    Returns
+    -------
+    bias_cubelist: iris.cube.CubeList
+        For each variable and other model, a pair of 1D cubes with a
+        ``forecast_period`` dimension. The first is the mean bias (other minus
+        base, named ``mean_bias_<varname>``), the second is the boolean
+        significance mask (named ``bootstrap_significance_...``). Both have the
+        attributes ``scorecard_variable``, ``model_name`` and
+        ``base_model_name`` so they can be paired up when plotting.
+
+    Raises
+    ------
+    ValueError
+        If a variable is not found in the cubes, or there is no other model to
+        compare against the base model.
+    """
+    bias_cubelist = CubeList()
+    for varname in iter_maybe(varnames):
+        var_cubes = CubeList(
+            cube
+            for cube in cubes
+            if varname in (cube.long_name, cube.standard_name, cube.var_name)
+        )
+        if not var_cubes:
+            raise ValueError(f"No cubes found for variable {varname}.")
+
+        base, others = split_base_and_other(var_cubes)
+        if not others:
+            raise ValueError(f"No model to compare with the base for {varname}.")
+
+        for other in others:
+            # Only compare the cases and lead times both models have.
+            pair = CubeList([base, other])
+            for coord_name in ("forecast_reference_time", "forecast_period"):
+                pair = extract_common_points(pair, coord_name)
+
+            sig_cubes, _, _, mean_cubes = bootstrap_significance_mean_difference(
+                pair,
+                lower_percentile=lower_percentile,
+                upper_percentile=upper_percentile,
+                n_bootstrap=n_bootstrap,
+                seed=seed,
+                return_intervals=True,
+            )
+            sig_cube = sig_cubes[0]
+            bias_cube = mean_cubes[0]
+
+            # The significance cubes are unitless, but the bias has the units of
+            # the variable.
+            bias_cube.units = other.units
+            bias_cube.rename(f"mean_bias_{varname}")
+            for cube in (bias_cube, sig_cube):
+                cube.attributes["scorecard_variable"] = varname
+                cube.attributes["model_name"] = other.attributes["model_name"]
+                cube.attributes["base_model_name"] = base.attributes["model_name"]
+
+            bias_cubelist.extend([bias_cube, sig_cube])
+
+    return bias_cubelist
 
 
 def scores_correlation_pearsonr(

@@ -80,10 +80,14 @@ def generate_var_constraint(varname: str | list[str], **kwargs) -> iris.Constrai
     varname_copy = tuple(iter_maybe(varname))
 
     if "wind_speed_at_10m" in varname_copy:
-        if isinstance(varname, str):
-            varname = [varname]
-        varname.extend(["eastward_wind_at_10m", "northward_wind_at_10m"])
-        varname.extend(["u_wind_at_10m", "v_wind_at_10m"])
+        # Build a new list so a list shared with other operators is not mutated.
+        varname = [
+            *varname_copy,
+            "eastward_wind_at_10m",
+            "northward_wind_at_10m",
+            "u_wind_at_10m",
+            "v_wind_at_10m",
+        ]
     # Case 2: Multiple varnames
     if isinstance(varname, (list, tuple)):
         varname_constraint = iris.Constraint(

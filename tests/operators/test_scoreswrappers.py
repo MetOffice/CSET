@@ -1296,3 +1296,92 @@ def test_correlation_pearsonr_multiple_forecasts_preserve_lat_lon(
         input_cubelist, preserved_coordinates=["latitude", "longitude"]
     )
     assert np.allclose(corr_scores.data, calculate_corr, atol=1e-2, rtol=1e-6)
+
+
+def _domain_mean_cube(
+    name: str, model_name: str, data, is_base: bool = False, lead_times=(3, 6, 9, 12)
+) -> Cube:
+    """Make a domain averaged (forecast_reference_time, forecast_period) cube."""
+    data = np.asarray(data, dtype=float)
+    cube = Cube(
+        data,
+        long_name=name,
+        units="K",
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord(
+                    np.arange(data.shape[0], dtype=float) * 24,
+                    standard_name="forecast_reference_time",
+                    units="hours since 2026-01-01 00:00:00",
+                ),
+                0,
+            ),
+            (
+                iris.coords.DimCoord(
+                    np.array(lead_times, dtype=float),
+                    standard_name="forecast_period",
+                    units="hours",
+                ),
+                1,
+            ),
+        ],
+    )
+    cube.attributes["model_name"] = model_name
+    if is_base:
+        cube.attributes["cset_comparison_base"] = 1
+    return cube
+
+
+def test_scores_mean_bias_with_significance():
+    """Mean bias is other minus base averaged over cases, with significance."""
+    jitter = np.tile([[-0.1], [0.1]], (3, 4))
+    base = np.zeros((6, 4))
+    cubes = CubeList(
+        [
+            _domain_mean_cube("temp", "base", base, is_base=True),
+            _domain_mean_cube("temp", "other", base + 2.0 + jitter),
+            _domain_mean_cube("wind", "base", base, is_base=True),
+            _domain_mean_cube("wind", "other", base + jitter),
+        ]
+    )
+
+    result = scoreswrappers.scores_mean_bias_with_significance(
+        cubes, ["temp", "wind"], n_bootstrap=200, seed=1
+    )
+
+    assert len(result) == 4
+    temp_bias, temp_sig, wind_bias, wind_sig = result
+    assert temp_bias.long_name == "mean_bias_temp"
+    assert temp_bias.units == "K"
+    assert temp_bias.shape == (4,)
+    assert temp_bias.attributes["model_name"] == "other"
+    assert temp_bias.attributes["base_model_name"] == "base"
+    assert temp_sig.attributes["scorecard_variable"] == "temp"
+    np.testing.assert_allclose(temp_bias.data, 2.0)
+    assert temp_sig.data.all()
+    np.testing.assert_allclose(wind_bias.data, 0.0, atol=1e-12)
+    assert not wind_sig.data.any()
+
+
+def test_scores_mean_bias_with_significance_common_lead_times():
+    """Only lead times present in both models are used."""
+    base = np.zeros((4, 4))
+    cubes = CubeList(
+        [
+            _domain_mean_cube("temp", "base", base, is_base=True),
+            _domain_mean_cube("temp", "other", np.ones((4, 3)), lead_times=(6, 9, 12)),
+        ]
+    )
+
+    bias, _ = scoreswrappers.scores_mean_bias_with_significance(
+        cubes, "temp", n_bootstrap=50, seed=1
+    )
+
+    np.testing.assert_allclose(bias.coord("forecast_period").points, [6, 9, 12])
+
+
+def test_scores_mean_bias_with_significance_missing_variable():
+    """A variable that isn't in the cubes raises an error."""
+    cubes = CubeList([_domain_mean_cube("temp", "base", np.zeros((3, 4)), True)])
+    with pytest.raises(ValueError, match="No cubes found for variable wind"):
+        scoreswrappers.scores_mean_bias_with_significance(cubes, ["wind"])
