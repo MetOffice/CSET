@@ -99,7 +99,6 @@ def test_setup_spatial_map_spole_half_domain(south_polar_cube):
 
     figure = mpl.figure.Figure()
     axes_gl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
-
     assert axes_gl == figure.gca()
     assert axes_gl.projection == ccrs.SouthPolarStereo(central_longitude=180.0)
 
