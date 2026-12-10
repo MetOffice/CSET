@@ -191,8 +191,11 @@ def _setup_spatial_map(
         ymin = np.nanmin(cube.coord(lat_axis).points)
         ymax = np.nanmax(cube.coord(lat_axis).points)
 
-        # Adjust bounds within +/- 180.0 if x dimension extends beyond half-globe.
-        if np.abs(xmax - xmin) > 180.0:
+        # Adjust bounds within +/- 180.0 if x dimension extends beyond half-globe
+        # and is defined on 0-360 (if data is already on -180..180 then no need to shift e.g GPM data).
+        on_0_to_360 = xmax > 180.0
+        spans_half_globe = xmax - xmin > 180
+        if on_0_to_360 and spans_half_globe:
             xmin = xmin - 180.0
             xmax = xmax - 180.0
             logger.debug("Adjusting plot bounds to fit global extent.")
