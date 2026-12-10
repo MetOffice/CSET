@@ -191,8 +191,11 @@ def _setup_spatial_map(
         ymin = np.nanmin(cube.coord(lat_axis).points)
         ymax = np.nanmax(cube.coord(lat_axis).points)
 
-        # Adjust bounds within +/- 180.0 if x dimension extends beyond half-globe.
-        if np.abs(xmax - xmin) > 180.0:
+        # Adjust bounds within +/- 180.0 if x dimension extends beyond half-globe
+        # and is defined on 0-360 (if data is already on -180..180 then no need to shift e.g GPM data).
+        on_0_to_360 = xmax > 180.0
+        spans_half_globe = xmax - xmin > 180
+        if on_0_to_360 and spans_half_globe:
             xmin = xmin - 180.0
             xmax = xmax - 180.0
             logger.debug("Adjusting plot bounds to fit global extent.")
@@ -1546,7 +1549,8 @@ def _plot_and_save_histogram_series(
 
     # Set default that histograms will produce probability density function
     # at each bin (integral over range sums to 1).
-    if "feature" in cubes[0].long_name:
+    is_feature = "feature" in (cubes[0].long_name or "")
+    if is_feature:
         density = False
     else:
         density = True
@@ -1577,9 +1581,9 @@ def _plot_and_save_histogram_series(
             ax.set_xscale("log")
         elif "lightning" in title:
             bins = [0, 1, 2, 3, 4, 5]
-        elif "feature_size" in cube.long_name:
+        elif "feature_size" in (cubes[0].long_name or ""):
             bins = np.linspace(0, 500, 51)
-        elif "feature_effective_diameter" in cube.long_name:
+        elif is_feature := "feature_effective_diameter" in (cubes[0].long_name or ""):
             # TODO: use grid_spacing attribute in cubes to find min bin size
             # for effective diameter, rather than being hard coded
             # Modified from RMED toolbox
@@ -1587,7 +1591,9 @@ def _plot_and_save_histogram_series(
             bins = np.insert(bins, 0, 0)
             vmin = bins[1]
             vmax = bins[-1]
-        elif "feature_mean" in cube.long_name or "feature_max" in cube.long_name:
+        elif any(
+            s in (cubes[0].long_name or "") for s in ("feature_mean", "feature_max")
+        ):
             # From RMED toolbox
             bins = 10 ** (np.arange(-1, 2.7, 0.12))
             bins = np.insert(bins, 0, 0)
@@ -1602,7 +1608,7 @@ def _plot_and_save_histogram_series(
             np.max(bins),
         )
 
-        if "feature" in cube.long_name:
+        if is_feature:
             ax.set_yscale("log")
             ax.set_xscale("log")
 
@@ -1647,7 +1653,7 @@ def _plot_and_save_histogram_series(
         ax.set_ylabel(
             f"Contribution to mean ({iter_maybe(cubes)[0].units})", fontsize=14
         )
-    if "feature" in cubes[0].long_name:
+    if is_feature:
         ax.set_ylabel("Frequency", fontsize=14)
 
     try:
