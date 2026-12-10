@@ -15,4 +15,5 @@ Retrieval uses `SONDE`, `SELECT 2`, and a 3500-level request that covers the
 tested complete profiles while keeping the MetDB payload within the working
 request limit. `LEVL_RPLTN_CONT` is checked against this capacity so a truncated
 report fails explicitly. The converter remains independent of CSET workflow and
-plotting modules.
+plotting modules. Native level wind speed/direction and vector components are
+preserved when supplied by the SONDE record; missing wind fields remain masked.

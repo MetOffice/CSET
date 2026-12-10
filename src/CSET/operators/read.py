@@ -21,6 +21,7 @@ import glob
 import itertools
 import logging
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
 
@@ -142,6 +143,7 @@ def read_cubes(
     subarea_type: str | None = None,
     subarea_extent: list | None = None,
     preserve_attributes: str | list[str] | None = None,
+    parallel_files: bool = False,
     **kwargs,
 ) -> iris.cube.CubeList:
     """Read cubes from files.
@@ -178,6 +180,9 @@ def read_cubes(
     preserve_attributes: str | list[str], optional
         Names of extra cube attributes to keep, in addition to those always
         preserved.
+    parallel_files: bool, optional
+        Load input files for the same model concurrently. Useful for recipes
+        which require diagnostics spread across several large files.
 
     Returns
     -------
@@ -212,7 +217,7 @@ def read_cubes(
 
     # Load the data for each model into a CubeList per model.
     model_cubes = (
-        _load_model(path, name, constraint)
+        _load_model(path, name, constraint, parallel_files)
         for path, name in itertools.zip_longest(paths, model_names, fillvalue=None)
     )
 
@@ -268,12 +273,25 @@ def _load_model(
     paths: str | list[str],
     model_name: str | None,
     constraint: iris.Constraint | None,
+    parallel_files: bool = False,
 ) -> iris.cube.CubeList:
     """Load a single model's data into a CubeList."""
     input_files = _check_input_files(paths)
-    # If unset, a constraint of None lets everything be loaded.
     logger.debug("Constraint: %s", constraint)
-    cubes = iris.load(input_files, constraint, callback=_loading_callback)
+    if parallel_files and len(input_files) > 1:
+        logger.info("Loading %d files concurrently", len(input_files))
+        with ThreadPoolExecutor(max_workers=min(len(input_files), 4)) as executor:
+            loaded = executor.map(
+                lambda input_file: iris.load(
+                    input_file, constraint, callback=_loading_callback
+                ),
+                input_files,
+            )
+            cubes = iris.cube.CubeList(
+                itertools.chain.from_iterable(loaded),
+            )
+    else:
+        cubes = iris.load(input_files, constraint, callback=_loading_callback)
     # If required, compute wind_speed from components.
     cubes = _compute_winds(cubes, constraint)
 

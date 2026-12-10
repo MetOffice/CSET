@@ -100,6 +100,32 @@ def test_parse_vaisala_handles_midnight_rollover(tmp_path):
     assert times[1] - times[0] == 1
 
 
+def test_parse_vaisala_allows_sources_without_wind_columns(tmp_path):
+    """Keep thermodynamic profile conversion working when source winds are absent."""
+    path = _write_sounding(tmp_path)
+    lines = path.read_text(encoding="latin-1").splitlines()
+    header_index = next(
+        index for index, line in enumerate(lines) if line.startswith("Elapsed time\t")
+    )
+    headers = lines[header_index].split("\t")
+    keep_indices = [
+        index
+        for index, name in enumerate(headers)
+        if name not in {"Speed", "Dir", "Ecomp", "Ncomp"}
+    ]
+    for index in range(header_index, len(lines)):
+        if "\t" in lines[index]:
+            fields = lines[index].split("\t")
+            lines[index] = "\t".join(fields[field] for field in keep_indices)
+    path.write_text("\n".join(lines), encoding="latin-1")
+
+    _, _, values = parse_vaisala(path)
+
+    assert np.isnan(values["Speed"]).all()
+    assert np.isnan(values["Dir"]).all()
+    np.testing.assert_allclose(values["Temp"], [14.2, 13.9])
+
+
 def test_convert_vaisala_writes_cf_cubes_readable_by_cset(tmp_path):
     """Write CF cubes accepted by the standard CSET reader."""
     source = _write_sounding(tmp_path)
@@ -144,6 +170,8 @@ def test_parse_mwx_uses_synchronized_profile(tmp_path):
     assert times[1] - times[0] == 2.0
     np.testing.assert_allclose(values["P"], [1000.0, 990.0])
     np.testing.assert_allclose(values["Temp"], [20.0, 18.0])
+    np.testing.assert_allclose(values["Speed"], [5.0, 6.0])
+    np.testing.assert_allclose(values["Dir"], [225.0, 230.0])
     np.testing.assert_allclose(values["CompRng"], [0.0, np.hypot(7.0, 10.0)])
     assert values["Dewp"][0] < values["Temp"][0]
 

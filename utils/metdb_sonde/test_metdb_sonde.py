@@ -73,6 +73,22 @@ def _record(
             [280.0, 275.0, 270.0][:capacity],
             mask=[False, False, False][:capacity],
         ),
+        "LEVL_WIND_DRCTN": np.ma.array(
+            [225.0, 230.0, 235.0][:capacity],
+            mask=[False, False, False][:capacity],
+        ),
+        "LEVL_WIND_SPED": np.ma.array(
+            [5.0, 6.0, 7.0][:capacity],
+            mask=[False, False, False][:capacity],
+        ),
+        "WIND_U": np.ma.array(
+            [3.0, 4.0, 5.0][:capacity],
+            mask=[False, False, False][:capacity],
+        ),
+        "WIND_V": np.ma.array(
+            [4.0, 5.0, 6.0][:capacity],
+            mask=[False, False, False][:capacity],
+        ),
     }
 
 
@@ -86,6 +102,8 @@ def test_displacement_positions_times_and_units():
     np.testing.assert_allclose(ascent.pressure, [1011.8, 950.0, 900.0])
     np.testing.assert_allclose(ascent.latitude, [50.2184, 50.2284, 50.2384])
     np.testing.assert_allclose(ascent.longitude, [-5.3275, -5.3075, -5.2875])
+    np.testing.assert_allclose(ascent.wind_direction, [225.0, 230.0, 235.0])
+    np.testing.assert_allclose(ascent.wind_speed, [5.0, 6.0, 7.0])
     np.testing.assert_allclose(ascent.range[0], 0.0)
     assert np.all(ascent.range[1:] > 0.0)
     assert np.all((ascent.azimuth >= 0.0) & (ascent.azimuth < 360.0))
@@ -154,9 +172,26 @@ def test_netcdf_uses_cf_metadata_and_missing_values(tmp_path):
         assert dataset["height"].units == "m"
         assert dataset["air_pressure"].units == "hPa"
         assert dataset["air_temperature"].units == "K"
+        assert dataset["wind_speed"].units == "m s-1"
+        assert dataset["wind_from_direction"].units == "degree"
+        np.testing.assert_allclose(dataset["wind_speed"][:], [5.0, 6.0, 7.0])
         assert dataset.station_id == "03808"
         assert dataset["relative_humidity"][1] is np.ma.masked
         np.testing.assert_allclose(dataset["air_pressure"][:], [1011.8, 950, 900])
+
+
+def test_missing_metdb_winds_are_written_as_missing(tmp_path):
+    """Keep historical SONDE records without wind fields usable."""
+    record = _record()
+    for name in ("LEVL_WIND_DRCTN", "LEVL_WIND_SPED", "WIND_U", "WIND_V"):
+        record.pop(name)
+
+    ascent = record_to_ascent(record)
+    path = write_ascent_netcdf(ascent, tmp_path)
+
+    assert np.isnan(ascent.wind_speed).all()
+    with netCDF4.Dataset(path) as dataset:
+        assert np.ma.getmaskarray(dataset["wind_speed"][:]).all()
 
 
 def test_netcdf_time_tie_breaks_duplicate_offsets(tmp_path):

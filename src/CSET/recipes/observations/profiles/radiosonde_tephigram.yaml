@@ -7,6 +7,7 @@ description: |
 steps:
   - operator: read.read_cubes
     file_paths: $INPUT_PATHS
+    parallel_files: true
     model_names:
       - $OBS_NAME
       - $MODEL_NAME
@@ -26,6 +27,12 @@ steps:
       - air_pressure
       - relative_humidity_wrt_water_at_pressure_levels
       - relative_humidity
+      - wind_speed
+      - wind_from_direction
+      - eastward_wind
+      - northward_wind
+      - eastward_wind_at_cell_centres
+      - northward_wind_at_cell_centres
 
   - operator: tephigram.plot_tephigram
     trajectory_following: $TRAJECTORY_FOLLOWING
@@ -44,6 +51,30 @@ steps:
       constraints:
         operator: constraints.generate_var_constraint
         varname: dewpoint
+    obs_wind_speed:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname: wind_speed
+    obs_wind_direction:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname: wind_from_direction
+    obs_eastward_wind:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname: eastward_wind
+    obs_northward_wind:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname: northward_wind
     obs_latitude:
       operator: filters.filter_multiple_cubes
       constraints:
@@ -83,8 +114,39 @@ steps:
         varname: specific_humidity
     model_pressure:
       operator: filters.filter_multiple_cubes
+      optional: true
       constraints:
         operator: constraints.generate_var_constraint
         varname:
           - pressure_at_cell_centres
           - air_pressure
+    model_wind_speed:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname:
+          - wind_speed
+          - wind_speed_at_cell_centres
+    model_wind_direction:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname: wind_from_direction
+    model_eastward_wind:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname:
+          - eastward_wind
+          - eastward_wind_at_cell_centres
+    model_northward_wind:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname:
+          - northward_wind
+          - northward_wind_at_cell_centres

@@ -12,5 +12,7 @@ cfchecker OUTPUT.nc
 
 The output contains pressure, temperature, dew point, relative humidity, time,
 latitude, longitude, MSL altitude, ascent rate, wind, and launch-relative range
-and azimuth. `.mwx` input uses the archive's `SynchronizedSoundingData.xml`
-and derives dewpoint, trajectory range, and azimuth without extraction to disk.
+and azimuth when present in the source. Missing wind columns are written as
+missing values so the thermodynamic profile remains usable. `.mwx` input uses
+the archive's `SynchronizedSoundingData.xml` and derives dewpoint, trajectory
+range, and azimuth without extraction to disk.

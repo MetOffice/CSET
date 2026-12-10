@@ -93,7 +93,8 @@ VARIABLES = {
     },
 }
 
-REQUIRED_HEADERS = {"Elapsed time", "TimeUTC", *VARIABLES}
+OPTIONAL_WIND_HEADERS = {"Speed", "Dir", "Ecomp", "Ncomp"}
+REQUIRED_HEADERS = {"Elapsed time", "TimeUTC", *VARIABLES} - OPTIONAL_WIND_HEADERS
 MWX_MISSING = -30000.0
 
 
@@ -189,6 +190,9 @@ def parse_vaisala(
         previous_clock = clock
 
         for source_name, destination in values.items():
+            if source_name not in column_indices:
+                destination.append(np.nan)
+                continue
             try:
                 destination.append(_parse_numeric(fields[column_indices[source_name]]))
             except ValueError as err:

@@ -18,11 +18,11 @@ import iris
 import iris.cube
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.lines import Line2D
 from matplotlib.ticker import FuncFormatter
 
 from CSET._common import get_recipe_metadata, slugify
 from CSET.operators._utils import get_cube_yxcoordname
-from CSET.operators.regrid import regrid_to_single_point
 
 logger = logging.getLogger(__name__)
 
@@ -50,25 +50,92 @@ def _first_cube(cubes):
     raise ValueError("A tephigram profile cube is missing")
 
 
-def _model_cube(cubes):
+def _model_cube(cubes, *, model_name=None, optional=False):
     """Select the spatial model cube from a mixed observation/model CubeList."""
     if isinstance(cubes, iris.cube.Cube):
+        cube_model_name = cubes.attributes.get("model_name")
+        if (
+            model_name is not None
+            and cube_model_name is not None
+            and cube_model_name != model_name
+        ):
+            if optional:
+                return None
+            raise ValueError(f"No model cube matched model name {model_name!r}")
         return cubes
     if not isinstance(cubes, iris.cube.CubeList) or not cubes:
+        if optional:
+            return None
         raise ValueError("A tephigram model cube is missing")
 
+    named_cubes = [cube for cube in cubes if "model_name" in cube.attributes]
+    if model_name is not None and named_cubes:
+        cubes = iris.cube.CubeList(
+            cube for cube in named_cubes if cube.attributes["model_name"] == model_name
+        )
+        if not cubes:
+            if optional:
+                return None
+            raise ValueError(f"No model cube matched model name {model_name!r}")
+
     spatial_cubes = []
+    non_spatial_cubes = []
     for cube in cubes:
         try:
             y_coord, x_coord = get_cube_yxcoordname(cube)
         except ValueError:
+            non_spatial_cubes.append(cube)
             continue
-        if cube.coord_dims(y_coord) and cube.coord_dims(x_coord):
+        y_dims = cube.coord_dims(y_coord)
+        x_dims = cube.coord_dims(x_coord)
+        if not y_dims or not x_dims:
+            non_spatial_cubes.append(cube)
+            continue
+        is_observation_track = (
+            y_dims == x_dims
+            and cube.coord(y_coord).ndim == 1
+            and cube.coord(x_coord).ndim == 1
+        )
+        if is_observation_track:
+            continue
+        else:
             spatial_cubes.append(cube)
     if len(spatial_cubes) == 1:
         return spatial_cubes[0]
     if len(spatial_cubes) > 1:
         raise ValueError("More than one spatial model cube matched the tephigram")
+    if len(non_spatial_cubes) == 1:
+        return non_spatial_cubes[0]
+    if optional:
+        return None
+    return cubes[0]
+
+
+def _selected_model_cube(value, model_name, *, optional=True):
+    """Select a matching model cube when an operator input supplied cubes."""
+    if not isinstance(value, (iris.cube.Cube, iris.cube.CubeList)) or not value:
+        return None
+    return _model_cube(value, model_name=model_name, optional=optional)
+
+
+def _observation_cube(cubes):
+    """Select a radiosonde profile from a mixed observation/model CubeList."""
+    if isinstance(cubes, iris.cube.Cube):
+        return cubes
+    if not isinstance(cubes, iris.cube.CubeList) or not cubes:
+        raise ValueError("A tephigram observation cube is missing")
+    for cube in cubes:
+        try:
+            y_coord, x_coord = get_cube_yxcoordname(cube)
+        except ValueError:
+            return cube
+        if (
+            cube.coord_dims(y_coord)
+            and cube.coord_dims(y_coord) == cube.coord_dims(x_coord)
+            and cube.coord(y_coord).ndim == 1
+            and cube.coord(x_coord).ndim == 1
+        ):
+            return cube
     return cubes[0]
 
 
@@ -121,14 +188,6 @@ def _nearest_time_slice(cube, launch_datetime):
     slicer = [slice(None)] * cube.ndim
     slicer[time_dim[0]] = time_index
     return cube[tuple(slicer)]
-
-
-def _cube_profile(cube, launch_datetime=None):
-    """Flatten a profile cube, selecting nearest model time if needed."""
-    cube = _first_cube(cube)
-    cube = _nearest_time_slice(cube, launch_datetime)
-    values = _float_values(cube.data).squeeze()
-    return np.asarray(values, dtype=float).reshape(-1)
 
 
 def _launch_position(obs_latitude, obs_longitude, obs_pressure=None):
@@ -340,7 +399,64 @@ def _cube_vertical_profile(cube, time_index, y_index, x_index):
     if x_dims:
         index[x_dims[0]] = x_index
 
-    profile = np.asarray(cube[tuple(index)].data, dtype=float).reshape(-1)
+    return _float_values(cube[tuple(index)].data).reshape(-1)
+
+
+def _nearest_grid_point_cube(cube, latitude, longitude, launch_datetime):
+    """Slice a model cube to its launch-time nearest grid point while still lazy."""
+    if cube is None:
+        return None
+
+    cube = _nearest_time_slice(cube, launch_datetime)
+    if latitude is None or longitude is None:
+        return cube
+
+    try:
+        y_coord, x_coord = get_cube_yxcoordname(cube)
+    except ValueError:
+        return cube
+
+    y_indices, x_indices, _, _ = _nearest_grid_indices(
+        cube,
+        np.asarray([latitude], dtype=float),
+        np.asarray([longitude], dtype=float),
+    )
+    y_dims = cube.coord_dims(y_coord)
+    x_dims = cube.coord_dims(x_coord)
+    if len(y_dims) != 1 or len(x_dims) != 1:
+        raise ValueError("Nearest model gridpoint selection requires 1D coordinates")
+
+    index = [slice(None)] * cube.ndim
+    index[y_dims[0]] = int(y_indices[0])
+    index[x_dims[0]] = int(x_indices[0])
+    return cube[tuple(index)]
+
+
+def _align_model_profile_levels(profile, source_cube, target_cube):
+    """Align a model profile to target levels using native vertical coordinates."""
+    if source_cube is None or target_cube is None:
+        return profile
+    profile = np.asarray(profile, dtype=float).reshape(-1)
+    for coord_name in ("level_height", "model_level_number", "sigma"):
+        if not source_cube.coords(coord_name) or not target_cube.coords(coord_name):
+            continue
+        source_coord = source_cube.coord(coord_name)
+        target_coord = target_cube.coord(coord_name)
+        if not source_cube.coord_dims(source_coord) or not target_cube.coord_dims(
+            target_coord
+        ):
+            continue
+        source_points = np.asarray(source_coord.points, dtype=float).reshape(-1)
+        target_points = np.asarray(target_coord.points, dtype=float).reshape(-1)
+        if source_points.size != profile.size:
+            continue
+        indices = [
+            int(np.argmin(np.abs(source_points - point))) for point in target_points
+        ]
+        return profile[indices]
+    if target_cube.coords("model_level_number"):
+        target_dim = target_cube.coord_dims("model_level_number")[0]
+        return profile[: min(profile.size, target_cube.shape[target_dim])]
     return profile
 
 
@@ -440,6 +556,62 @@ def _profile_values(cube, launch_datetime=None):
     return values.reshape(-1)
 
 
+def _wind_values_and_units(values, launch_datetime=None, observed=False):
+    """Return one wind profile and its units, keeping all observed levels."""
+    if isinstance(values, (iris.cube.Cube, iris.cube.CubeList)):
+        if isinstance(values, iris.cube.CubeList) and not values:
+            return np.empty(0, dtype=float), None
+        cube = _observation_cube(values) if observed else _model_cube(values)
+        if not observed:
+            cube = _nearest_time_slice(cube, launch_datetime)
+        profile = _float_values(cube.data).squeeze().reshape(-1)
+        return profile, cube.units
+    if values is None:
+        return np.empty(0, dtype=float), None
+    return np.asarray(values, dtype=float).squeeze().reshape(-1), None
+
+
+def _selected_model_input(selected, supplied):
+    """Return a matched model cube, without falling back to an observation cube."""
+    if isinstance(supplied, (iris.cube.Cube, iris.cube.CubeList)):
+        return selected
+    return supplied
+
+
+def _convert_wind_units(values, units, target_units, *, unitless_scale=1.0):
+    """Convert wind values with unitless input following the source m/s convention."""
+    values = np.asarray(values, dtype=float)
+    if units is None:
+        return values * unitless_scale
+    try:
+        if units.is_convertible(target_units):
+            return np.asarray(units.convert(values, target_units), dtype=float)
+    except (AttributeError, TypeError, ValueError):
+        pass
+    unit_text = str(units).lower().replace(" ", "")
+    knots_per_metre_per_second = 1.9438444924406
+    if target_units == "knots":
+        if unit_text in {"kt", "knot", "knots"}:
+            return values
+        try:
+            if units.is_convertible("m s-1"):
+                return (
+                    np.asarray(units.convert(values, "m s-1"), dtype=float)
+                    * knots_per_metre_per_second
+                )
+        except (AttributeError, TypeError, ValueError):
+            pass
+        if unit_text in {"m/s", "ms-1", "m.s-1"}:
+            return values * knots_per_metre_per_second
+    if target_units == "m s-1" and unit_text in {"kt", "knot", "knots"}:
+        return values / knots_per_metre_per_second
+    if target_units == "degrees" and unit_text in {"degree", "degrees", "deg"}:
+        return values
+    if target_units == "m s-1" and unit_text in {"m/s", "ms-1", "m.s-1"}:
+        return values
+    raise ValueError(f"Wind units {units!s} are not convertible to {target_units}")
+
+
 def _temperature_to_celsius(cube_or_values):
     """Convert temperature-like values or cubes to Celsius."""
     if isinstance(cube_or_values, (iris.cube.Cube, iris.cube.CubeList)):
@@ -489,6 +661,27 @@ def _exner_to_pressure_hpa(exner):
     return pressure_pa / 100.0
 
 
+def _time_interpolate(lower, upper, fraction):
+    """Interpolate profiles in time without copying an unchanged profile."""
+    if fraction == 0.0 or lower is upper:
+        return lower
+    return lower + fraction * (upper - lower)
+
+
+def _time_bracket(times, target):
+    """Return bracketing model-time indices and interpolation fraction."""
+    if times.size == 1:
+        return 0, 0, 0.0
+    lower = int(
+        np.clip(np.searchsorted(times, target, side="right") - 1, 0, times.size - 1)
+    )
+    upper = min(lower + 1, times.size - 1)
+    if lower == upper:
+        return lower, upper, 0.0
+    fraction = (target - times[lower]) / (times[upper] - times[lower])
+    return lower, upper, float(np.clip(fraction, 0.0, 1.0))
+
+
 def collocate_model_trajectory(
     temperature_cube,
     humidity_cube,
@@ -498,12 +691,34 @@ def collocate_model_trajectory(
     obs_latitude,
     obs_longitude,
     obs_time,
+    wind_speed_cube=None,
+    wind_direction_cube=None,
+    eastward_wind_cube=None,
+    northward_wind_cube=None,
 ):
     """Collocate model temperature/dewpoint along an observed radiosonde trajectory."""
     temperature_cube = _first_cube(temperature_cube)
     humidity_cube = _first_cube(humidity_cube)
     exner_cube = _first_cube(exner_cube) if exner_cube is not None else None
     pressure_cube = _first_cube(pressure_cube) if pressure_cube is not None else None
+    wind_speed_cube = (
+        _first_cube(wind_speed_cube) if wind_speed_cube is not None else None
+    )
+    wind_direction_cube = (
+        _first_cube(wind_direction_cube) if wind_direction_cube is not None else None
+    )
+    eastward_wind_cube = (
+        _first_cube(eastward_wind_cube) if eastward_wind_cube is not None else None
+    )
+    northward_wind_cube = (
+        _first_cube(northward_wind_cube) if northward_wind_cube is not None else None
+    )
+    has_vector_winds = (
+        eastward_wind_cube is not None and northward_wind_cube is not None
+    )
+    has_speed_direction = (
+        wind_speed_cube is not None and wind_direction_cube is not None
+    )
 
     pressure = _pressure_to_hpa(obs_pressure)
     latitudes = np.asarray(obs_latitude, dtype=float).reshape(-1)
@@ -540,6 +755,8 @@ def collocate_model_trajectory(
 
     temperature_profile = np.full(common_size, np.nan, dtype=float)
     dewpoint_profile = np.full(common_size, np.nan, dtype=float)
+    wind_eastward_profile = np.full(common_size, np.nan, dtype=float)
+    wind_northward_profile = np.full(common_size, np.nan, dtype=float)
     model_sampling_times = np.full(common_size, np.nan, dtype=float)
     y_indices = np.full(common_size, -1, dtype=int)
     x_indices = np.full(common_size, -1, dtype=int)
@@ -557,24 +774,61 @@ def collocate_model_trajectory(
     y_separation[valid_indices] = y_sep
     x_separation[valid_indices] = x_sep
 
+    wind_grid_indices = {}
+    for name, cube in (
+        ("wind_speed", wind_speed_cube),
+        ("wind_direction", wind_direction_cube),
+        ("eastward_wind", eastward_wind_cube),
+        ("northward_wind", northward_wind_cube),
+    ):
+        if cube is None:
+            continue
+        wind_times = _cube_time_seconds(cube)
+        if model_time_missing != (wind_times is None) or (
+            wind_times is not None
+            and (
+                wind_times.shape != model_times.shape
+                or not np.allclose(wind_times, model_times)
+            )
+        ):
+            raise ValueError(
+                f"Model {name.replace('_', ' ')} time coordinates do not match "
+                "the thermodynamic profile"
+            )
+        wind_y, wind_x, _, _ = _nearest_grid_indices(
+            cube, latitudes[valid], longitudes[valid]
+        )
+        wind_y_indices = np.full(common_size, -1, dtype=int)
+        wind_x_indices = np.full(common_size, -1, dtype=int)
+        wind_y_indices[valid_indices] = wind_y
+        wind_x_indices[valid_indices] = wind_x
+        wind_grid_indices[name] = (wind_y_indices, wind_x_indices)
+
     profile_cache = {
         "temperature": {},
         "humidity": {},
         "exner": {},
         "pressure": {},
+        "wind_speed": {},
+        "wind_direction": {},
+        "eastward_wind": {},
+        "northward_wind": {},
     }
 
-    def cached_profile(name, cube, time_index, y_index, x_index):
+    def cached_profile(name, cube, time_index, y_index, x_index, target_units=None):
         if cube is None:
             return None
         key = (time_index, y_index, x_index)
         if key not in profile_cache[name]:
-            profile_cache[name][key] = _cube_vertical_profile(
+            values = _cube_vertical_profile(
                 cube,
                 time_index,
                 y_index,
                 x_index,
             )
+            if target_units is not None:
+                values = _convert_wind_units(values, cube.units, target_units)
+            profile_cache[name][key] = values
         return profile_cache[name][key]
 
     for observation_index in valid_indices:
@@ -584,20 +838,16 @@ def collocate_model_trajectory(
         ):
             out_of_range_count += 1
             continue
-        if fixed_model_time:
-            lower_time_index = upper_time_index = 0
-        else:
-            lower_time_index = (
-                np.searchsorted(model_times, target_time, side="right") - 1
-            )
-            upper_time_index = lower_time_index + 1
-            if lower_time_index < 0:
-                lower_time_index = upper_time_index = 0
-            elif upper_time_index >= model_times.size:
-                lower_time_index = upper_time_index = model_times.size - 1
+        lower_time_index, upper_time_index, time_fraction = _time_bracket(
+            model_times, target_time
+        )
 
         y_index = y_indices[observation_index]
         x_index = x_indices[observation_index]
+        wind_position = {
+            name: (indices[0][observation_index], indices[1][observation_index])
+            for name, indices in wind_grid_indices.items()
+        }
         lower_profile = cached_profile(
             "temperature",
             temperature_cube,
@@ -612,15 +862,8 @@ def collocate_model_trajectory(
             y_index,
             x_index,
         )
-        if lower_time_index != upper_time_index:
-            time_fraction = (target_time - model_times[lower_time_index]) / (
-                model_times[upper_time_index] - model_times[lower_time_index]
-            )
-            time_fraction = float(np.clip(time_fraction, 0.0, 1.0))
-        else:
-            time_fraction = 0.0
-        temperature_profile_level = lower_profile + time_fraction * (
-            upper_profile - lower_profile
+        temperature_profile_level = _time_interpolate(
+            lower_profile, upper_profile, time_fraction
         )
 
         humidity_profile_level = cached_profile(
@@ -637,8 +880,8 @@ def collocate_model_trajectory(
             y_index,
             x_index,
         )
-        humidity_profile_level = humidity_profile_level + time_fraction * (
-            humidity_profile_upper - humidity_profile_level
+        humidity_profile_level = _time_interpolate(
+            humidity_profile_level, humidity_profile_upper, time_fraction
         )
         if exner_cube is not None:
             exner_profile_level = cached_profile(
@@ -655,8 +898,8 @@ def collocate_model_trajectory(
                 y_index,
                 x_index,
             )
-            exner_profile_level = exner_profile_level + time_fraction * (
-                exner_profile_upper - exner_profile_level
+            exner_profile_level = _time_interpolate(
+                exner_profile_level, exner_profile_upper, time_fraction
             )
         else:
             exner_profile_level = None
@@ -683,9 +926,10 @@ def collocate_model_trajectory(
                 lower_pressure.size,
                 upper_pressure.size,
             )
-            model_pressure = lower_pressure[:common_pressure_size] + time_fraction * (
-                upper_pressure[:common_pressure_size]
-                - lower_pressure[:common_pressure_size]
+            model_pressure = _time_interpolate(
+                lower_pressure[:common_pressure_size],
+                upper_pressure[:common_pressure_size],
+                time_fraction,
             )
         elif exner_profile_level is not None:
             model_pressure = _cube_model_profile_pressure(
@@ -714,9 +958,10 @@ def collocate_model_trajectory(
                 lower_pressure.size,
                 upper_pressure.size,
             )
-            model_pressure = lower_pressure[:common_pressure_size] + time_fraction * (
-                upper_pressure[:common_pressure_size]
-                - lower_pressure[:common_pressure_size]
+            model_pressure = _time_interpolate(
+                lower_pressure[:common_pressure_size],
+                upper_pressure[:common_pressure_size],
+                time_fraction,
             )
             if pressure_cube.units.is_convertible(
                 "Pa"
@@ -744,10 +989,112 @@ def collocate_model_trajectory(
                 lower_pressure.size,
                 upper_pressure.size,
             )
-            model_pressure = lower_pressure[:common_pressure_size] + time_fraction * (
-                upper_pressure[:common_pressure_size]
-                - lower_pressure[:common_pressure_size]
+            model_pressure = _time_interpolate(
+                lower_pressure[:common_pressure_size],
+                upper_pressure[:common_pressure_size],
+                time_fraction,
             )
+        if has_vector_winds or has_speed_direction:
+            wind_profiles = []
+            for time_index in (lower_time_index, upper_time_index):
+                if has_vector_winds:
+                    eastward_y, eastward_x = wind_position["eastward_wind"]
+                    northward_y, northward_x = wind_position["northward_wind"]
+                    eastward = cached_profile(
+                        "eastward_wind",
+                        eastward_wind_cube,
+                        time_index,
+                        eastward_y,
+                        eastward_x,
+                        "m s-1",
+                    )
+                    northward = cached_profile(
+                        "northward_wind",
+                        northward_wind_cube,
+                        time_index,
+                        northward_y,
+                        northward_x,
+                        "m s-1",
+                    )
+                else:
+                    speed_y, speed_x = wind_position["wind_speed"]
+                    direction_y, direction_x = wind_position["wind_direction"]
+                    speed = cached_profile(
+                        "wind_speed",
+                        wind_speed_cube,
+                        time_index,
+                        speed_y,
+                        speed_x,
+                        "m s-1",
+                    )
+                    direction = cached_profile(
+                        "wind_direction",
+                        wind_direction_cube,
+                        time_index,
+                        direction_y,
+                        direction_x,
+                        "degrees",
+                    )
+                    eastward, northward = _components_from_speed_direction(
+                        speed, direction
+                    )
+                wind_profiles.append((eastward, northward))
+
+            lower_wind, upper_wind = wind_profiles
+            wind_pressure_cube = (
+                eastward_wind_cube if has_vector_winds else wind_speed_cube
+            )
+            wind_position_name = "eastward_wind" if has_vector_winds else "wind_speed"
+            wind_y, wind_x = wind_position[wind_position_name]
+            if wind_pressure_cube.coords("pressure") or wind_pressure_cube.coords(
+                "air_pressure"
+            ):
+                lower_wind_pressure = _cube_model_profile_pressure(
+                    wind_pressure_cube,
+                    None,
+                    wind_y,
+                    wind_x,
+                    lower_time_index,
+                )
+                upper_wind_pressure = _cube_model_profile_pressure(
+                    wind_pressure_cube,
+                    None,
+                    wind_y,
+                    wind_x,
+                    upper_time_index,
+                )
+                pressure_size = min(lower_wind_pressure.size, upper_wind_pressure.size)
+                wind_model_pressure = _time_interpolate(
+                    lower_wind_pressure[:pressure_size],
+                    upper_wind_pressure[:pressure_size],
+                    time_fraction,
+                )
+            else:
+                wind_model_pressure = model_pressure
+            wind_size = min(
+                wind_model_pressure.size,
+                lower_wind[0].size,
+                lower_wind[1].size,
+                upper_wind[0].size,
+                upper_wind[1].size,
+            )
+            eastward = _time_interpolate(
+                lower_wind[0][:wind_size],
+                upper_wind[0][:wind_size],
+                time_fraction,
+            )
+            northward = _time_interpolate(
+                lower_wind[1][:wind_size],
+                upper_wind[1][:wind_size],
+                time_fraction,
+            )
+            target_pressure = np.asarray([pressure[observation_index]])
+            wind_eastward_profile[observation_index] = _log_pressure_interpolate(
+                wind_model_pressure[:wind_size], eastward, target_pressure
+            )[0]
+            wind_northward_profile[observation_index] = _log_pressure_interpolate(
+                wind_model_pressure[:wind_size], northward, target_pressure
+            )[0]
         if (
             exner_profile_level is not None
             and temperature_cube.name() == "air_potential_temperature"
@@ -796,6 +1143,9 @@ def collocate_model_trajectory(
         "out_of_range_count": out_of_range_count,
         "model_time_missing": model_time_missing,
     }
+    if has_vector_winds or has_speed_direction:
+        diagnostics["model_wind_eastward"] = wind_eastward_profile
+        diagnostics["model_wind_northward"] = wind_northward_profile
     return temperature_profile, dewpoint_profile, diagnostics
 
 
@@ -849,6 +1199,136 @@ def _pressure_to_hpa(cube_or_values):
     elif values.size and np.nanmax(np.abs(values)) > 2000.0:
         values = values / 100.0
     return np.asarray(values, dtype=float).reshape(-1)
+
+
+def _pressure_coordinate_profile(cube, launch_datetime=None):
+    """Return a cube's native pressure coordinate in hPa, if it has one."""
+    if not isinstance(cube, (iris.cube.Cube, iris.cube.CubeList)):
+        return None
+    cube = _nearest_time_slice(_first_cube(cube), launch_datetime)
+    for candidate in ("pressure", "air_pressure"):
+        if cube.coords(candidate):
+            coordinate = cube.coord(candidate)
+            pressure = np.asarray(coordinate.points, dtype=float).squeeze().reshape(-1)
+            try:
+                if coordinate.units.is_convertible("Pa"):
+                    pressure = coordinate.units.convert(pressure, "hPa")
+            except (TypeError, ValueError):
+                pass
+            return pressure
+    return None
+
+
+def _components_from_speed_direction(speed, direction):
+    """Convert speed and meteorological from-direction to east/north components."""
+    angle = np.deg2rad(np.mod(direction, 360.0))
+    return -speed * np.sin(angle), -speed * np.cos(angle)
+
+
+def _thin_wind_barbs(barbs, max_barbs=40):
+    """Thin a barb list by selecting actual levels evenly in log pressure."""
+    if len(barbs) <= max_barbs:
+        return barbs
+    log_pressure = np.log(np.asarray([barb[2] for barb in barbs], dtype=float))
+    target_pressure = np.linspace(log_pressure.min(), log_pressure.max(), max_barbs)
+    selected = np.unique(
+        [int(np.argmin(np.abs(log_pressure - target))) for target in target_pressure]
+    )
+    return [barbs[index] for index in selected]
+
+
+def _wind_barb_triples(
+    pressure,
+    speed=None,
+    direction=None,
+    eastward=None,
+    northward=None,
+    *,
+    launch_datetime=None,
+    observed=False,
+    max_barbs=40,
+):
+    """Build Tephi wind-barb triples from speed/direction or vector components."""
+    pressure = _pressure_to_hpa(pressure)
+    speed_values, speed_units = _wind_values_and_units(speed, launch_datetime, observed)
+    direction_values, direction_units = _wind_values_and_units(
+        direction, launch_datetime, observed
+    )
+    eastward_values, eastward_units = _wind_values_and_units(
+        eastward, launch_datetime, observed
+    )
+    northward_values, northward_units = _wind_values_and_units(
+        northward, launch_datetime, observed
+    )
+
+    has_components = eastward_values.size > 0 and northward_values.size > 0
+    if has_components:
+        component_size = min(eastward_values.size, northward_values.size)
+        eastward_values = _convert_wind_units(
+            eastward_values[:component_size], eastward_units, "m s-1"
+        )
+        northward_values = _convert_wind_units(
+            northward_values[:component_size], northward_units, "m s-1"
+        )
+        component_speed = np.hypot(eastward_values, northward_values) * 1.9438444924406
+        component_direction = np.mod(
+            np.rad2deg(np.arctan2(-eastward_values, -northward_values)),
+            360.0,
+        )
+    else:
+        component_speed = np.empty(0, dtype=float)
+        component_direction = np.empty(0, dtype=float)
+
+    if speed_values.size and direction_values.size:
+        direct_size = min(speed_values.size, direction_values.size)
+        speed_values = _convert_wind_units(
+            speed_values[:direct_size],
+            speed_units,
+            "knots",
+            unitless_scale=1.9438444924406,
+        ).copy()
+        direction_values = _convert_wind_units(
+            direction_values[:direct_size], direction_units, "degrees"
+        ).copy()
+        if has_components:
+            component_size = min(component_speed.size, direct_size)
+            direct_speed = speed_values[:component_size]
+            direct_direction = direction_values[:component_size]
+            missing_speed = ~np.isfinite(direct_speed)
+            missing_direction = ~np.isfinite(direct_direction)
+            direct_speed[missing_speed] = component_speed[:component_size][
+                missing_speed
+            ]
+            direct_direction[missing_direction] = component_direction[:component_size][
+                missing_direction
+            ]
+    elif has_components:
+        speed_values = component_speed
+        direction_values = component_direction
+    else:
+        return []
+
+    common_size = min(pressure.size, speed_values.size, direction_values.size)
+    pressure = pressure[:common_size]
+    speed_values = speed_values[:common_size]
+    direction_values = np.mod(direction_values[:common_size], 360.0)
+    valid = (
+        np.isfinite(pressure)
+        & (pressure > 0.0)
+        & np.isfinite(speed_values)
+        & (speed_values >= 0.0)
+        & np.isfinite(direction_values)
+    )
+    order = np.argsort(pressure[valid])[::-1]
+    barbs = [
+        (
+            float(speed_values[valid][index]),
+            float(direction_values[valid][index]),
+            float(pressure[valid][index]),
+        )
+        for index in order
+    ]
+    return _thin_wind_barbs(barbs, max_barbs=max_barbs)
 
 
 def _model_dewpoint_celsius(model_temperature, model_relative_humidity):
@@ -1339,6 +1819,14 @@ def plot_tephigram(
     longitude=None,
     filename=None,
     trajectory_following=False,
+    obs_wind_speed=None,
+    obs_wind_direction=None,
+    obs_eastward_wind=None,
+    obs_northward_wind=None,
+    model_wind_speed=None,
+    model_wind_direction=None,
+    model_eastward_wind=None,
+    model_northward_wind=None,
     **kwargs,
 ):
     """Plot observed and model temperature/dewpoint profiles on a tephigram."""
@@ -1365,26 +1853,49 @@ def plot_tephigram(
     obs_p = _pressure_to_hpa(obs_pressure)
     obs_t = _temperature_to_celsius(obs_temperature)
     obs_td = _temperature_to_celsius(obs_dewpoint)
+    obs_wind_barbs = _wind_barb_triples(
+        obs_p,
+        speed=obs_wind_speed,
+        direction=obs_wind_direction,
+        eastward=obs_eastward_wind,
+        northward=obs_northward_wind,
+        launch_datetime=launch_datetime,
+        observed=True,
+    )
+    model_wind_barbs = []
 
     trajectory_model_profile = None
     trajectory_latitude_values = None
     trajectory_longitude_values = None
 
-    model_temp_cube = None
-    model_rh_cube = None
-    model_q_cube = None
-    model_pressure_cube = None
-    model_exner_cube = None
-    if isinstance(model_temperature, (iris.cube.Cube, iris.cube.CubeList)):
-        model_temp_cube = _model_cube(model_temperature)
-    if isinstance(model_relative_humidity, (iris.cube.Cube, iris.cube.CubeList)):
-        model_rh_cube = _model_cube(model_relative_humidity)
-    if isinstance(model_specific_humidity, (iris.cube.Cube, iris.cube.CubeList)):
-        model_q_cube = _model_cube(model_specific_humidity)
-    if isinstance(model_pressure, (iris.cube.Cube, iris.cube.CubeList)):
-        model_pressure_cube = _model_cube(model_pressure)
-    if isinstance(model_exner, (iris.cube.Cube, iris.cube.CubeList)):
-        model_exner_cube = _model_cube(model_exner)
+    model_temp_cube = _selected_model_cube(model_temperature, None, optional=False)
+    model_name = (
+        model_temp_cube.attributes.get("model_name")
+        if model_temp_cube is not None
+        else None
+    )
+    (
+        model_rh_cube,
+        model_q_cube,
+        model_pressure_cube,
+        model_exner_cube,
+        model_wind_speed_cube,
+        model_wind_direction_cube,
+        model_eastward_wind_cube,
+        model_northward_wind_cube,
+    ) = (
+        _selected_model_cube(value, model_name, optional=optional)
+        for value, optional in (
+            (model_relative_humidity, True),
+            (model_specific_humidity, False),
+            (model_pressure, True),
+            (model_exner, True),
+            (model_wind_speed, True),
+            (model_wind_direction, True),
+            (model_eastward_wind, True),
+            (model_northward_wind, True),
+        )
+    )
 
     if trajectory_following:
         has_explicit_pressure = model_temp_cube is not None and (
@@ -1433,78 +1944,43 @@ def plot_tephigram(
             obs_pressure_cube
             if isinstance(obs_pressure, (iris.cube.Cube, iris.cube.CubeList))
             else obs_pressure,
+            wind_speed_cube=model_wind_speed_cube,
+            wind_direction_cube=model_wind_direction_cube,
+            eastward_wind_cube=model_eastward_wind_cube,
+            northward_wind_cube=model_northward_wind_cube,
         )
+        if "model_wind_eastward" in trajectory_model_profile[2]:
+            model_wind_barbs = _wind_barb_triples(
+                obs_p,
+                eastward=trajectory_model_profile[2]["model_wind_eastward"],
+                northward=trajectory_model_profile[2]["model_wind_northward"],
+                max_barbs=24,
+            )
 
-    if (
-        not trajectory_following
-        and model_temp_cube is not None
-        and latitude is not None
-        and longitude is not None
-    ):
-        model_temp_cube = regrid_to_single_point(
+    if not trajectory_following:
+        (
             model_temp_cube,
-            latitude,
-            longitude,
-            latlon_in_type="realworld",
-            method="Nearest",
-            boundary_margin=0,
-        )
-    if (
-        not trajectory_following
-        and model_rh_cube is not None
-        and latitude is not None
-        and longitude is not None
-    ):
-        model_rh_cube = regrid_to_single_point(
             model_rh_cube,
-            latitude,
-            longitude,
-            latlon_in_type="realworld",
-            method="Nearest",
-            boundary_margin=0,
-        )
-    if (
-        not trajectory_following
-        and model_q_cube is not None
-        and latitude is not None
-        and longitude is not None
-    ):
-        model_q_cube = regrid_to_single_point(
             model_q_cube,
-            latitude,
-            longitude,
-            latlon_in_type="realworld",
-            method="Nearest",
-            boundary_margin=0,
-        )
-    if (
-        not trajectory_following
-        and model_pressure_cube is not None
-        and model_exner_cube is None
-        and latitude is not None
-        and longitude is not None
-    ):
-        model_pressure_cube = regrid_to_single_point(
             model_pressure_cube,
-            latitude,
-            longitude,
-            latlon_in_type="realworld",
-            method="Nearest",
-            boundary_margin=0,
-        )
-    if (
-        not trajectory_following
-        and model_exner_cube is not None
-        and latitude is not None
-        and longitude is not None
-    ):
-        model_exner_cube = regrid_to_single_point(
             model_exner_cube,
-            latitude,
-            longitude,
-            latlon_in_type="realworld",
-            method="Nearest",
-            boundary_margin=0,
+            model_wind_speed_cube,
+            model_wind_direction_cube,
+            model_eastward_wind_cube,
+            model_northward_wind_cube,
+        ) = (
+            _nearest_grid_point_cube(cube, latitude, longitude, launch_datetime)
+            for cube in (
+                model_temp_cube,
+                model_rh_cube,
+                model_q_cube,
+                model_pressure_cube,
+                model_exner_cube,
+                model_wind_speed_cube,
+                model_wind_direction_cube,
+                model_eastward_wind_cube,
+                model_northward_wind_cube,
+            )
         )
 
     if trajectory_model_profile is not None:
@@ -1545,7 +2021,6 @@ def plot_tephigram(
             except (TypeError, ValueError):
                 pass
         elif model_exner_cube is not None:
-            model_exner_cube = _nearest_time_slice(model_exner_cube, launch_datetime)
             model_p = _exner_to_pressure_hpa(
                 np.asarray(model_exner_cube.data).squeeze()
             )
@@ -1555,19 +2030,13 @@ def plot_tephigram(
             model_p = _pressure_profile(model_pressure, launch_datetime)
         else:
             model_p = np.asarray([], dtype=float)
+        model_native_pressure = model_p.copy()
 
         if model_temp_cube is not None:
-            model_temp_cube = _nearest_time_slice(
-                model_temp_cube,
-                launch_datetime,
-            )
             if (
                 model_temp_cube.name() == "air_potential_temperature"
                 and model_exner_cube is not None
             ):
-                model_exner_cube = _nearest_time_slice(
-                    model_exner_cube, launch_datetime
-                )
                 model_t = _potential_temperature_to_celsius(
                     model_temp_cube,
                     np.asarray(model_exner_cube.data).squeeze(),
@@ -1580,7 +2049,6 @@ def plot_tephigram(
         if model_dewpoint is not None:
             model_td = _temperature_to_celsius(model_dewpoint)
         elif model_q_cube is not None:
-            model_q_cube = _nearest_time_slice(model_q_cube, launch_datetime)
             model_td = _specific_humidity_dewpoint_celsius(
                 model_t,
                 np.asarray(model_q_cube.data).squeeze(),
@@ -1610,6 +2078,45 @@ def plot_tephigram(
         if model_td.size:
             model_td = model_td[:common_profile_size][valid_model]
 
+        wind_reference_cube = (
+            model_eastward_wind_cube
+            if model_eastward_wind_cube is not None
+            else model_wind_speed_cube
+        )
+        if wind_reference_cube is None:
+            wind_reference_cube = model_wind_direction_cube
+        if wind_reference_cube is None:
+            wind_reference_cube = model_northward_wind_cube
+        model_wind_pressure = _pressure_coordinate_profile(
+            wind_reference_cube, launch_datetime
+        )
+        if model_wind_pressure is None:
+            pressure_reference_cube = model_exner_cube
+            if pressure_reference_cube is None:
+                pressure_reference_cube = model_pressure_cube
+            if pressure_reference_cube is None:
+                pressure_reference_cube = model_temp_cube
+            model_wind_pressure = _align_model_profile_levels(
+                model_native_pressure,
+                pressure_reference_cube,
+                wind_reference_cube,
+            )
+        model_wind_barbs = _wind_barb_triples(
+            model_wind_pressure,
+            speed=(_selected_model_input(model_wind_speed_cube, model_wind_speed)),
+            direction=(
+                _selected_model_input(model_wind_direction_cube, model_wind_direction)
+            ),
+            eastward=(
+                _selected_model_input(model_eastward_wind_cube, model_eastward_wind)
+            ),
+            northward=(
+                _selected_model_input(model_northward_wind_cube, model_northward_wind)
+            ),
+            launch_datetime=launch_datetime,
+            max_barbs=80,
+        )
+
     obs_temp_profile = _profile_pair(obs_p, obs_t)
     obs_dew_profile = _profile_pair(obs_p, obs_td)
     model_temp_profile = _profile_pair(model_p, model_t)
@@ -1633,13 +2140,34 @@ def plot_tephigram(
     tephigram.add_isobars()
     tephigram.add_wet_adiabats()
     tephigram.add_mixing_ratios()
-    tephigram.plot(
+    observed_temperature_plot = tephigram.plot(
         obs_temp_profile,
         label="Observed",
         linewidth=2.0,
         linestyle="-",
         color="red",
     )
+    wind_legend_handles = []
+    if obs_wind_barbs:
+        observed_temperature_plot.barbs(
+            obs_wind_barbs,
+            color="black",
+            gutter=0.065,
+            length=5,
+            linewidth=0.8,
+            zorder=12,
+        )
+        wind_legend_handles.append(
+            Line2D(
+                [],
+                [],
+                color="black",
+                marker="|",
+                linestyle="None",
+                markersize=8,
+                label="Observed wind",
+            )
+        )
     tephigram.plot(
         obs_dew_profile,
         linewidth=2.0,
@@ -1650,13 +2178,31 @@ def plot_tephigram(
         model_temperature_label = (
             "Trajectory model" if trajectory_following else "Single grid point model"
         )
-        tephigram.plot(
+        model_temperature_plot = tephigram.plot(
             model_temp_profile,
             label=model_temperature_label,
             linewidth=1.5,
             linestyle="--",
             color="red",
         )
+        if model_wind_barbs:
+            model_wind_gutter = 0.12
+            model_temperature_plot.barbs(
+                model_wind_barbs,
+                color="white",
+                gutter=model_wind_gutter,
+                length=5,
+                linewidth=2.0,
+                zorder=12,
+            )
+            model_temperature_plot.barbs(
+                model_wind_barbs,
+                color="blue",
+                gutter=model_wind_gutter,
+                length=5,
+                linewidth=0.8,
+                zorder=13,
+            )
     if model_dew_profile.size:
         tephigram.plot(
             model_dew_profile,
@@ -1666,11 +2212,22 @@ def plot_tephigram(
         )
     for axis in tephigram.axis.values():
         axis.major_ticklabels.set_fontsize(8)
+    profile_legend = tephigram.get_legend()
+    if profile_legend is not None:
+        profile_legend.remove()
+    tephigram.legend(loc="upper left", fancybox=True, shadow=True, fontsize="x-small")
 
     title = get_recipe_metadata().get("title", "")
     if launch_datetime is not None:
         title = f"{title}\nLaunch: {launch_datetime}"
     tephigram.figure.suptitle(title)
+    if wind_legend_handles:
+        tephigram.figure.legend(
+            handles=wind_legend_handles,
+            loc="lower center",
+            ncol=len(wind_legend_handles),
+            fontsize="small",
+        )
 
     if filename is None:
         filename = f"{slugify(title)}.png"

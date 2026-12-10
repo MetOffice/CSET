@@ -45,6 +45,113 @@ def test_plot_tephigram_array_profiles(tmp_working_dir):
     assert filename.stat().st_size > 0
 
 
+def test_wind_barbs_convert_components_and_keep_native_pressures():
+    """Convert m/s components to knots and retain their actual pressure levels."""
+    from CSET.operators.tephigram import _wind_barb_triples
+
+    barbs = _wind_barb_triples(
+        iris.cube.Cube(np.array([100000.0]), long_name="air_pressure", units="Pa"),
+        eastward=iris.cube.Cube(
+            np.array([3.0]), long_name="eastward_wind", units="m s-1"
+        ),
+        northward=iris.cube.Cube(
+            np.array([4.0]), long_name="northward_wind", units="m s-1"
+        ),
+    )
+
+    assert len(barbs) == 1
+    assert barbs[0][0] == pytest.approx(5.0 * 1.9438444924406)
+    assert barbs[0][1] == pytest.approx(216.86989765)
+    assert barbs[0][2] == pytest.approx(1000.0)
+
+
+def test_wind_barbs_convert_speed_units_and_direction():
+    """Convert direct m/s wind speed to knots and wrap direction."""
+    from CSET.operators.tephigram import _wind_barb_triples
+
+    barbs = _wind_barb_triples(
+        np.array([900.0]),
+        speed=iris.cube.Cube(np.array([10.0]), long_name="wind_speed", units="m s-1"),
+        direction=iris.cube.Cube(
+            np.array([370.0]), long_name="wind_from_direction", units="degree"
+        ),
+    )
+
+    assert barbs == [
+        (pytest.approx(10.0 * 1.9438444924406), pytest.approx(10.0), 900.0)
+    ]
+
+
+def test_wind_barbs_handle_missing_winds_and_thin_using_native_levels():
+    """Skip missing winds and thin dense profiles without inventing levels."""
+    from CSET.operators.tephigram import _wind_barb_triples
+
+    assert _wind_barb_triples(np.array([1000.0, 900.0])) == []
+    pressures = np.linspace(1000.0, 100.0, 100)
+    barbs = _wind_barb_triples(
+        pressures,
+        speed=np.full(pressures.size, 5.0),
+        direction=np.full(pressures.size, 180.0),
+        max_barbs=20,
+    )
+
+    assert len(barbs) <= 20
+    assert all(barb[2] in pressures for barb in barbs)
+    assert [barb[2] for barb in barbs] == sorted(
+        (barb[2] for barb in barbs), reverse=True
+    )
+
+
+def test_selected_model_input_does_not_fall_back_to_observation_cube():
+    """Discard unmatched observation cubes from model wind arguments."""
+    from CSET.operators.tephigram import _selected_model_input
+
+    observation = iris.cube.Cube(np.array([5.0]), standard_name="wind_speed")
+    supplied = iris.cube.CubeList([observation])
+    model = iris.cube.Cube(np.array([6.0]), standard_name="wind_speed")
+    values = np.array([7.0])
+
+    assert _selected_model_input(None, supplied) is None
+    assert _selected_model_input(model, supplied) is model
+    assert _selected_model_input(None, values) is values
+
+
+def test_plot_tephigram_draws_distinct_observed_and_model_barbs(
+    tmp_working_dir, monkeypatch
+):
+    """Render the two wind sets in separate gutters with their requested colours."""
+    import tephi.isopleths
+
+    calls = []
+    original_barbs = tephi.isopleths.Profile.barbs
+
+    def record_barbs(profile, barbs, **kwargs):
+        calls.append((list(barbs), kwargs.copy()))
+        return original_barbs(profile, barbs, **kwargs)
+
+    monkeypatch.setattr(tephi.isopleths.Profile, "barbs", record_barbs)
+    pressure = np.array([1000.0, 900.0, 800.0, 700.0, 600.0, 500.0])
+    filename = tmp_working_dir / "tephigram_winds.png"
+    plot_tephigram(
+        pressure,
+        np.array([20.0, 14.0, 8.0, 2.0, -5.0, -15.0]),
+        np.array([15.0, 9.0, 3.0, -3.0, -10.0, -20.0]),
+        pressure,
+        model_temperature=np.array([19.0, 13.0, 7.0, 1.0, -6.0, -16.0]),
+        model_dewpoint=np.array([14.0, 8.0, 2.0, -4.0, -11.0, -21.0]),
+        obs_wind_speed=np.full(pressure.size, 5.0),
+        obs_wind_direction=np.full(pressure.size, 180.0),
+        model_eastward_wind=np.full(pressure.size, 3.0),
+        model_northward_wind=np.full(pressure.size, 4.0),
+        filename=str(filename),
+    )
+
+    assert [kwargs["color"] for _, kwargs in calls] == ["black", "white", "blue"]
+    assert calls[0][1]["gutter"] != calls[1][1]["gutter"]
+    assert calls[1][1]["gutter"] == calls[2][1]["gutter"]
+    assert filename.is_file() and filename.stat().st_size > 0
+
+
 def test_model_temperature_kelvin_converts_to_celsius():
     """Convert Kelvin model temperatures to Celsius."""
     temperature = iris.cube.Cube(
@@ -487,8 +594,8 @@ def test_plot_model_grid_rejects_missing_trajectory():
 
 
 def test_model_cube_selects_spatial_cube_from_mixed_input():
-    """Select model humidity rather than an observation profile."""
-    from CSET.operators.tephigram import _model_cube
+    """Select named model and observation cubes from a mixed input."""
+    from CSET.operators.tephigram import _model_cube, _observation_cube
 
     observation = iris.cube.Cube(
         np.array([0.01, 0.02]),
@@ -497,6 +604,7 @@ def test_model_cube_selects_spatial_cube_from_mixed_input():
             (iris.coords.DimCoord([0, 1], standard_name="time", units="hours"), 0)
         ],
     )
+    observation.attributes["model_name"] = "Radiosonde"
     model = iris.cube.Cube(
         np.ones((2, 2, 2)),
         long_name="specific_humidity",
@@ -516,8 +624,34 @@ def test_model_cube_selects_spatial_cube_from_mixed_input():
             ),
         ],
     )
+    model.attributes["model_name"] = "Forecast"
+    cubes = iris.cube.CubeList([observation, model])
 
-    assert _model_cube(iris.cube.CubeList([observation, model])) is model
+    assert _model_cube(cubes) is model
+    assert _model_cube(cubes, model_name="Forecast") is model
+    assert _observation_cube(cubes) is observation
+    assert (
+        _model_cube(
+            iris.cube.CubeList([observation]),
+            model_name="Forecast",
+            optional=True,
+        )
+        is None
+    )
+    profile = iris.cube.Cube(
+        np.array([900.0]),
+        standard_name="air_pressure",
+        units="hPa",
+    )
+    profile.attributes["model_name"] = "Forecast"
+    assert (
+        _model_cube(
+            iris.cube.CubeList([observation, profile]),
+            model_name="Forecast",
+            optional=True,
+        )
+        is profile
+    )
 
 
 def test_log_pressure_interpolation_without_extrapolation():
@@ -635,6 +769,193 @@ def test_cube_vertical_profile_extracts_coordinate_dimensions():
     profile = _cube_vertical_profile(cube, 1, 1, 0)
 
     assert profile.shape == (2,)
+
+
+def test_nearest_grid_point_cube_slices_time_and_space_while_lazy():
+    """Reduce a model cube before loading its profile data."""
+    import datetime
+
+    import dask.array as da
+
+    from CSET.operators.tephigram import _nearest_grid_point_cube
+
+    values = np.arange(2 * 3 * 3 * 4, dtype=float).reshape(2, 3, 3, 4)
+    cube = iris.cube.Cube(
+        da.from_array(values, chunks=(1, 3, 2, 2)),
+        long_name="air_temperature",
+        units="K",
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord(
+                    [0.0, 1.0],
+                    standard_name="time",
+                    units="hours since 2020-01-01 00:00:00",
+                ),
+                0,
+            ),
+            (
+                iris.coords.DimCoord([1, 2, 3], long_name="model_level_number"),
+                1,
+            ),
+            (
+                iris.coords.DimCoord(
+                    [50.0, 51.0, 52.0], standard_name="latitude", units="degrees"
+                ),
+                2,
+            ),
+            (
+                iris.coords.DimCoord(
+                    [1.0, 2.0, 3.0, 4.0],
+                    standard_name="longitude",
+                    units="degrees",
+                ),
+                3,
+            ),
+        ],
+    )
+
+    profile = _nearest_grid_point_cube(
+        cube,
+        latitude=51.8,
+        longitude=2.2,
+        launch_datetime=datetime.datetime(2020, 1, 1, 1),
+    )
+
+    assert profile.shape == (3,)
+    assert cube.has_lazy_data()
+    assert profile.has_lazy_data()
+    np.testing.assert_array_equal(profile.data, values[1, :, 2, 1])
+    assert cube.has_lazy_data()
+
+
+def test_model_profile_levels_align_by_native_height():
+    """Align Exner pressure to staggered model-wind levels by height."""
+    from CSET.operators.tephigram import _align_model_profile_levels
+
+    source = iris.cube.Cube(
+        np.ones(3),
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord(
+                    [2.5, 11.0, 26.0],
+                    long_name="level_height",
+                    units="m",
+                ),
+                0,
+            )
+        ],
+    )
+    target = iris.cube.Cube(
+        np.ones(2),
+        dim_coords_and_dims=[
+            (
+                iris.coords.DimCoord(
+                    [2.5, 11.0],
+                    long_name="level_height",
+                    units="m",
+                ),
+                0,
+            )
+        ],
+    )
+
+    np.testing.assert_allclose(
+        _align_model_profile_levels(np.array([1000.0, 900.0, 800.0]), source, target),
+        [1000.0, 900.0],
+    )
+
+
+def test_nontrajectory_tephigram_slices_model_fields_before_interpolation(
+    tmp_working_dir, monkeypatch
+):
+    """Select model time and point before touching high-resolution fields."""
+    from CSET.operators.tephigram import plot_tephigram
+
+    def fail_interpolate(*args, **kwargs):
+        raise AssertionError("model fields must be sliced before interpolation")
+
+    monkeypatch.setattr(iris.cube.Cube, "interpolate", fail_interpolate)
+
+    time = iris.coords.DimCoord(
+        [0.0, 1.0],
+        standard_name="time",
+        units="hours since 2023-06-20 12:00:00",
+    )
+    level = iris.coords.DimCoord([1, 2], long_name="model_level_number")
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0], standard_name="latitude", units="degrees"
+    )
+    longitude = iris.coords.DimCoord(
+        [1.0, 2.0], standard_name="longitude", units="degrees"
+    )
+    model_dims = [
+        (time, 0),
+        (level, 1),
+        (latitude, 2),
+        (longitude, 3),
+    ]
+
+    def model_cube(name, values, units):
+        cube = iris.cube.Cube(
+            np.asarray(values, dtype=float),
+            long_name=name,
+            units=units,
+            dim_coords_and_dims=model_dims,
+            attributes={"model_name": "Test model"},
+        )
+        return cube
+
+    model_temperature = model_cube(
+        "air_potential_temperature", np.full((2, 2, 2, 2), 280.0), "K"
+    )
+    model_exner = model_cube(
+        "dimensionless_exner_function",
+        np.broadcast_to(np.array([0.98, 0.90])[None, :, None, None], (2, 2, 2, 2)),
+        "1",
+    )
+    model_humidity = model_cube(
+        "specific_humidity",
+        np.full((2, 2, 2, 2), 0.003),
+        "kg kg-1",
+    )
+    model_eastward_wind = model_cube(
+        "eastward_wind", np.full((2, 2, 2, 2), 3.0), "m s-1"
+    )
+    model_northward_wind = model_cube(
+        "northward_wind", np.full((2, 2, 2, 2), 4.0), "m s-1"
+    )
+
+    pressure_time = iris.coords.DimCoord(
+        [0.0],
+        standard_name="time",
+        units="hours since 2023-06-20 12:00:00",
+    )
+    pressure_level = iris.coords.DimCoord(
+        [100000.0, 60000.0], long_name="obs_level", units="Pa"
+    )
+    observed_pressure = iris.cube.Cube(
+        np.array([[100000.0, 60000.0]]),
+        long_name="air_pressure",
+        units="Pa",
+        dim_coords_and_dims=[(pressure_time, 0), (pressure_level, 1)],
+    )
+    filename = tmp_working_dir / "sliced_model_tephigram.png"
+
+    plot_tephigram(
+        observed_pressure,
+        np.array([20.0, 10.0]),
+        np.array([15.0, 5.0]),
+        model_temperature=model_temperature,
+        model_exner=model_exner,
+        model_specific_humidity=model_humidity,
+        model_eastward_wind=model_eastward_wind,
+        model_northward_wind=model_northward_wind,
+        latitude=50.9,
+        longitude=1.9,
+        filename=str(filename),
+    )
+
+    assert filename.is_file() and filename.stat().st_size > 0
 
 
 def test_trajectory_uses_collocated_exner_pressure_before_vertical_interpolation():
@@ -812,6 +1133,84 @@ def test_full_trajectory_collocation_changes_grid_and_pressure():
     np.testing.assert_array_equal(diagnostics["grid_x_indices"], [0, 1])
     assert np.all(np.isfinite(temperature_profile))
     assert np.all(np.isfinite(dewpoint_profile))
+
+
+def test_trajectory_collocation_samples_model_winds_at_location_time_and_pressure(
+    monkeypatch,
+):
+    """Collocate winds once per unique time/grid column."""
+    from CSET.operators import tephigram
+
+    extracted_columns = []
+    cube_vertical_profile = tephigram._cube_vertical_profile
+
+    def record_column(cube, time_index, y_index, x_index):
+        extracted_columns.append((cube.name(), time_index, y_index, x_index))
+        return cube_vertical_profile(cube, time_index, y_index, x_index)
+
+    monkeypatch.setattr(tephigram, "_cube_vertical_profile", record_column)
+
+    time = iris.coords.DimCoord(
+        [0.0, 3600.0],
+        standard_name="time",
+        units="seconds since 1970-01-01 00:00:00",
+    )
+    pressure = iris.coords.DimCoord([1000.0, 900.0], long_name="pressure", units="hPa")
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0], standard_name="latitude", units="degrees"
+    )
+    longitude = iris.coords.DimCoord(
+        [1.0, 2.0], standard_name="longitude", units="degrees"
+    )
+    dimensions = [
+        (time, 0),
+        (pressure, 1),
+        (latitude, 2),
+        (longitude, 3),
+    ]
+    shape = (2, 2, 2, 2)
+    temperature = iris.cube.Cube(
+        np.full(shape, 280.0),
+        standard_name="air_temperature",
+        units="K",
+        dim_coords_and_dims=dimensions,
+    )
+    humidity = iris.cube.Cube(
+        np.full(shape, 0.01),
+        standard_name="specific_humidity",
+        units="1",
+        dim_coords_and_dims=[(coord.copy(), dim) for coord, dim in dimensions],
+    )
+    eastward = iris.cube.Cube(
+        np.stack([np.full(shape[1:], 2.0), np.full(shape[1:], 4.0)]),
+        standard_name="eastward_wind",
+        units="m s-1",
+        dim_coords_and_dims=[(coord.copy(), dim) for coord, dim in dimensions],
+    )
+    northward = iris.cube.Cube(
+        np.full(shape, 4.0),
+        standard_name="northward_wind",
+        units="m s-1",
+        dim_coords_and_dims=[(coord.copy(), dim) for coord, dim in dimensions],
+    )
+
+    _, _, diagnostics = tephigram.collocate_model_trajectory(
+        temperature,
+        humidity,
+        None,
+        None,
+        np.array([950.0, 900.0]),
+        np.array([50.1, 50.1]),
+        np.array([1.1, 1.1]),
+        np.array([1800.0, 1800.0]),
+        eastward_wind_cube=eastward,
+        northward_wind_cube=northward,
+    )
+
+    np.testing.assert_allclose(diagnostics["model_wind_eastward"], [3.0, 3.0])
+    np.testing.assert_allclose(diagnostics["model_wind_northward"], [4.0, 4.0])
+    assert len(extracted_columns) == len(set(extracted_columns))
+    assert len(extracted_columns) == 8
 
 
 def test_single_model_time_samples_entire_observed_trajectory():

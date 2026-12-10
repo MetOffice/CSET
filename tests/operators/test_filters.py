@@ -110,6 +110,16 @@ def test_filter_multiple_cubes_none_returned(cubes):
         filters.filter_multiple_cubes(cubes, c=constraint_none)
 
 
+def test_filter_multiple_cubes_optional_empty_result(cubes):
+    """Return no matches for recipe inputs that are genuinely optional."""
+    constraint_none = constraints.generate_stash_constraint("m01s01i001")
+
+    filtered = filters.filter_multiple_cubes(cubes, optional=True, c=constraint_none)
+
+    assert isinstance(filtered, iris.cube.CubeList)
+    assert not filtered
+
+
 def test_filter_attribute_constraint_no_value(cube):
     """Test filtering a Cube without a value."""
     cube2 = cube.copy()

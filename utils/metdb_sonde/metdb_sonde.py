@@ -26,6 +26,10 @@ LEVEL_ELEMENTS = (
     "LEVL_AIR_TMPR",
     "LEVL_RLTV_HUMDY",
     "LEVL_DEW_PONT_TMPR",
+    "LEVL_WIND_DRCTN",
+    "LEVL_WIND_SPED",
+    "WIND_U",
+    "WIND_V",
 )
 HEADER_ELEMENTS = (
     "WMO_BLCK_NMBR",
@@ -71,6 +75,10 @@ class SondeAscent:
     temperature: np.ndarray
     relative_humidity: np.ndarray
     dewpoint: np.ndarray
+    wind_direction: np.ndarray
+    wind_speed: np.ndarray
+    eastward_wind: np.ndarray
+    northward_wind: np.ndarray
     latitude: np.ndarray
     longitude: np.ndarray
     range: np.ndarray
@@ -111,6 +119,15 @@ def _level_values(record: Mapping[str, Any], name: str, count: int) -> np.ndarra
     return np.asarray(values[:count].filled(np.nan), dtype=float)
 
 
+def _optional_level_values(
+    record: Mapping[str, Any], name: str, count: int
+) -> np.ndarray:
+    """Return optional wind levels, using NaN when a record lacks the field."""
+    if name not in record:
+        return np.full(count, np.nan, dtype=float)
+    return _level_values(record, name, count)
+
+
 def record_to_ascent(
     record: Mapping[str, Any], *, max_levels: int = MAX_PROFILE_LEVELS
 ):
@@ -144,6 +161,10 @@ def record_to_ascent(
     temperature = _level_values(record, "LEVL_AIR_TMPR", level_count)
     relative_humidity = _level_values(record, "LEVL_RLTV_HUMDY", level_count)
     dewpoint = _level_values(record, "LEVL_DEW_PONT_TMPR", level_count)
+    wind_direction = _optional_level_values(record, "LEVL_WIND_DRCTN", level_count)
+    wind_speed = _optional_level_values(record, "LEVL_WIND_SPED", level_count)
+    eastward_wind = _optional_level_values(record, "WIND_U", level_count)
+    northward_wind = _optional_level_values(record, "WIND_V", level_count)
     level_latitude = _level_values(record, "LEVL_LTTD", level_count)
     level_longitude = _level_values(record, "LEVL_LNGD", level_count)
 
@@ -186,6 +207,10 @@ def record_to_ascent(
         temperature=temperature,
         relative_humidity=relative_humidity,
         dewpoint=dewpoint,
+        wind_direction=wind_direction,
+        wind_speed=wind_speed,
+        eastward_wind=eastward_wind,
+        northward_wind=northward_wind,
         latitude=latitude,
         longitude=longitude,
         range=trajectory_range,
@@ -433,6 +458,34 @@ def write_ascent_netcdf(ascent: SondeAscent, output_dir: Path | str) -> Path:
             ascent.relative_humidity,
             standard_name="relative_humidity",
             units="%",
+        )
+        _create_data_variable(
+            dataset,
+            "wind_from_direction",
+            ascent.wind_direction,
+            standard_name="wind_from_direction",
+            units="degree",
+        )
+        _create_data_variable(
+            dataset,
+            "wind_speed",
+            ascent.wind_speed,
+            standard_name="wind_speed",
+            units="m s-1",
+        )
+        _create_data_variable(
+            dataset,
+            "eastward_wind",
+            ascent.eastward_wind,
+            standard_name="eastward_wind",
+            units="m s-1",
+        )
+        _create_data_variable(
+            dataset,
+            "northward_wind",
+            ascent.northward_wind,
+            standard_name="northward_wind",
+            units="m s-1",
         )
         _create_data_variable(
             dataset,

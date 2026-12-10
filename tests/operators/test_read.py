@@ -200,6 +200,30 @@ def test_load_model_add_model_name():
         assert cube.attributes["model_name"] == "Test"
 
 
+def test_load_model_can_load_input_files_in_parallel(monkeypatch, tmp_path):
+    """Combine independently loaded files when parallel input loading is enabled."""
+    files = [tmp_path / "one.pp", tmp_path / "two.pp"]
+    for path in files:
+        path.touch()
+    expected_cubes = {
+        files[0]: iris.cube.Cube(np.array([1.0])),
+        files[1]: iris.cube.Cube(np.array([2.0])),
+    }
+
+    def mock_load(path, constraint, callback):
+        return iris.cube.CubeList([expected_cubes[path]])
+
+    monkeypatch.setattr(read.iris, "load", mock_load)
+
+    cubes = read._load_model(list(files), "Test", None, parallel_files=True)
+
+    assert all(
+        cube is expected
+        for cube, expected in zip(cubes, expected_cubes.values(), strict=True)
+    )
+    assert all(cube.attributes["model_name"] == "Test" for cube in cubes)
+
+
 def test_check_input_files_direct_path(tmp_path):
     """Get a iterable of a single file from a direct path as a string."""
     file_path = tmp_path / "file"
