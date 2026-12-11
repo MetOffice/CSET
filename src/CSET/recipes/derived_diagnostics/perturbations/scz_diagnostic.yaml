@@ -1,7 +1,7 @@
 category: Perturbations
 title: $MODEL_NAME SCZ diagnostic
 description: |
-  Development of a diagnostic for the SCZ - attempt of a time differential & latitude differential, with time being done over the latitude (ordering could be important).
+  Development of a diagnostic for the SCZ - attempt of a time differential of normalised gusts.
 
 steps:
   - operator: read.read_cubes
@@ -11,13 +11,12 @@ steps:
 
   - operator: maths.differentiate
     cubes:
-        operator: maths.differentiate
+        operator: maths.normalize
         cubes:
             operator: filters.filter_multiple_cubes
             constraint:
                 operator: constraints.generate_var_constraint
                 varname: wind_speed_of_gust
-        coordinate: "grid_latitude"
     coordinate: "time"
 
   - operator: collapse.collapse
