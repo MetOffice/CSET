@@ -21,17 +21,18 @@
 
             <fieldset>
                 <legend>Fields</legend>
-                <label data-help="Only show diagnostics of surface (single-level) fields, such as screen temperature or 10 m wind."><input type="checkbox" name="field" value="category=diagnostics AND level_type=surface" data-title="Surface Level"> Surface</label>
-                <label data-help="Only show diagnostics on pressure levels, such as 500 hPa geopotential height."><input type="checkbox" name="field" value="category=diagnostics AND level_type=pressure" data-title="Pressure Level"> Pressure</label>
-                <label data-help="Only show diagnostics on model levels."><input type="checkbox" name="field" value="category=diagnostics AND level_type=model" data-title="Model level"> Model level</label>
-                <label data-help="Only show verification scores comparing the model against observations or analyses."><input type="checkbox" name="field" value="category=verification" data-title="Verification"> Verification</label>
+                <label data-help="Only show diagnostics of surface (single-level) fields, such as screen temperature or 10 m wind."><input type="checkbox" name="field" value="category=diagnostics AND level_type=surface" data-title="Surface"> Surface</label>
+                <label data-help="Only show diagnostics on pressure levels, such as 500 hPa geopotential height."><input type="checkbox" name="field" value="category=diagnostics AND level_type=pressure" data-title="Pressure levels"> Pressure</label>
+                <label data-help="Only show diagnostics on model levels."><input type="checkbox" name="field" value="category=diagnostics AND level_type=model" data-title="Model levels"> Model level</label>
+                <label data-help="Only show observation plots"><input type="checkbox" name="field" value="category=observations" data-title="Observations"> Observations</label>
+                <label data-help="Only show verification plots (model vs observations & model vs model)"><input type="checkbox" name="field" value="category=verification" data-title="Verification"> Verification</label>
             </fieldset>
 
             <fieldset>
                 <legend>Show</legend>
                 <label data-help="Show both aggregated and non-aggregated diagnostics."><input type="radio" name="kind" value="" data-title="" checked> All</label>
-                <label data-help="Only show diagnostics aggregated over time or over several cases, such as averages across forecasts."><input type="radio" name="kind" value="aggregated" data-title="aggregated only"> Aggregated only</label>
-                <label data-help="Only show individual, non-aggregated diagnostics."><input type="radio" name="kind" value="NOT aggregated" data-title="non-aggregated only"> Non-aggregated only</label>
+                <label data-help="Only show diagnostics aggregated over time or over several cases, such as averages across forecasts."><input type="radio" name="kind" value="aggregated=True" data-title="Aggregated only"> Aggregated only</label>
+                <label data-help="Only show individual, non-aggregated diagnostics."><input type="radio" name="kind" value="NOT aggregated=True" data-title="Non-aggregated only"> Non-aggregated only</label>
             </fieldset>
 
             <div class="preset-actions">
@@ -87,12 +88,13 @@
                 return;
             }
 
-            // e.g. "Surface, Verification (aggregated only)"
-            let title = fields.length ? fields.map(box => box.dataset.title).join(", ") : "All fields";
-            if (kind.dataset.title) title += ` (${kind.dataset.title})`;
+            // Pass the filter, plus each chosen label separately so the viewer
+            // can list them under its heading.
+            const params = new URLSearchParams({ base: parts.join(" AND ") });
+            for (const box of fields) params.append("field", box.dataset.title);
+            if (kind.dataset.title) params.set("show", kind.dataset.title);
 
-            window.location.href = "viewer.html?base=" + encodeURIComponent(parts.join(" AND "))
-                + "&title=" + encodeURIComponent(title);
+            window.location.href = "viewer.html?" + params;
         });
     </script>
 </body>

@@ -694,16 +694,47 @@ function setup_clear_search_button() {
   });
 }
 
+// Show the preset chosen on the home page as small bullets under the fixed
+// "CSET" heading, rather than as one long title.
+function show_preset() {
+  const container = document.getElementById("page-preset");
+  // Skip if there is no preset area on page.
+  if (!container) {
+    return;
+  }
+  const params = new URLSearchParams(document.location.search);
+  let fields = params.getAll("field");
+  const show = params.get("show");
+  // Older links only have a combined title.
+  if (!fields.length && !show && params.get("title")) {
+    fields = [params.get("title")];
+  }
+  if (!fields.length && show) {
+    fields = ["All fields"];
+  }
+  if (!fields.length) {
+    return;
+  }
+
+  const list = document.getElementById("page-fields");
+  list.replaceChildren(
+    ...fields.map((field) => {
+      const item = document.createElement("li");
+      item.textContent = field;
+      return item;
+    }),
+  );
+  document.getElementById("page-show-value").textContent = show ?? "";
+  document.getElementById("page-show").classList.toggle("hidden", !show);
+  container.classList.remove("hidden");
+
+  document.title = `CSET – ${fields.join(", ")}`;
+}
+
 // Track the current timeout for search debouncing.
 let searchTimeoutID = undefined;
 // Fixed filter from the landing page, always applied on top of the user's query.
 const base_query = new URLSearchParams(document.location.search).get("base") || "";
-// Page title from the landing page button, if given.
-const page_title = new URLSearchParams(document.location.search).get("title");
-if (page_title) {
-  document.getElementById("page-title").textContent = page_title;
-  document.title = `${page_title} – CSET`;
-}
 // Filter the displayed diagnostics by the query.
 function doSearch() {
   // Clear timeout to prevent searching on both input and change events.
@@ -793,4 +824,5 @@ setup_sidebar_toggle();
 setup_clear_view_button();
 setup_clear_search_button();
 setup_search();
+show_preset();
 setup_plots_sidebar();
