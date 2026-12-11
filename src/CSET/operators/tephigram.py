@@ -2283,7 +2283,10 @@ def plot_tephigram(
     plt.close(figure)
 
     if Path("meta.json").is_file():
-        from CSET.operators.plot import _append_to_plot_index, _make_plot_html_page
+        from CSET.operators.plot._common import (
+            _append_to_plot_index,
+            _make_plot_html_page,
+        )
 
         complete_plot_index = _append_to_plot_index(plot_filenames)
         _make_plot_html_page(complete_plot_index)
