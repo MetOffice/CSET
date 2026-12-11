@@ -29,15 +29,12 @@ def parbake_all(
 ) -> int:
     """Generate and parbake recipes from configuration."""
     # Gather all recipes into a big list.
-    recipes = [
-        recipe
-        for recipe in load_recipes(variables)
-        if recipe.aggregation == aggregation
-    ]
+    all_recipes = list(load_recipes(variables))
     # Check we have some recipes enabled.
-    if not recipes:
+    if not all_recipes:
         raise ValueError("At least one recipe should be enabled.")
 
+    recipes = [recipe for recipe in all_recipes if recipe.aggregation == aggregation]
     recipe_dir = rose_datac / ("aggregation_recipes" if aggregation else "recipes")
     for stale_recipe in recipe_dir.glob("*.yaml"):
         stale_recipe.unlink()

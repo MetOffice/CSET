@@ -216,14 +216,14 @@ def _launch_position(obs_latitude, obs_longitude, obs_pressure=None):
 
     if isinstance(obs_latitude, (iris.cube.Cube, iris.cube.CubeList)):
         latitude_cube = _first_cube(obs_latitude)
-        latitude_values = np.asarray(latitude_cube.data).squeeze().reshape(-1)
+        latitude_values = _float_values(latitude_cube.data).squeeze().reshape(-1)
         latitude_values = latitude_values[np.isfinite(latitude_values)]
         if latitude_values.size:
             latitude = float(latitude_values[0]) if latitude is None else latitude
 
     if isinstance(obs_longitude, (iris.cube.Cube, iris.cube.CubeList)):
         longitude_cube = _first_cube(obs_longitude)
-        longitude_values = np.asarray(longitude_cube.data).squeeze().reshape(-1)
+        longitude_values = _float_values(longitude_cube.data).squeeze().reshape(-1)
         longitude_values = longitude_values[np.isfinite(longitude_values)]
         if longitude_values.size:
             longitude = float(longitude_values[0]) if longitude is None else longitude
@@ -332,8 +332,12 @@ def _log_pressure_interpolate(profile_pressure, profile_values, target_pressure)
 def _nearest_grid_indices(cube, latitudes, longitudes):
     """Return changing nearest horizontal grid indices for real-world positions."""
     y_coord, x_coord = get_cube_yxcoordname(cube)
-    y_values = np.asarray(cube.coord(y_coord).points, dtype=float).reshape(-1)
-    x_values = np.asarray(cube.coord(x_coord).points, dtype=float).reshape(-1)
+    y_points = np.asarray(cube.coord(y_coord).points, dtype=float)
+    x_points = np.asarray(cube.coord(x_coord).points, dtype=float)
+    if y_points.ndim != 1 or x_points.ndim != 1:
+        raise ValueError("Nearest gridpoint selection requires 1D coordinates")
+    y_values = y_points.reshape(-1)
+    x_values = x_points.reshape(-1)
     coord_system = cube.coord(x_coord).coord_system
 
     if isinstance(coord_system, iris.coord_systems.RotatedGeogCS):
@@ -672,6 +676,11 @@ def _time_bracket(times, target):
     """Return bracketing model-time indices and interpolation fraction."""
     if times.size == 1:
         return 0, 0, 0.0
+    if target <= times[0]:
+        return 0, 0, 0.0
+    if target >= times[-1]:
+        last = times.size - 1
+        return last, last, 0.0
     lower = int(
         np.clip(np.searchsorted(times, target, side="right") - 1, 0, times.size - 1)
     )
@@ -695,10 +704,16 @@ def collocate_model_trajectory(
     wind_direction_cube=None,
     eastward_wind_cube=None,
     northward_wind_cube=None,
+    relative_humidity_cube=None,
 ):
     """Collocate model temperature/dewpoint along an observed radiosonde trajectory."""
     temperature_cube = _first_cube(temperature_cube)
-    humidity_cube = _first_cube(humidity_cube)
+    humidity_cube = _first_cube(humidity_cube) if humidity_cube is not None else None
+    relative_humidity_cube = (
+        _first_cube(relative_humidity_cube)
+        if relative_humidity_cube is not None
+        else None
+    )
     exner_cube = _first_cube(exner_cube) if exner_cube is not None else None
     pressure_cube = _first_cube(pressure_cube) if pressure_cube is not None else None
     wind_speed_cube = (
@@ -752,6 +767,7 @@ def collocate_model_trajectory(
     fixed_model_time = model_times.size == 1
 
     out_of_range_count = 0
+    clamped_time_count = 0
 
     temperature_profile = np.full(common_size, np.nan, dtype=float)
     dewpoint_profile = np.full(common_size, np.nan, dtype=float)
@@ -788,7 +804,7 @@ def collocate_model_trajectory(
             wind_times is not None
             and (
                 wind_times.shape != model_times.shape
-                or not np.allclose(wind_times, model_times)
+                or not np.allclose(wind_times, model_times, rtol=0.0, atol=1e-6)
             )
         ):
             raise ValueError(
@@ -833,11 +849,12 @@ def collocate_model_trajectory(
 
     for observation_index in valid_indices:
         target_time = observation_times[observation_index]
-        if not fixed_model_time and (
-            target_time < model_times.min() or target_time > model_times.max()
-        ):
+        if not fixed_model_time and target_time > model_times.max():
             out_of_range_count += 1
             continue
+        if not fixed_model_time and target_time < model_times.min():
+            target_time = model_times.min()
+            clamped_time_count += 1
         lower_time_index, upper_time_index, time_fraction = _time_bracket(
             model_times, target_time
         )
@@ -866,16 +883,19 @@ def collocate_model_trajectory(
             lower_profile, upper_profile, time_fraction
         )
 
+        humidity_source = (
+            humidity_cube if humidity_cube is not None else relative_humidity_cube
+        )
         humidity_profile_level = cached_profile(
             "humidity",
-            humidity_cube,
+            humidity_source,
             lower_time_index,
             y_index,
             x_index,
         )
         humidity_profile_upper = cached_profile(
             "humidity",
-            humidity_cube,
+            humidity_source,
             upper_time_index,
             y_index,
             x_index,
@@ -1070,7 +1090,14 @@ def collocate_model_trajectory(
                     time_fraction,
                 )
             else:
-                wind_model_pressure = model_pressure
+                pressure_source_cube = exner_cube
+                if pressure_source_cube is None:
+                    pressure_source_cube = pressure_cube
+                if pressure_source_cube is None:
+                    pressure_source_cube = temperature_cube
+                wind_model_pressure = _align_model_profile_levels(
+                    model_pressure, pressure_source_cube, wind_pressure_cube
+                )
             wind_size = min(
                 wind_model_pressure.size,
                 lower_wind[0].size,
@@ -1120,11 +1147,16 @@ def collocate_model_trajectory(
                 np.asarray([pressure[observation_index]]),
             )[0]
             if np.isfinite(humidity_c):
-                dewpoint_c = _specific_humidity_dewpoint_celsius(
-                    np.asarray([temperature_c]),
-                    np.asarray([humidity_c]),
-                    np.asarray([pressure[observation_index]]),
-                )[0]
+                if humidity_cube is not None:
+                    dewpoint_c = _specific_humidity_dewpoint_celsius(
+                        np.asarray([temperature_c]),
+                        np.asarray([humidity_c]),
+                        np.asarray([pressure[observation_index]]),
+                    )[0]
+                else:
+                    dewpoint_c = _model_dewpoint_celsius(
+                        np.asarray([temperature_c]), np.asarray([humidity_c])
+                    )[0]
 
         temperature_profile[observation_index] = temperature_c
         dewpoint_profile[observation_index] = dewpoint_c
@@ -1141,6 +1173,7 @@ def collocate_model_trajectory(
         "grid_x_separation": x_separation,
         "model_sampling_times": model_sampling_times,
         "out_of_range_count": out_of_range_count,
+        "clamped_time_count": clamped_time_count,
         "model_time_missing": model_time_missing,
     }
     if has_vector_winds or has_speed_direction:
@@ -1168,15 +1201,9 @@ def _specific_humidity_dewpoint_celsius(
     vapour_pressure = pressure * mixing_ratio / (epsilon + mixing_ratio)
 
     dewpoint_c = np.full(common_size, np.nan, dtype=float)
-    positive = temperature_c >= 0.0
-    negative = ~positive
     with np.errstate(divide="ignore", invalid="ignore"):
-        dewpoint_c[positive] = (
-            243.5 * np.log(np.maximum(vapour_pressure[positive], 1e-8) / 6.112)
-        ) / (17.67 - np.log(np.maximum(vapour_pressure[positive], 1e-8) / 6.112))
-        dewpoint_c[negative] = (
-            272.62 * np.log(np.maximum(vapour_pressure[negative], 1e-8) / 6.112)
-        ) / (22.46 - np.log(np.maximum(vapour_pressure[negative], 1e-8) / 6.112))
+        log_ratio = np.log(np.maximum(vapour_pressure, 1e-8) / 6.112)
+        dewpoint_c = (243.5 * log_ratio) / (17.67 - log_ratio)
     return dewpoint_c
 
 
@@ -1346,27 +1373,12 @@ def _model_dewpoint_celsius(model_temperature, model_relative_humidity):
     vapor_pressure_water = 6.112 * np.exp(
         (17.67 * temperature_c) / (temperature_c + 243.5)
     )
-    vapor_pressure_ice = 6.112 * np.exp(
-        (22.46 * temperature_c) / (temperature_c + 272.62)
-    )
-    saturation_vapour_pressure = np.where(
-        temperature_c < 0.0,
-        vapor_pressure_ice,
-        vapor_pressure_water,
-    )
+    saturation_vapour_pressure = vapor_pressure_water
     vapour_pressure = saturation_vapour_pressure * humidity / 100.0
-    dewpoint_c = np.full_like(temperature_c, np.nan, dtype=float)
-    positive = temperature_c >= 0.0
-    negative = ~positive
 
     with np.errstate(divide="ignore", invalid="ignore"):
-        dewpoint_c[positive] = (243.5 * np.log(vapour_pressure[positive] / 6.112)) / (
-            17.67 - np.log(vapour_pressure[positive] / 6.112)
-        )
-        dewpoint_c[negative] = (272.62 * np.log(vapour_pressure[negative] / 6.112)) / (
-            22.46 - np.log(vapour_pressure[negative] / 6.112)
-        )
-    return dewpoint_c
+        log_ratio = np.log(vapour_pressure / 6.112)
+        return (243.5 * log_ratio) / (17.67 - log_ratio)
 
 
 def _profile_pair(pressure, values):
@@ -1411,7 +1423,7 @@ def _minimum_tephigram_pressure(observed_pressure, default=100.0):
 
 
 def _trajectory_values(values):
-    """Return finite one-dimensional trajectory values."""
+    """Return one-dimensional trajectory values, preserving missing positions."""
     if values is None:
         return np.empty(0, dtype=float)
     if isinstance(values, (iris.cube.Cube, iris.cube.CubeList)):
@@ -1423,10 +1435,10 @@ def _trajectory_values(values):
         numeric = np.asarray(values, dtype=float)
     except (TypeError, ValueError):
         return np.empty(0, dtype=float)
-    return numeric[np.isfinite(numeric)]
+    return numeric
 
 
-def _trajectory_range_km(values):
+def _trajectory_range_km(values, *, legacy_mislabelled_km=False):
     """Return trajectory range in kilometres, handling legacy metre metadata."""
     numeric = _trajectory_values(values)
     if numeric.size == 0:
@@ -1437,9 +1449,11 @@ def _trajectory_range_km(values):
         units = _first_cube(values).units
 
     if units is not None and units.is_convertible("km"):
-        # Older radiosonde files have kilometre-valued data mislabelled as
-        # metres. Current Vaisala and archive values correctly use metres.
-        if units.is_convertible("m") and np.nanmax(np.abs(numeric)) < 1000.0:
+        cube = _first_cube(values)
+        legacy_mislabelled_km = legacy_mislabelled_km or bool(
+            cube.attributes.get("range_units_are_km", False)
+        )
+        if units.is_convertible("m") and legacy_mislabelled_km:
             return numeric
         return np.asarray(units.convert(numeric, "km"), dtype=float)
 
@@ -1772,21 +1786,33 @@ def plot_radiosonde_trajectory(
     figure = plt.figure(figsize=(7, 7), dpi=150)
     axis = figure.add_subplot(1, 1, 1, projection="polar")
     theta = np.deg2rad(azimuth)
-    for label, lower_pressure, upper_pressure, color in PRESSURE_BANDS:
-        in_band = (
-            np.isfinite(pressure)
-            & (pressure >= lower_pressure)
-            & (pressure < upper_pressure)
-        )
-        axis.plot(
-            theta[in_band],
-            trajectory_range[in_band],
-            color=color,
-            linewidth=2.0,
-            label=label,
-        )
-    if np.isfinite(pressure).any():
+    valid_position = np.isfinite(azimuth) & np.isfinite(trajectory_range)
+    has_pressure = np.isfinite(pressure).any()
+    if has_pressure:
+        for label, lower_pressure, upper_pressure, color in PRESSURE_BANDS:
+            in_band = (
+                valid_position
+                & np.isfinite(pressure)
+                & (pressure >= lower_pressure)
+                & (pressure < upper_pressure)
+            )
+            if np.any(in_band):
+                axis.plot(
+                    theta[in_band],
+                    trajectory_range[in_band],
+                    color=color,
+                    linewidth=2.0,
+                    label=label,
+                )
         axis.legend(loc="lower left", fontsize="small")
+    else:
+        axis.plot(
+            theta[valid_position],
+            trajectory_range[valid_position],
+            color="royalblue",
+            linewidth=2.0,
+            label="Observed trajectory",
+        )
     axis.set_theta_zero_location("N")
     axis.set_theta_direction(-1)
     axis.set_rlabel_position(90)
@@ -1887,7 +1913,7 @@ def plot_tephigram(
         _selected_model_cube(value, model_name, optional=optional)
         for value, optional in (
             (model_relative_humidity, True),
-            (model_specific_humidity, False),
+            (model_specific_humidity, True),
             (model_pressure, True),
             (model_exner, True),
             (model_wind_speed, True),
@@ -1909,28 +1935,22 @@ def plot_tephigram(
             obs_latitude is None
             or obs_longitude is None
             or model_temp_cube is None
-            or model_q_cube is None
             or (
                 model_exner_cube is None
                 and model_pressure_cube is None
                 and requires_exner
             )
+            or (model_q_cube is None and model_rh_cube is None)
         ):
             raise ValueError(
                 "Trajectory-following collocation requires observed latitude, "
                 "longitude, model potential temperature, Exner pressure and "
-                "specific humidity"
+                "specific or relative humidity"
             )
         obs_latitude_cube = _first_cube(obs_latitude)
         obs_longitude_cube = _first_cube(obs_longitude)
-        latitude_values = np.asarray(
-            obs_latitude_cube.data,
-            dtype=float,
-        ).reshape(-1)
-        longitude_values = np.asarray(
-            obs_longitude_cube.data,
-            dtype=float,
-        ).reshape(-1)
+        latitude_values = _float_values(obs_latitude_cube.data).reshape(-1)
+        longitude_values = _float_values(obs_longitude_cube.data).reshape(-1)
         trajectory_latitude_values = latitude_values
         trajectory_longitude_values = longitude_values
         trajectory_model_profile = collocate_model_trajectory(
@@ -1948,6 +1968,7 @@ def plot_tephigram(
             wind_direction_cube=model_wind_direction_cube,
             eastward_wind_cube=model_eastward_wind_cube,
             northward_wind_cube=model_northward_wind_cube,
+            relative_humidity_cube=model_rh_cube,
         )
         if "model_wind_eastward" in trajectory_model_profile[2]:
             model_wind_barbs = _wind_barb_triples(
@@ -1989,11 +2010,13 @@ def plot_tephigram(
         )
         logger.info(
             "Trajectory model collocation: %d/%d valid samples, %d "
-            "outside model time range, %d horizontal grid points; "
+            "outside model time range, %d clamped to nearest model endpoint, "
+            "%d horizontal grid points; "
             "mean separation lon=%s lat=%s",
             np.isfinite(trajectory_temperature).sum(),
             trajectory_temperature.size,
             trajectory_diagnostics["out_of_range_count"],
+            trajectory_diagnostics["clamped_time_count"],
             len(
                 {
                     (y_index, x_index)
@@ -2012,14 +2035,9 @@ def plot_tephigram(
         model_t = trajectory_temperature
         model_td = trajectory_dewpoint
     else:
-        if model_temp_cube is not None and model_temp_cube.coords("pressure"):
-            pressure_coord = model_temp_cube.coord("pressure")
-            model_p = np.asarray(pressure_coord.points).reshape(-1)
-            try:
-                if pressure_coord.units.is_convertible("Pa"):
-                    model_p = pressure_coord.units.convert(model_p, "hPa")
-            except (TypeError, ValueError):
-                pass
+        model_coordinate_pressure = _pressure_coordinate_profile(model_temp_cube)
+        if model_coordinate_pressure is not None:
+            model_p = model_coordinate_pressure
         elif model_exner_cube is not None:
             model_p = _exner_to_pressure_hpa(
                 np.asarray(model_exner_cube.data).squeeze()

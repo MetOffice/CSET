@@ -28,8 +28,6 @@ LEVEL_ELEMENTS = (
     "LEVL_DEW_PONT_TMPR",
     "LEVL_WIND_DRCTN",
     "LEVL_WIND_SPED",
-    "WIND_U",
-    "WIND_V",
 )
 HEADER_ELEMENTS = (
     "WMO_BLCK_NMBR",
@@ -123,7 +121,10 @@ def _optional_level_values(
     record: Mapping[str, Any], name: str, count: int
 ) -> np.ndarray:
     """Return optional wind levels, using NaN when a record lacks the field."""
-    if name not in record:
+    field_names = getattr(getattr(record, "dtype", None), "names", None)
+    if (field_names is not None and name not in field_names) or (
+        field_names is None and name not in record
+    ):
         return np.full(count, np.nan, dtype=float)
     return _level_values(record, name, count)
 
@@ -165,6 +166,15 @@ def record_to_ascent(
     wind_speed = _optional_level_values(record, "LEVL_WIND_SPED", level_count)
     eastward_wind = _optional_level_values(record, "WIND_U", level_count)
     northward_wind = _optional_level_values(record, "WIND_V", level_count)
+    missing_components = ~np.isfinite(eastward_wind) | ~np.isfinite(northward_wind)
+    if np.any(missing_components):
+        direction = np.deg2rad(wind_direction[missing_components])
+        eastward_wind[missing_components] = -wind_speed[missing_components] * np.sin(
+            direction
+        )
+        northward_wind[missing_components] = -wind_speed[missing_components] * np.cos(
+            direction
+        )
     level_latitude = _level_values(record, "LEVL_LTTD", level_count)
     level_longitude = _level_values(record, "LEVL_LNGD", level_count)
 
@@ -218,11 +228,13 @@ def record_to_ascent(
     )
 
 
-def deduplicate_ascents(records: Sequence[Mapping[str, Any]]):
+def deduplicate_ascents(
+    records: Sequence[Mapping[str, Any]], *, max_levels: int = MAX_PROFILE_LEVELS
+):
     """Keep the most complete unique SELECT-2 ascent from MetDB records."""
     unique: dict[tuple[str, datetime, int], SondeAscent] = {}
     for record in records:
-        ascent = record_to_ascent(record)
+        ascent = record_to_ascent(record, max_levels=max_levels)
         if ascent.data_selection != DATA_SELECTION_COMPLETE_FIXED_LAND_TEMP:
             continue
         key = (
@@ -274,7 +286,7 @@ def retrieve_sondes(
         elements=retrieval_elements(max_levels),
         oneCall=True,
     )
-    return deduplicate_ascents(records)
+    return deduplicate_ascents(records, max_levels=max_levels)
 
 
 def ascent_filename(ascent: SondeAscent) -> str:
@@ -315,13 +327,17 @@ def _strictly_monotonic_time(values: np.ndarray) -> np.ndarray:
     finite_indices = np.flatnonzero(np.isfinite(result))
     if finite_indices.size < 2:
         return result
-    previous = result[finite_indices[0]]
+    source_previous = result[finite_indices[0]]
+    output_previous = source_previous
     for index in finite_indices[1:]:
-        if result[index] < previous:
+        if result[index] < source_previous:
             raise ValueError("LEVL_TIME_DSPLT must not decrease within an ascent")
-        if result[index] == previous:
-            result[index] = previous + TIME_TIE_BREAK_SECONDS
-        previous = result[index]
+        result[index] = max(
+            result[index],
+            output_previous + TIME_TIE_BREAK_SECONDS,
+        )
+        source_previous = values[index]
+        output_previous = result[index]
     return result
 
 

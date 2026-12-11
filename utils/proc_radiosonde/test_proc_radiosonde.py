@@ -1,9 +1,11 @@
 """Tests for the Vaisala radiosonde converter."""
 
 import zipfile
+from datetime import datetime
 
 import iris
 import numpy as np
+from cf_units import Unit
 from utils.proc_radiosonde.proc_radiosonde import (
     convert_mwx,
     convert_vaisala,
@@ -100,6 +102,24 @@ def test_parse_vaisala_handles_midnight_rollover(tmp_path):
     assert times[1] - times[0] == 1
 
 
+def test_parse_vaisala_rolls_first_row_after_midnight_release(tmp_path):
+    """Anchor the first row to elapsed time when release crosses midnight."""
+    path = _write_sounding(tmp_path)
+    contents = path.read_text(encoding="latin-1")
+    contents = (
+        contents.replace("2023-07-04T07:00:09", "2023-07-04T23:59:59")
+        .replace("0\t07:00:10\t", "1\t00:00:00\t")
+        .replace("1\t07:00:11\t", "2\t00:00:01\t")
+    )
+    path.write_text(contents, encoding="latin-1")
+
+    _, times, _ = parse_vaisala(path)
+
+    time_units = Unit("seconds since 1970-01-01 00:00:00")
+    assert times[0] == time_units.date2num(datetime(2023, 7, 5, 0, 0, 0))
+    assert times[1] - times[0] == 1
+
+
 def test_parse_vaisala_allows_sources_without_wind_columns(tmp_path):
     """Keep thermodynamic profile conversion working when source winds are absent."""
     path = _write_sounding(tmp_path)
@@ -146,11 +166,15 @@ def test_convert_vaisala_writes_cf_cubes_readable_by_cset(tmp_path):
         "wind_from_direction",
         "range",
         "azimuth",
+        "balloon_ascent_rate",
     }
     pressure = raw_cubes.extract_cube("air_pressure")
     np.testing.assert_allclose(pressure.data, [100210.0, 100140.0])
     temperature = raw_cubes.extract_cube("air_temperature")
     np.testing.assert_allclose(temperature.data, [287.35, 287.05])
+    ascent_rate = raw_cubes.extract_cube("balloon_ascent_rate")
+    assert ascent_rate.standard_name is None
+    assert ascent_rate.long_name == "balloon ascent rate"
 
     cset_cubes = read_cubes(output, model_names="Test Radiosonde")
     names = {cube.var_name for cube in cset_cubes}

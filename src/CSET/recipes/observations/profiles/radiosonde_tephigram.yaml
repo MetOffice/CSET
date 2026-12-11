@@ -104,14 +104,24 @@ steps:
           - air_potential_temperature
     model_exner:
       operator: filters.filter_multiple_cubes
+      optional: true
       constraints:
         operator: constraints.generate_var_constraint
         varname: dimensionless_exner_function
     model_specific_humidity:
       operator: filters.filter_multiple_cubes
+      optional: true
       constraints:
         operator: constraints.generate_var_constraint
         varname: specific_humidity
+    model_relative_humidity:
+      operator: filters.filter_multiple_cubes
+      optional: true
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname:
+          - relative_humidity_wrt_water_at_pressure_levels
+          - relative_humidity
     model_pressure:
       operator: filters.filter_multiple_cubes
       optional: true

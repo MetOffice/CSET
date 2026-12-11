@@ -57,8 +57,8 @@ VARIABLES = {
         "units": "m",
     },
     "AscRate": {
-        "var_name": "upward_air_velocity",
-        "standard_name": "upward_air_velocity",
+        "var_name": "balloon_ascent_rate",
+        "long_name": "balloon ascent rate",
         "units": "m s-1",
     },
     "Speed": {
@@ -183,9 +183,24 @@ def parse_vaisala(
             ).time()
         except ValueError as err:
             raise ValueError(f"Invalid Vaisala UTC time at line {line_number}") from err
-        if previous_clock is not None and clock < previous_clock:
+        if previous_clock is None:
+            elapsed_seconds = _parse_numeric(
+                fields[column_indices["Elapsed time"]].strip()
+            )
+            expected_time = release_time + timedelta(seconds=elapsed_seconds)
+            profile_candidates = [
+                datetime.combine(expected_time.date() + timedelta(days=offset), clock)
+                for offset in (-1, 0, 1)
+            ]
+            profile_time = min(
+                profile_candidates, key=lambda value: abs(value - expected_time)
+            )
+            profile_date = profile_time.date()
+        elif clock < previous_clock:
             profile_date += timedelta(days=1)
-        profile_time = datetime.combine(profile_date, clock)
+            profile_time = datetime.combine(profile_date, clock)
+        else:
+            profile_time = datetime.combine(profile_date, clock)
         times.append(profile_time)
         previous_clock = clock
 

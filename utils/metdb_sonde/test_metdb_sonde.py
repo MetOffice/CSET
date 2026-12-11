@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from utils.metdb_sonde.metdb_sonde import (
     TruncatedProfileError,
+    _optional_level_values,
     deduplicate_ascents,
     record_to_ascent,
     write_ascent_netcdf,
@@ -144,6 +145,13 @@ def test_duplicate_ascent_keeps_most_complete_record():
     assert ascents[0].level_count == 3
 
 
+def test_deduplicate_ascents_honours_requested_capacity():
+    """Apply the retrieval capacity consistently during deduplication."""
+    ascents = deduplicate_ascents([_record(count=3)], max_levels=3)
+
+    assert ascents[0].level_count == 3
+
+
 def test_historical_record_without_ascent_number_is_supported(tmp_path):
     """Allow historical SONDE records with no ascent/release number."""
     record = _record()
@@ -194,10 +202,38 @@ def test_missing_metdb_winds_are_written_as_missing(tmp_path):
         assert np.ma.getmaskarray(dataset["wind_speed"][:]).all()
 
 
+def test_metdb_components_are_derived_from_speed_and_direction():
+    """Derive vectors when the MetDB schema only supplies speed/direction."""
+    record = _record()
+    record.pop("WIND_U")
+    record.pop("WIND_V")
+
+    ascent = record_to_ascent(record)
+
+    np.testing.assert_allclose(
+        ascent.eastward_wind,
+        -ascent.wind_speed * np.sin(np.deg2rad(ascent.wind_direction)),
+    )
+    np.testing.assert_allclose(
+        ascent.northward_wind,
+        -ascent.wind_speed * np.cos(np.deg2rad(ascent.wind_direction)),
+    )
+
+
+def test_optional_values_support_numpy_structured_record():
+    """Handle structured NumPy records returned by MetDB."""
+    record = np.zeros(1, dtype=[("LEVL_WIND_SPED", "f4", (3,))])[0]
+
+    assert np.isnan(_optional_level_values(record, "WIND_U", 3)).all()
+    np.testing.assert_array_equal(
+        _optional_level_values(record, "LEVL_WIND_SPED", 3), [0.0, 0.0, 0.0]
+    )
+
+
 def test_netcdf_time_tie_breaks_duplicate_offsets(tmp_path):
     """Make duplicate level times strictly monotonic for Iris."""
     record = _record()
-    record["LEVL_TIME_DSPLT"] = np.ma.array([0.0, 0.0, 20.0])
+    record["LEVL_TIME_DSPLT"] = np.ma.array([0.0, 0.0, 0.0])
     ascent = record_to_ascent(record)
 
     path = write_ascent_netcdf(ascent, tmp_path)
@@ -205,4 +241,4 @@ def test_netcdf_time_tie_breaks_duplicate_offsets(tmp_path):
     with netCDF4.Dataset(path) as dataset:
         stored_time = dataset["time"][:]
         assert np.all(np.diff(stored_time) > 0.0)
-        np.testing.assert_array_equal(dataset["elapsed_time"][:], [0.0, 0.0, 20.0])
+        np.testing.assert_array_equal(dataset["elapsed_time"][:], [0.0, 0.0, 0.0])
