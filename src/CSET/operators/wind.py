@@ -23,6 +23,7 @@ import numpy as np
 
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
+from CSET.operators.maths import differentiate
 from CSET.operators.regrid import regrid_onto_cube
 
 logger = logging.getLogger(__name__)
@@ -257,3 +258,10 @@ def convert_to_beaufort_scale(
         return winds[0]
     else:
         return winds
+
+
+def scz(wind_gust, pressure):
+    """Diagnose the Shallow Convective Zone (SCZ)."""
+    scz = differentiate(wind_gust, "time")
+    _ = pressure
+    return scz
