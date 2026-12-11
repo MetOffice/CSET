@@ -153,7 +153,7 @@ def test_plot_tephigram_draws_distinct_observed_and_model_barbs(
 
 
 def test_model_temperature_kelvin_converts_to_celsius():
-    """Convert Kelvin model temperatures to Celsius."""
+    """Convert Kelvin model temperatures, including masked and unitless values."""
     temperature = iris.cube.Cube(
         np.array([273.15, 283.15]),
         long_name="temperature_at_pressure_levels",
@@ -172,6 +172,18 @@ def test_model_temperature_kelvin_converts_to_celsius():
         _temperature_to_celsius(temperature),
         [0.0, 10.0],
     )
+    np.testing.assert_allclose(
+        _temperature_to_celsius(np.array([273.15, 283.15])),
+        [0.0, 10.0],
+    )
+    masked = iris.cube.Cube(
+        np.ma.masked_equal(np.array([-9999.0, 283.15]), -9999.0),
+        long_name="air_temperature",
+        units="K",
+    )
+    converted = _temperature_to_celsius(masked)
+    assert np.isnan(converted[0])
+    np.testing.assert_allclose(converted[1], 10.0)
 
 
 def test_plot_tephigram_accepts_air_pressure_coordinate(tmp_working_dir):
@@ -199,40 +211,17 @@ def test_plot_tephigram_accepts_air_pressure_coordinate(tmp_working_dir):
     assert filename.is_file() and filename.stat().st_size > 0
 
 
-def test_masked_kelvin_profile_preserves_missing_values():
-    """Keep masked temperature fill values missing during unit conversion."""
-    temperature = iris.cube.Cube(
-        np.ma.masked_equal(np.array([-9999.0, 283.15]), -9999.0),
-        long_name="air_temperature",
-        units="K",
-    )
-
-    converted = _temperature_to_celsius(temperature)
-
-    assert np.isnan(converted[0])
-    np.testing.assert_allclose(converted[1], 10.0)
-
-
-def test_tephigram_pressure_limit_defaults_to_100_hpa():
-    """Use 100 hPa for profiles that extend into the stratosphere."""
-    from CSET.operators.tephigram import _minimum_tephigram_pressure
-
-    assert _minimum_tephigram_pressure(np.array([1000.0, 50.0])) == 100.0
-
-
-def test_tephigram_pressure_limit_zoom_follows_observation():
-    """Zoom to a higher observed termination pressure when appropriate."""
-    from CSET.operators.tephigram import _minimum_tephigram_pressure
-
-    assert _minimum_tephigram_pressure(np.array([1000.0, 250.0])) == 250.0
-
-
 def test_tephigram_profile_is_limited_by_observed_pressure():
     """Remove model and observed values above the selected pressure limit."""
-    from CSET.operators.tephigram import _profile_at_or_below_surface_limit
+    from CSET.operators.tephigram import (
+        _minimum_tephigram_pressure,
+        _profile_at_or_below_surface_limit,
+    )
 
     profile = np.array([[500.0, 0.0], [200.0, -20.0], [100.0, -40.0]])
 
+    assert _minimum_tephigram_pressure(np.array([1000.0, 50.0])) == 100.0
+    assert _minimum_tephigram_pressure(np.array([1000.0, 250.0])) == 250.0
     np.testing.assert_array_equal(
         _profile_at_or_below_surface_limit(profile, 200.0),
         [[500.0, 0.0], [200.0, -20.0]],
@@ -276,7 +265,9 @@ def test_model_temperature_cube_keeps_units_through_nearest_time_slice():
 
 
 def test_model_pressure_pascal_converts_to_hpa():
-    """Convert model pressure from pascals to hectopascals."""
+    """Convert cube and unitless model pressure to hectopascals."""
+    from CSET.operators.tephigram import _pressure_to_hpa
+
     pressure = iris.cube.Cube(
         np.array([100000.0, 90000.0]),
         long_name="pressure",
@@ -295,28 +286,6 @@ def test_model_pressure_pascal_converts_to_hpa():
         _pressure_profile(pressure, None),
         [1000.0, 900.0],
     )
-
-
-def test_model_dewpoint_is_derived_in_celsius():
-    """Derive model dewpoint in Celsius from relative humidity."""
-    temperature = np.array([10.0, 20.0])
-    relative_humidity = np.array([50.0, 50.0])
-
-    dewpoint = _model_dewpoint_celsius(temperature, relative_humidity)
-
-    assert np.all(np.isfinite(dewpoint))
-    assert dewpoint[0] < temperature[0]
-    assert dewpoint[1] < temperature[1]
-
-
-def test_unitless_kelvin_and_pascal_arrays_are_normalised():
-    """Normalise unitless Kelvin and pascal arrays."""
-    from CSET.operators.tephigram import _pressure_to_hpa
-
-    np.testing.assert_allclose(
-        _temperature_to_celsius(np.array([273.15, 283.15])),
-        [0.0, 10.0],
-    )
     np.testing.assert_allclose(
         _pressure_to_hpa(np.array([100000.0, 90000.0])),
         [1000.0, 900.0],
@@ -324,7 +293,7 @@ def test_unitless_kelvin_and_pascal_arrays_are_normalised():
 
 
 def test_subzero_dewpoint_uses_ice_saturation():
-    """Use water saturation throughout for comparable dewpoints."""
+    """Derive water-based dewpoint consistently across temperature ranges."""
     temperature = np.array([-20.0, -10.0, 10.0])
     relative_humidity = np.array([50.0, 50.0, 50.0])
 
@@ -333,6 +302,8 @@ def test_subzero_dewpoint_uses_ice_saturation():
     assert np.all(np.isfinite(dewpoint))
     assert dewpoint[0] < temperature[0]
     assert dewpoint[1] < temperature[1]
+    warm = _model_dewpoint_celsius(np.array([10.0, 20.0]), np.array([50.0, 50.0]))
+    assert np.all(warm < np.array([10.0, 20.0]))
     positive = _model_dewpoint_celsius(np.array([10.0]), np.array([50.0]))
     negative = _model_dewpoint_celsius(np.array([-10.0]), np.array([50.0]))
     assert np.isfinite(positive).all() and np.isfinite(negative).all()
@@ -386,7 +357,7 @@ def test_specific_humidity_dewpoint_is_temperature_independent():
 
 
 def test_launch_position_uses_station_attributes():
-    """Use station attributes for the launch position."""
+    """Use station attributes or the first unmasked observed position."""
     pressure = iris.cube.Cube(
         np.array([100000.0]),
         long_name="air_pressure",
@@ -401,10 +372,6 @@ def test_launch_position_uses_station_attributes():
 
     assert latitude == 51.241
     assert longitude == -1.777
-
-
-def test_launch_position_ignores_masked_coordinates():
-    """Ignore missing leading observed positions when selecting launch point."""
     latitude = iris.cube.Cube(
         np.ma.array([0.0, 50.0], mask=[True, False]), long_name="latitude"
     )
@@ -416,7 +383,7 @@ def test_launch_position_ignores_masked_coordinates():
 
 
 def test_trajectory_range_converts_metres_to_kilometres():
-    """Convert current metre-valued trajectory ranges to kilometres."""
+    """Honour metres while supporting explicitly marked legacy kilometre data."""
     from CSET.operators.tephigram import _trajectory_range_km
 
     trajectory_range = iris.cube.Cube(
@@ -428,30 +395,16 @@ def test_trajectory_range_converts_metres_to_kilometres():
         _trajectory_range_km(trajectory_range),
         [0.0, 1.0, 48.298],
     )
-
-
-def test_trajectory_range_accepts_legacy_mislabelled_kilometres():
-    """Keep kilometre-valued legacy files labelled as metres unchanged."""
-    from CSET.operators.tephigram import _trajectory_range_km
-
-    trajectory_range = iris.cube.Cube(
+    legacy = iris.cube.Cube(
         np.array([0.0, 50.0, 113.7]),
         units="m",
     )
-
     np.testing.assert_allclose(
-        _trajectory_range_km(trajectory_range, legacy_mislabelled_km=True),
+        _trajectory_range_km(legacy, legacy_mislabelled_km=True),
         [0.0, 50.0, 113.7],
     )
-
-
-def test_trajectory_range_honours_short_metre_units():
-    """Do not reinterpret correctly labelled short metre ranges as kilometres."""
-    from CSET.operators.tephigram import _trajectory_range_km
-
-    trajectory_range = iris.cube.Cube(np.array([0.0, 500.0]), units="m")
-
-    np.testing.assert_allclose(_trajectory_range_km(trajectory_range), [0.0, 0.5])
+    short = iris.cube.Cube(np.array([0.0, 500.0]), units="m")
+    np.testing.assert_allclose(_trajectory_range_km(short), [0.0, 0.5])
 
 
 def test_polar_trajectory_preserves_missing_alignment_and_draws_without_pressure(
