@@ -269,6 +269,8 @@ def scz(wind_gust, pressure):
     dpdt_mask = generate_mask(dpdt, "lt", 0.0)
     # Mask by points that are deepening only - expected to occur in developing cyclones.
     ug = normalize(wind_gust)
-    scz = apply_mask(ug, dpdt_mask)
+    ug_mask = apply_mask(ug, dpdt_mask)
+    ug_mask2 = generate_mask(ug_mask, "gt", 0.0)
+    scz = apply_mask(ug_mask, ug_mask2)
     scz = differentiate(scz, "time")
     return scz
