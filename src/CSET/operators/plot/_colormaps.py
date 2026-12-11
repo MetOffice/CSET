@@ -207,6 +207,9 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
     if any("feature_" in name for name in varnames):
         cmap, levels, norm = custom_colormap_feature_tracking(cube)
         return cmap, levels, norm
+    if any("CURV_" in name for name in varnames):
+        cmap, levels, norm = custom_colormap_curv(cube)
+        return cmap, levels, norm
 
     # If no valid colormap has been defined, use defaults and return.
     if not cmap:
@@ -734,4 +737,56 @@ def custom_colormap_feature_tracking(cube: iris.cube.Cube):
     if cmap:
         cmap = cmap.with_extremes(under="white")
 
+    return cmap, levels, norm
+
+
+def custom_colormap_curv(cube: iris.cube.Cube):
+    """Return custom colourmap for curv.
+
+    If "CURV_" appears anywhere in the name of a cube
+    this function will be called.
+
+    Parameters
+    ----------
+    cube: Cube
+        Cube of variable for which the colorbar information is desired.
+
+    Returns
+    -------
+    cmap: Matplotlib colormap.
+    levels: List
+        List of levels to use for plotting. For continuous plots the min and max
+        should be taken as the range.
+    norm: BoundaryNorm.
+    """
+    if "16" in cube.long_name:
+        levels = [-17, -15, -11, -7, -3, 3, 7, 11, 15, 17]
+        colors = [
+            "dodgerblue",
+            "deepskyblue",
+            "skyblue",
+            "powderblue",
+            "white",
+            "peachpuff",
+            "lightsalmon",
+            "coral",
+            "red",
+        ]
+    else:
+        levels = [-9, -7, -5, -3, -1, 1, 3, 5, 7, 9]
+        colors = [
+            "dodgerblue",
+            "deepskyblue",
+            "skyblue",
+            "powderblue",
+            "white",
+            "peachpuff",
+            "lightsalmon",
+            "coral",
+            "red",
+        ]
+    # Create a custom colormap
+    cmap = mcolors.ListedColormap(colors)
+    # Normalise the levels
+    norm = mcolors.BoundaryNorm(levels, cmap.N)
     return cmap, levels, norm
