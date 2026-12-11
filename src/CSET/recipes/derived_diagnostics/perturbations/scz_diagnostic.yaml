@@ -1,7 +1,7 @@
 category: Perturbations
 title: $MODEL_NAME SCZ diagnostic
 description: |
-  Development of a diagnostic for the SCZ - first find the pressure minima
+  Development of a diagnostic for the SCZ.
 
 steps:
   - operator: read.read_cubes
