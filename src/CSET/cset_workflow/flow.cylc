@@ -48,7 +48,7 @@ final cycle point = {{CSET_TRIAL_END_DATE}}
     setup_complete[^] => FETCH_DATA:succeed-all => fetch_complete
     fetch_complete & parbake_recipes:start_baking? => bake_recipes
     parbake_recipes:skip_baking? => ! bake_recipes
-    parbake_recipes:skip_baking? | bake_recipes => cycle_complete
+    parbake_recipes:skip_baking? | bake_recipes:finish => cycle_complete
     """
 
     # Only runs on the final cycle.
@@ -57,7 +57,7 @@ final cycle point = {{CSET_TRIAL_END_DATE}}
     setup_complete[^] => parbake_aggregation_recipes
     fetch_complete & parbake_aggregation_recipes:start_baking? => bake_aggregation_recipes
     parbake_aggregation_recipes:skip_baking? => ! bake_aggregation_recipes
-    parbake_aggregation_recipes:skip_baking? | bake_aggregation_recipes => cycle_complete
+    parbake_aggregation_recipes:skip_baking? | bake_aggregation_recipes:finish => cycle_complete
     # Finalise website and cleanup.
     cycle_complete => finish_website => send_email
     cycle_complete => housekeeping
