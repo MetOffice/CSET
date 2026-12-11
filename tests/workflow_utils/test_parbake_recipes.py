@@ -131,6 +131,38 @@ def test_parbake_all(tmp_working_dir, monkeypatch):
     assert recipes_parbaked == 1
 
 
+def test_parbake_all_skips_unavailable_recipe_type(tmp_working_dir, monkeypatch):
+    """Skip aggregation baking when only cycle recipes are enabled."""
+
+    def mock_load_recipes(v):
+        yield CSET.recipes.RawRecipe("test.yaml", 1, {}, aggregation=False)
+
+    monkeypatch.setattr(parbake, "load_recipes", mock_load_recipes)
+
+    count = parbake.parbake_all({}, tmp_working_dir, tmp_working_dir, True)
+
+    assert count == 0
+
+
+def test_parbake_all_removes_stale_cycle_recipes(tmp_working_dir, monkeypatch):
+    """Only recipes for the current configuration remain after parbaking."""
+    rose_datac = tmp_working_dir / "cycle"
+    recipe_dir = rose_datac / "recipes"
+    recipe_dir.mkdir(parents=True)
+    stale = recipe_dir / "stale.yaml"
+    stale.write_text("stale: true\n")
+
+    def mock_load_recipes(v):
+        yield CSET.recipes.RawRecipe("test.yaml", 1, {}, aggregation=False)
+
+    monkeypatch.setattr(parbake, "load_recipes", mock_load_recipes)
+    monkeypatch.setattr(CSET.recipes.RawRecipe, "parbake", lambda *args: None)
+
+    parbake.parbake_all({}, rose_datac, tmp_working_dir, False)
+
+    assert not stale.exists()
+
+
 def test_parbake_all_aggregate(tmp_working_dir, monkeypatch):
     """Aggregation recipes are correctly loaded and parbake called."""
     share_dir = tmp_working_dir / "share"

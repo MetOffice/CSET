@@ -115,6 +115,7 @@ def filter_cubes(
 
 def filter_multiple_cubes(
     cubes: iris.cube.Cube | iris.cube.CubeList,
+    optional: bool = False,
     **kwargs,
 ) -> iris.cube.CubeList:
     """Filter a CubeList on multiple constraints, returning another CubeList.
@@ -131,10 +132,13 @@ def filter_multiple_cubes(
     -------
     iris.cube.CubeList
 
+    optional: bool
+        If true, return an empty CubeList when none of the constraints match.
+
     Raises
     ------
     ValueError
-        Some constraints don't produce any cubes.
+        Some constraints don't produce any cubes and ``optional`` is false.
     """
     # Ensure input is a CubeList.
     if isinstance(cubes, iris.cube.Cube):
@@ -146,8 +150,12 @@ def filter_multiple_cubes(
     try:
         filtered_cubes = cubes.extract(kwargs.values())
     except iris.exceptions.ConstraintMismatchError as err:
+        if optional:
+            return iris.cube.CubeList()
         raise ValueError("The constraints don't produce a cube or cubelist.") from err
     if len(filtered_cubes) == 0:
+        if optional:
+            return iris.cube.CubeList()
         raise ValueError("No cubes loaded. Please check your constraints.")
     return filtered_cubes
 
