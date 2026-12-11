@@ -23,6 +23,7 @@ import numpy as np
 
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
+from CSET.operators.filters import apply_mask, generate_mask
 from CSET.operators.maths import differentiate
 from CSET.operators.regrid import regrid_onto_cube
 
@@ -262,6 +263,8 @@ def convert_to_beaufort_scale(
 
 def scz(wind_gust, pressure):
     """Diagnose the Shallow Convective Zone (SCZ)."""
-    scz = differentiate(wind_gust, "time")
-    _ = pressure
+    dugdt = differentiate(wind_gust, "time")
+    dpdt = differentiate(pressure, "time")
+    dpdt_mask = generate_mask(dpdt, "lt", 0.0)
+    scz = apply_mask(dugdt, dpdt_mask)
     return scz
