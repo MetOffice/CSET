@@ -858,7 +858,7 @@ def load(conf: Config):
             models, conf.SPATIAL_SURFACE_FIELD_METHOD
         ):
             yield RawRecipe(
-                recipe="wind_filter_cape_filter.yaml",
+                recipe="scz_diagnostic.yaml",
                 model_ids=model["id"],
                 variables={
                     "MODEL_NAME": model["name"],
