@@ -24,7 +24,7 @@ import numpy as np
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
 from CSET.operators.filters import apply_mask, generate_mask
-from CSET.operators.maths import differentiate, normalise
+from CSET.operators.maths import differentiate, normalize
 from CSET.operators.regrid import regrid_onto_cube
 
 logger = logging.getLogger(__name__)
@@ -268,7 +268,7 @@ def scz(wind_gust, pressure):
     dpdt = differentiate(pressure, "time")
     dpdt_mask = generate_mask(dpdt, "lt", 0.0)
     # Mask by points that are deepening only - expected to occur in developing cyclones.
-    ug = normalise(wind_gust)
+    ug = normalize(wind_gust)
     scz = apply_mask(ug, dpdt_mask)
     scz = differentiate(scz, "time")
     return scz
