@@ -1,7 +1,7 @@
 category: Perturbations
 title: $MODEL_NAME SCZ diagnostic
 description: |
-  Development of a diagnostic for the SCZ - attempt of a time differential of normalised gusts.
+  Development of a diagnostic for the SCZ - first find the pressure minima
 
 steps:
   - operator: read.read_cubes
@@ -9,15 +9,76 @@ steps:
     subarea_type: $SUBAREA_TYPE
     subarea_extent: $SUBAREA_EXTENT
 
-  - operator: maths.differentiate
-    cubes:
-        operator: maths.normalize
-        cubes:
-            operator: filters.filter_multiple_cubes
-            constraint:
-                operator: constraints.generate_var_constraint
-                varname: wind_speed_of_gust
-    coordinate: "time"
+  - operator: maths.multiplication
+    multiplicand:
+        operator: filters.generate_mask
+        mask_field:
+            operator: maths.subtraction
+            minuend:
+                operator: maths.multiplication
+                multiplicand:
+                    operator: maths.differentiate
+                    cubes:
+                        operator: maths.differentiate
+                        cubes:
+                            operator: filters.filter_multiple_cubes
+                            constraint:
+                                operator: constraints.generate_var_constraint
+                                varname: air_pressure_at_mean_sea_level
+                        coordinate: "grid_latitude"
+                    coordinate: "grid_latitude"
+                multiplier:
+                    operator: maths.differentiate
+                    cubes:
+                        operator: maths.differentiate
+                        cubes:
+                            operator: filters.filter_multiple_cubes
+                            constraint:
+                                operator: constraints.generate_var_constraint
+                                varname: air_pressure_at_mean_sea_level
+                        coordinate: "grid_longitude"
+                    coordinate: "grid_longitude"
+            subtrahend:
+                operator: maths.multiplication
+                multiplicand:
+                    operator: maths.differentiate
+                    cubes:
+                        operator: maths.differentiate
+                        cubes:
+                            operator: filters.filter_multiple_cubes
+                            constraint:
+                                operator: constraints.generate_var_constraint
+                                varname: air_pressure_at_mean_sea_level
+                        coordinate: "grid_latitude"
+                    coordinate: "grid_longitude"
+                multiplier:
+                    operator: maths.differentiate
+                    cubes:
+                        operator: maths.differentiate
+                        cubes:
+                            operator: filters.filter_multiple_cubes
+                            constraint:
+                                operator: constraints.generate_var_constraint
+                                varname: air_pressure_at_mean_sea_level
+                        coordinate: "grid_latitude"
+                    coordinate: "grid_longitude"
+        condition: "gt"
+        value: 0.0
+    multiplier:
+        operator: filters.generate_mask
+        mask_field:
+            operator: maths.differentiate
+            cubes:
+                operator: maths.differentiate
+                cubes:
+                    operator: filters.filter_multiple_cubes
+                    constraint:
+                        operator: constraints.generate_var_constraint
+                        varname: air_pressure_at_mean_sea_level
+                coordinate: "grid_longitude"
+            coordinate: "grid_longitude"
+        condition: "gt"
+        value: 0.0
 
   - operator: collapse.collapse
     coordinate: [time]
