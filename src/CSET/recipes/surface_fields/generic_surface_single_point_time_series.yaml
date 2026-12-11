@@ -1,4 +1,6 @@
-category: Time Series
+category: diagnostics
+plot_type: time series
+level_type: surface
 title: Time series of $VARNAME at $LATITUDE_POINT N, $LONGITUDE_POINT E ($LATLON_IN_TYPE)
 description: Plots a time series of the $VARNAME at a selected gridpoint.
 
@@ -19,8 +21,6 @@ steps:
         operator: constraints.generate_level_constraint
         levels: []
         coordinate: "pressure"
-    subarea_type: $SUBAREA_TYPE
-    subarea_extent: $SUBAREA_EXTENT
 
   - operator: regrid.regrid_to_single_point
     lat_pt: $LATITUDE_POINT
