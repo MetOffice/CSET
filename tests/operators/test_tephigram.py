@@ -102,6 +102,24 @@ def test_wind_barbs_handle_missing_winds_and_thin_using_native_levels():
     )
 
 
+def test_wind_barbs_match_requested_count_without_pressure_overlap():
+    """Honor a requested visible count while enforcing pressure separation."""
+    from CSET.operators.tephigram import _wind_barb_triples
+
+    pressure = np.linspace(1000.0, 200.0, 100)
+    barbs = _wind_barb_triples(
+        pressure,
+        speed=np.full(pressure.size, 5.0),
+        direction=np.full(pressure.size, 180.0),
+        max_barbs=40,
+        pressure_limits=(200.0, 1000.0),
+    )
+
+    assert len(barbs) == 40
+    log_separation = np.abs(np.diff(np.log([barb[2] for barb in barbs])))
+    assert np.all(log_separation >= 0.025 - 1e-12)
+
+
 def test_selected_model_input_does_not_fall_back_to_observation_cube():
     """Discard unmatched observation cubes from model wind arguments."""
     from CSET.operators.tephigram import _selected_model_input
@@ -121,15 +139,32 @@ def test_plot_tephigram_draws_distinct_observed_and_model_barbs(
 ):
     """Render the two wind sets in separate gutters with their requested colours."""
     import tephi.isopleths
+    from matplotlib.axes import Axes
 
     calls = []
+    legend_calls = []
+    wet_adiabat_calls = []
     original_barbs = tephi.isopleths.Profile.barbs
+    original_legend = Axes.legend
+    original_wet_adiabats = tephi.TephiAxes.add_wet_adiabats
 
     def record_barbs(profile, barbs, **kwargs):
         calls.append((list(barbs), kwargs.copy()))
         return original_barbs(profile, barbs, **kwargs)
 
     monkeypatch.setattr(tephi.isopleths.Profile, "barbs", record_barbs)
+
+    def record_wet_adiabats(axis, *args, **kwargs):
+        wet_adiabat_calls.append(kwargs.copy())
+        return original_wet_adiabats(axis, *args, **kwargs)
+
+    monkeypatch.setattr(tephi.TephiAxes, "add_wet_adiabats", record_wet_adiabats)
+
+    def record_legend(axis, *args, **kwargs):
+        legend_calls.append((args, kwargs.copy()))
+        return original_legend(axis, *args, **kwargs)
+
+    monkeypatch.setattr(Axes, "legend", record_legend)
     pressure = np.array([1000.0, 900.0, 800.0, 700.0, 600.0, 500.0])
     filename = tmp_working_dir / "tephigram_winds.png"
     plot_tephigram(
@@ -147,9 +182,60 @@ def test_plot_tephigram_draws_distinct_observed_and_model_barbs(
     )
 
     assert [kwargs["color"] for _, kwargs in calls] == ["black", "white", "blue"]
+    assert wet_adiabat_calls[0]["ticks"]
+    assert wet_adiabat_calls[0]["nbins"] == len(wet_adiabat_calls[0]["ticks"])
     assert calls[0][1]["gutter"] != calls[1][1]["gutter"]
     assert calls[1][1]["gutter"] == calls[2][1]["gutter"]
+    wind_legends = [
+        kwargs
+        for _, kwargs in legend_calls
+        if [handle.get_label() for handle in kwargs.get("handles", [])]
+        == ["Observed wind", "Model wind"]
+    ]
+    assert len(wind_legends) == 1
+    assert wind_legends[0]["loc"] == "lower left"
+    profile_legends = [
+        (args, kwargs)
+        for args, kwargs in legend_calls
+        if kwargs.get("loc") == "upper left"
+    ]
+    assert len(profile_legends) == 1
+    assert list(profile_legends[0][0][1]) == ["Observed", "Trajectory model"] or list(
+        profile_legends[0][0][1]
+    ) == ["Observed", "Single grid point model"]
     assert filename.is_file() and filename.stat().st_size > 0
+
+
+def test_tephigram_bottom_follows_observed_surface_pressure(
+    tmp_working_dir, monkeypatch
+):
+    """Place the lower axes edge at five hPa above the observed maximum."""
+    import tephi
+    from tephi.transforms import convert_Tt2pT, convert_xy2Tt
+
+    plotted_limits = {}
+    original_set_ylim = tephi.TephiAxes.set_ylim
+
+    def record_ylim(axis, bottom=None, top=None, **kwargs):
+        result = original_set_ylim(axis, bottom, top, **kwargs)
+        plotted_limits["ylim"] = axis.get_ylim()
+        plotted_limits["xlim"] = axis.get_xlim()
+        return result
+
+    monkeypatch.setattr(tephi.TephiAxes, "set_ylim", record_ylim)
+    filename = tmp_working_dir / "surface-pressure-limit.png"
+    plot_tephigram(
+        np.array([1000.0, 900.0]),
+        np.array([20.0, 10.0]),
+        np.array([15.0, 5.0]),
+        filename=str(filename),
+    )
+
+    x = sum(plotted_limits["xlim"]) / 2.0
+    bottom_y = plotted_limits["ylim"][0]
+    temperature, theta = convert_xy2Tt(x, bottom_y)
+    pressure = convert_Tt2pT(temperature, theta)[0]
+    assert pressure == pytest.approx(1005.0, abs=0.05)
 
 
 def test_model_temperature_kelvin_converts_to_celsius():
@@ -562,16 +648,25 @@ def test_plot_model_grid_uses_pressure_bands_and_trajectory_extent(
         np.ones((2, 2)),
         dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
     )
+    model_levels = np.array([5, 10, 15, 20, 25, 30])
     diagnostics = {
         "grid_y_indices": np.array([0, 1, 1]),
         "grid_x_indices": np.array([0, 1, 1]),
+        "model_level_numbers": model_levels,
+        "model_level_pressures": np.array(
+            [
+                [850.0, 850.0, 850.0, 850.0, 850.0, 850.0],
+                [750.0, 750.0, 750.0, 750.0, 750.0, 750.0],
+                [750.0, 650.0, 550.0, 450.0, 350.0, 250.0],
+            ]
+        ),
     }
     monkeypatch.setattr("CSET.operators.tephigram.plt.close", lambda figure: None)
 
     filename = tmp_path / "trajectory_model_grid.png"
     plot_radiosonde_trajectory_model_grid(
         model,
-        np.array([900.0, np.nan, 400.0]),
+        np.array([900.0, 700.0, 400.0]),
         np.array([50.1, 50.5, 51.1]),
         np.array([1.1, 1.5, 2.1]),
         diagnostics,
@@ -594,6 +689,15 @@ def test_plot_model_grid_uses_pressure_bands_and_trajectory_extent(
     extent = axes.get_extent()
     assert extent[0] < 1.0 and extent[1] > 2.1
     assert extent[2] < 50.0 and extent[3] > 51.1
+    assert "UM model-level crossings" in {
+        collection.get_label() for collection in axes.collections
+    }
+    level_labels = {text.get_text() for text in axes.texts}
+    assert level_labels <= {"L10", "L20", "L30"}
+    annotations = [text for text in axes.texts if text.get_text().startswith("L")]
+    assert any(text.get_horizontalalignment() == "left" for text in annotations)
+    assert any(text.get_horizontalalignment() == "right" for text in annotations)
+    assert all(text.get_fontsize() < 8 for text in axes.get_legend().get_texts())
     assert filename.is_file()
     monkeypatch.undo()
     plt.close(figure)
@@ -626,6 +730,31 @@ def test_plot_model_grid_rejects_missing_trajectory():
             {"grid_y_indices": [0], "grid_x_indices": [0]},
             "missing.png",
         )
+
+
+def test_model_level_crossings_interpolate_along_trajectory():
+    """Interpolate selected model-level crossings in horizontal space."""
+    from CSET.operators.tephigram import _model_level_crossings
+
+    crossings = _model_level_crossings(
+        np.array([900.0, 700.0, 400.0]),
+        np.array([50.0, 50.2, 50.6]),
+        np.array([1.0, 1.4, 2.0]),
+        np.array([5, 10, 20]),
+        np.array(
+            [
+                [850.0, 850.0, 850.0],
+                [750.0, 650.0, 650.0],
+                [550.0, 450.0, 550.0],
+            ]
+        ),
+        max_annotations=2,
+    )
+
+    assert len(crossings) == 2
+    assert {crossing["level"] for crossing in crossings} == {10, 20}
+    assert crossings[0]["longitude"] >= 1.0
+    assert crossings[0]["pressure"] > 0.0
 
 
 def test_model_cube_selects_spatial_cube_from_mixed_input():

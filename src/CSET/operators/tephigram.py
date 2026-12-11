@@ -778,6 +778,24 @@ def collocate_model_trajectory(
     x_indices = np.full(common_size, -1, dtype=int)
     y_separation = np.full(common_size, np.nan, dtype=float)
     x_separation = np.full(common_size, np.nan, dtype=float)
+    if exner_cube is not None and exner_cube.coords("model_level_number"):
+        pressure_level_cube = exner_cube
+    elif pressure_cube is not None and pressure_cube.coords("model_level_number"):
+        pressure_level_cube = pressure_cube
+    elif temperature_cube.coords("model_level_number"):
+        pressure_level_cube = temperature_cube
+    else:
+        pressure_level_cube = None
+    model_level_numbers = (
+        np.asarray(
+            pressure_level_cube.coord("model_level_number").points, dtype=int
+        ).reshape(-1)
+        if pressure_level_cube is not None
+        else np.empty(0, dtype=int)
+    )
+    model_level_pressures = np.full(
+        (common_size, model_level_numbers.size), np.nan, dtype=float
+    )
 
     y_idx, x_idx, y_sep, x_sep = _nearest_grid_indices(
         temperature_cube,
@@ -1014,6 +1032,11 @@ def collocate_model_trajectory(
                 upper_pressure[:common_pressure_size],
                 time_fraction,
             )
+        pressure_size = min(model_pressure.size, model_level_numbers.size)
+        if pressure_size:
+            model_level_pressures[observation_index, :pressure_size] = model_pressure[
+                :pressure_size
+            ]
         if has_vector_winds or has_speed_direction:
             wind_profiles = []
             for time_index in (lower_time_index, upper_time_index):
@@ -1175,6 +1198,8 @@ def collocate_model_trajectory(
         "out_of_range_count": out_of_range_count,
         "clamped_time_count": clamped_time_count,
         "model_time_missing": model_time_missing,
+        "model_level_numbers": model_level_numbers,
+        "model_level_pressures": model_level_pressures,
     }
     if has_vector_winds or has_speed_direction:
         diagnostics["model_wind_eastward"] = wind_eastward_profile
@@ -1252,16 +1277,51 @@ def _components_from_speed_direction(speed, direction):
     return -speed * np.sin(angle), -speed * np.cos(angle)
 
 
-def _thin_wind_barbs(barbs, max_barbs=40):
-    """Thin a barb list by selecting actual levels evenly in log pressure."""
-    if len(barbs) <= max_barbs:
-        return barbs
+def _thin_wind_barbs(barbs, max_barbs=40, *, min_log_pressure_separation=0.025):
+    """Select non-overlapping native levels evenly in log pressure."""
+    if not barbs:
+        return []
     log_pressure = np.log(np.asarray([barb[2] for barb in barbs], dtype=float))
-    target_pressure = np.linspace(log_pressure.min(), log_pressure.max(), max_barbs)
-    selected = np.unique(
-        [int(np.argmin(np.abs(log_pressure - target))) for target in target_pressure]
+    pressure_span = float(log_pressure.max() - log_pressure.min())
+    non_overlapping_limit = (
+        int(pressure_span / min_log_pressure_separation) + 1
+        if pressure_span > 0.0
+        else 1
     )
-    return [barbs[index] for index in selected]
+    target_count = min(len(barbs), max_barbs, non_overlapping_limit)
+    if target_count == len(barbs) and (
+        len(barbs) == 1
+        or np.all(np.diff(np.sort(log_pressure)) >= min_log_pressure_separation)
+    ):
+        return barbs
+
+    target_pressure = np.linspace(log_pressure.min(), log_pressure.max(), target_count)
+    selected = []
+    for target in target_pressure:
+        available = [
+            index
+            for index in range(log_pressure.size)
+            if index not in selected
+            and all(
+                abs(log_pressure[index] - log_pressure[chosen])
+                >= min_log_pressure_separation
+                for chosen in selected
+            )
+        ]
+        if available:
+            selected.append(
+                min(available, key=lambda index: abs(log_pressure[index] - target))
+            )
+    return [barbs[index] for index in sorted(selected)]
+
+
+def _pressure_limits(pressure):
+    """Return finite pressure limits suitable for wind-barb thinning."""
+    pressure = np.asarray(pressure, dtype=float).reshape(-1)
+    pressure = pressure[np.isfinite(pressure) & (pressure > 0.0)]
+    if pressure.size == 0:
+        return None
+    return float(pressure.min()), float(pressure.max())
 
 
 def _wind_barb_triples(
@@ -1274,6 +1334,7 @@ def _wind_barb_triples(
     launch_datetime=None,
     observed=False,
     max_barbs=40,
+    pressure_limits=None,
 ):
     """Build Tephi wind-barb triples from speed/direction or vector components."""
     pressure = _pressure_to_hpa(pressure)
@@ -1346,6 +1407,9 @@ def _wind_barb_triples(
         & (speed_values >= 0.0)
         & np.isfinite(direction_values)
     )
+    if pressure_limits is not None:
+        lower_pressure, upper_pressure = sorted(pressure_limits)
+        valid &= (pressure >= lower_pressure) & (pressure <= upper_pressure)
     order = np.argsort(pressure[valid])[::-1]
     barbs = [
         (
@@ -1420,6 +1484,44 @@ def _minimum_tephigram_pressure(observed_pressure, default=100.0):
     if finite.size == 0:
         return default
     return max(default, float(np.min(finite)))
+
+
+def _set_tephigram_bottom_pressure(tephigram, target_pressure):
+    """Set the lower plot edge to a target pressure at the axes midpoint."""
+    from tephi.transforms import convert_Tt2pT, convert_xy2Tt
+
+    x0, x1 = tephigram.get_xlim()
+    y0, y1 = tephigram.get_ylim()
+    midpoint_x = x0 + (x1 - x0) / 2.0
+
+    def pressure_at(y_value):
+        temperature, theta = convert_xy2Tt(midpoint_x, y_value)
+        return float(convert_Tt2pT(temperature, theta)[0])
+
+    current_pressure = pressure_at(y0)
+    if np.isclose(current_pressure, target_pressure):
+        return
+
+    span = max(y1 - y0, 1.0)
+    low = y0
+    if current_pressure < target_pressure:
+        step = span
+        while pressure_at(low - step) < target_pressure:
+            step *= 2.0
+        high = low
+        low -= step
+    else:
+        high = min(y1, y0 + span)
+        while pressure_at(high) > target_pressure and high < y1 + span:
+            high += span
+
+    for _ in range(60):
+        midpoint = (low + high) / 2.0
+        if pressure_at(midpoint) > target_pressure:
+            low = midpoint
+        else:
+            high = midpoint
+    tephigram.set_ylim((low, y1))
 
 
 def _trajectory_values(values):
@@ -1608,6 +1710,92 @@ def _model_grid_geometry(model_cube, y_indices, x_indices):
     }
 
 
+def _model_level_crossings(
+    obs_pressure,
+    obs_latitude,
+    obs_longitude,
+    model_level_numbers,
+    model_level_pressures,
+    *,
+    max_annotations=12,
+):
+    """Locate a sensible subset of UM level crossings along an observed ascent."""
+    observed = np.asarray(obs_pressure, dtype=float).reshape(-1)
+    latitude = np.asarray(obs_latitude, dtype=float).reshape(-1)
+    longitude = np.asarray(obs_longitude, dtype=float).reshape(-1)
+    levels = np.asarray(model_level_numbers, dtype=int).reshape(-1)
+    level_pressures = np.asarray(model_level_pressures, dtype=float)
+    if (
+        level_pressures.ndim != 2
+        or level_pressures.shape != (observed.size, levels.size)
+        or latitude.size != observed.size
+        or longitude.size != observed.size
+    ):
+        return []
+
+    crossings = []
+    for level_index, level_number in enumerate(levels):
+        model_pressure = level_pressures[:, level_index]
+        valid = (
+            np.isfinite(observed)
+            & np.isfinite(model_pressure)
+            & np.isfinite(latitude)
+            & np.isfinite(longitude)
+        )
+        for index in np.flatnonzero(valid[:-1] & valid[1:]):
+            lower_delta = observed[index] - model_pressure[index]
+            upper_delta = observed[index + 1] - model_pressure[index + 1]
+            if lower_delta * upper_delta > 0.0:
+                continue
+            denominator = lower_delta - upper_delta
+            fraction = (
+                0.0
+                if denominator == 0.0
+                else np.clip(lower_delta / denominator, 0.0, 1.0)
+            )
+            crossings.append(
+                {
+                    "level": int(level_number),
+                    "pressure": float(
+                        np.interp(
+                            fraction,
+                            [0.0, 1.0],
+                            [
+                                model_pressure[index],
+                                model_pressure[index + 1],
+                            ],
+                        )
+                    ),
+                    "latitude": float(
+                        latitude[index]
+                        + fraction * (latitude[index + 1] - latitude[index])
+                    ),
+                    "longitude": float(
+                        longitude[index]
+                        + fraction * (longitude[index + 1] - longitude[index])
+                    ),
+                }
+            )
+            break
+
+    crossings.sort(key=lambda crossing: crossing["level"])
+    preferred = [
+        crossing
+        for crossing in crossings
+        if crossing["level"] == 10
+        or (crossing["level"] >= 20 and crossing["level"] % 10 == 0)
+    ]
+    if not preferred:
+        preferred = crossings
+    if len(preferred) > max_annotations:
+        preferred = [
+            crossing
+            for index, crossing in enumerate(preferred)
+            if index % int(np.ceil(len(preferred) / max_annotations)) == 0
+        ]
+    return preferred[:max_annotations]
+
+
 def plot_radiosonde_trajectory_model_grid(
     model_cube,
     obs_pressure,
@@ -1670,7 +1858,7 @@ def plot_radiosonde_trajectory_model_grid(
     axes.scatter(
         grid["longitude"],
         grid["latitude"],
-        s=18,
+        s=12,
         color="black",
         marker="o",
         label="Selected model grid points",
@@ -1694,6 +1882,46 @@ def plot_radiosonde_trajectory_model_grid(
                 zorder=3,
             )
 
+    level_crossings = _model_level_crossings(
+        pressure,
+        latitude,
+        longitude,
+        collocation_diagnostics.get("model_level_numbers", ()),
+        collocation_diagnostics.get("model_level_pressures", ()),
+    )
+    if level_crossings:
+        axes.scatter(
+            [crossing["longitude"] for crossing in level_crossings],
+            [crossing["latitude"] for crossing in level_crossings],
+            s=16,
+            marker="D",
+            facecolor="white",
+            edgecolor="black",
+            linewidth=0.8,
+            label="UM model-level crossings",
+            transform=ccrs.PlateCarree(),
+            zorder=6,
+        )
+        for crossing_index, crossing in enumerate(level_crossings):
+            x_offset = 6 if crossing_index % 2 == 0 else -6
+            axes.annotate(
+                f"L{crossing['level']}",
+                (crossing["longitude"], crossing["latitude"]),
+                xycoords=ccrs.PlateCarree()._as_mpl_transform(axes),
+                xytext=(x_offset, 4),
+                horizontalalignment="left" if x_offset > 0 else "right",
+                textcoords="offset points",
+                fontsize=6,
+                fontweight="bold",
+                bbox={
+                    "facecolor": "white",
+                    "edgecolor": "none",
+                    "alpha": 0.75,
+                    "pad": 0.2,
+                },
+                zorder=7,
+            )
+
     valid_positions = np.flatnonzero(valid_trajectory)
     launch_index = valid_positions[0]
     final_index = valid_positions[-1]
@@ -1701,7 +1929,7 @@ def plot_radiosonde_trajectory_model_grid(
         longitude[launch_index],
         latitude[launch_index],
         marker="^",
-        markersize=8,
+        markersize=5,
         color="green",
         label="Launch",
         transform=ccrs.PlateCarree(),
@@ -1711,7 +1939,7 @@ def plot_radiosonde_trajectory_model_grid(
         longitude[final_index],
         latitude[final_index],
         marker="s",
-        markersize=7,
+        markersize=5,
         color="red",
         label="Final position",
         transform=ccrs.PlateCarree(),
@@ -1749,7 +1977,7 @@ def plot_radiosonde_trajectory_model_grid(
     gridlines.right_labels = False
     gridlines.xformatter = LongitudeFormatter()
     gridlines.yformatter = LatitudeFormatter()
-    axes.legend(loc="best", fontsize="x-small")
+    axes.legend(loc="best", fontsize="xx-small")
     axes.set_title(title)
 
     figure.savefig(filename, dpi=150, bbox_inches="tight")
@@ -1975,7 +2203,8 @@ def plot_tephigram(
                 obs_p,
                 eastward=trajectory_model_profile[2]["model_wind_eastward"],
                 northward=trajectory_model_profile[2]["model_wind_northward"],
-                max_barbs=24,
+                max_barbs=len(obs_wind_barbs) or 40,
+                pressure_limits=_pressure_limits(obs_p),
             )
 
     if not trajectory_following:
@@ -2132,7 +2361,8 @@ def plot_tephigram(
                 _selected_model_input(model_northward_wind_cube, model_northward_wind)
             ),
             launch_datetime=launch_datetime,
-            max_barbs=80,
+            max_barbs=len(obs_wind_barbs) or 40,
+            pressure_limits=_pressure_limits(obs_p),
         )
 
     obs_temp_profile = _profile_pair(obs_p, obs_t)
@@ -2155,8 +2385,12 @@ def plot_tephigram(
 
     figure = plt.figure(figsize=(7, 7), dpi=150)
     tephigram = tephi.TephiAxes()
-    tephigram.add_isobars()
-    tephigram.add_wet_adiabats()
+    tephigram.add_isobars(min_theta=-50)
+    wet_adiabat_ticks = [-28, -21, -14, -7, 0, *range(7, 61, 7)]
+    tephigram.add_wet_adiabats(
+        ticks=wet_adiabat_ticks,
+        nbins=len(wet_adiabat_ticks),
+    )
     tephigram.add_mixing_ratios()
     observed_temperature_plot = tephigram.plot(
         obs_temp_profile,
@@ -2221,6 +2455,15 @@ def plot_tephigram(
                 linewidth=0.8,
                 zorder=13,
             )
+            wind_legend_handles.append(
+                Line2D(
+                    [],
+                    [],
+                    color="blue",
+                    linewidth=1.5,
+                    label="Model wind",
+                )
+            )
     if model_dew_profile.size:
         tephigram.plot(
             model_dew_profile,
@@ -2228,24 +2471,35 @@ def plot_tephigram(
             linestyle="--",
             color="blue",
         )
+    observed_pressure_limits = _pressure_limits(obs_p)
+    if observed_pressure_limits is not None:
+        _set_tephigram_bottom_pressure(tephigram, observed_pressure_limits[1] + 5.0)
     for axis in tephigram.axis.values():
         axis.major_ticklabels.set_fontsize(8)
-    profile_legend = tephigram.get_legend()
-    if profile_legend is not None:
-        profile_legend.remove()
-    tephigram.legend(loc="upper left", fancybox=True, shadow=True, fontsize="x-small")
+    handles, labels = tephigram.get_legend_handles_labels()
+    profile_legend = tephigram.legend(
+        handles,
+        labels,
+        loc="upper left",
+        fancybox=True,
+        shadow=True,
+        fontsize="x-small",
+    )
 
     title = get_recipe_metadata().get("title", "")
     if launch_datetime is not None:
         title = f"{title}\nLaunch: {launch_datetime}"
     tephigram.figure.suptitle(title)
     if wind_legend_handles:
-        tephigram.figure.legend(
+        wind_legend = tephigram.legend(
             handles=wind_legend_handles,
-            loc="lower center",
+            loc="lower left",
             ncol=len(wind_legend_handles),
-            fontsize="small",
+            fontsize="x-small",
+            framealpha=0.9,
         )
+        tephigram.add_artist(wind_legend)
+        tephigram.add_artist(profile_legend)
 
     if filename is None:
         filename = f"{slugify(title)}.png"
