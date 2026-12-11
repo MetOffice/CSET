@@ -264,13 +264,10 @@ def convert_to_beaufort_scale(
 def scz(wind_gust, pressure):
     """Diagnose the Shallow Convective Zone (SCZ)."""
     # Differentiate with respect to time.
-    dugdt = differentiate(wind_gust, "time")
+    # dugdt = differentiate(wind_gust, "time")
     dpdt = differentiate(pressure, "time")
     dpdt_mask = generate_mask(dpdt, "lt", 0.0)
-    # Regrid onto a consistent grid so we can apply the mask.
-    dugdt_regrid = regrid_onto_cube(dugdt, dpdt_mask, method="Linear")
     # Mask by points that are deepening only - expected to occur in developing cyclones.
-    print(dugdt_regrid)
-    print(dpdt_mask)
-    scz = apply_mask(dugdt_regrid, dpdt_mask)
+    scz = apply_mask(wind_gust, dpdt_mask)
+    scz = differentiate(scz, "time")
     return scz
