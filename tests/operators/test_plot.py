@@ -26,13 +26,14 @@ import numpy as np
 import pytest
 
 from CSET.operators import collapse, constraints, filters, plot, read
+from CSET.operators.plot import _common, _histogram, _scatter, _series, _spatial
 
 
 def test_setup_spatial_map(cube):
     """Setup spatial map."""
     # Test setup map function returns GeoAxes instance.
     figure = mpl.figure.Figure()
-    axes = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
+    axes = _spatial._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
     assert axes == figure.gca()
 
     # Check spatial map bounds cut out the correct area (around Exeter).
@@ -46,7 +47,7 @@ def test_setup_spatial_map_dateline(cube):
     # Test for cube crossing dateline example.
     cube = read.read_cubes("tests/test_data/air_temperature_dateline.nc")[0]
     figure = mpl.figure.Figure()
-    axes_dl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
+    axes_dl = _spatial._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
     assert axes_dl == figure.gca()
     # Test map bounds based on known pre-set domain KGO values.
     bounds = axes_dl.get_extent()
@@ -61,7 +62,7 @@ def test_setup_spatial_map_global(cube):
     # Test for global cube example.
     cube = read.read_cubes("tests/test_data/air_temperature_global.nc")[0]
     figure = mpl.figure.Figure()
-    axes_gl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
+    axes_gl = _spatial._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
     assert axes_gl == figure.gca()
     # Test map bounds based on cube-relative calculation of KGO values.
     bounds = axes_gl.get_extent()
@@ -74,7 +75,7 @@ def test_setup_spatial_map_global(cube):
 def test_setup_spatial_map_npole(north_polar_cube):
     """Setup spatial map for Arctic example."""
     figure = mpl.figure.Figure()
-    axes_gl = plot._setup_spatial_map(
+    axes_gl = _spatial._setup_spatial_map(
         north_polar_cube, figure, mpl.colormaps["viridis"]
     )
     assert axes_gl == figure.gca()
@@ -84,7 +85,7 @@ def test_setup_spatial_map_npole(north_polar_cube):
 def test_setup_spatial_map_spole(south_polar_cube):
     """Setup spatial map for Antarctic example."""
     figure = mpl.figure.Figure()
-    axes_gl = plot._setup_spatial_map(
+    axes_gl = _spatial._setup_spatial_map(
         south_polar_cube, figure, mpl.colormaps["viridis"]
     )
     assert axes_gl == figure.gca()
@@ -98,7 +99,7 @@ def test_setup_spatial_map_spole_half_domain(south_polar_cube):
     cube = cube.intersection(longitude=(90, 270))
 
     figure = mpl.figure.Figure()
-    axes_gl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
+    axes_gl = _spatial._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
     assert axes_gl == figure.gca()
     assert axes_gl.projection == ccrs.SouthPolarStereo(central_longitude=180.0)
 
@@ -107,7 +108,7 @@ def test_setup_spatial_map_nocoast(cube):
     """Setup spatial map without coastline default."""
     cube.rename("surface_altitude")
     figure = mpl.figure.Figure()
-    axes_gl = plot._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
+    axes_gl = _spatial._setup_spatial_map(cube, figure, mpl.colormaps["viridis"])
     assert axes_gl == figure.gca()
 
 
@@ -115,7 +116,7 @@ def test_set_title_and_filename_filename_single_sequence(cube):
     """Setup plot title and filename for single output, sequence input."""
     seq_coord = cube.coord("time")
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", "filename"
     )
     assert plot_filename == "filename.png"
@@ -126,7 +127,7 @@ def test_set_title_and_filename_filename_single_nosequence(cube):
     """Setup plot title and filename for single output, no sequence."""
     seq_coord = cube.coord("time")[0]
     nplot = np.size(cube.coord("time").points)
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", "filename"
     )
     assert plot_filename == "filename_20220921030000.png"
@@ -137,7 +138,7 @@ def test_set_title_and_filename_nofilename_single_sequence(cube):
     """Setup plot title and filename for single output with multi-sequence."""
     seq_coord = cube.coord("time")
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", None
     )
     assert plot_filename == "recipe_20220921030000_20220921050000.png"
@@ -149,7 +150,7 @@ def test_set_title_and_filename_nofilename_single_nobounds(cube):
     seq_coord = cube.coord("time")[0]
     seq_coord.bounds = None
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", None
     )
     assert plot_filename == "recipe_20220921030000.png"
@@ -160,7 +161,7 @@ def test_set_title_and_filename_nofilename_multi_sequence(cube):
     """Setup plot title and filename for sequence output."""
     seq_coord = cube.coord("time")[0]
     nplot = np.size(cube.coord("time").points)
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", None
     )
     assert plot_filename == "recipe_20220921030000.png"
@@ -172,7 +173,7 @@ def test_set_title_and_filename_filename_aggregated(long_forecast_multi_day):
     collapsed_cube = collapse.collapse_by_hour_of_day(long_forecast_multi_day, "MEAN")
     seq_coord = collapsed_cube.coord("hour")
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", "filename"
     )
     assert plot_filename == "filename.png"
@@ -184,7 +185,7 @@ def test_set_title_and_filename_nofilename_aggregated(long_forecast_multi_day):
     collapsed_cube = collapse.collapse_by_hour_of_day(long_forecast_multi_day, "MEAN")
     seq_coord = collapsed_cube.coord("hour")
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", None
     )
     assert plot_filename == "recipe_0hours_23hours.png"
@@ -195,7 +196,7 @@ def test_set_title_and_filename_multidim_aggregated(long_forecast_multi_day):
     """Setup plot title and filename for 2D time aggregated output (3 cases)."""
     seq_coord = long_forecast_multi_day.coord("time")
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", None
     )
     assert plot_filename == "recipe_3cases.png"
@@ -207,7 +208,7 @@ def test_set_title_and_filename_reference_time(cube):
     cube.coord("time").attributes["number_reference_times"] = 10
     seq_coord = cube.coord("time")[0]
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", None
     )
     assert plot_filename == "recipe_10cases.png"
@@ -225,7 +226,7 @@ def test_set_title_and_filename_year_one(cube):
     seq_coord = cube.coord("time")
     # Check no time information added to plot title or filename
     nplot = 1
-    plot_title, plot_filename = plot._set_title_and_filename(
+    plot_title, plot_filename = _common._set_title_and_filename(
         seq_coord, nplot, "recipe", None
     )
     assert plot_filename == "recipe.png"
@@ -236,7 +237,7 @@ def test_set_axis_range_single_cube(cube, tmp_working_dir):
     """Test _set_axis_range with a single cube, without levels set."""
     cubes = iris.cube.CubeList([cube])
 
-    vmin, vmax = plot._set_axis_range(cubes)
+    vmin, vmax = _common._set_axis_range(cubes)
 
     assert vmin == cube.data.min()
     assert vmax == cube.data.max()
@@ -246,7 +247,7 @@ def test_set_axis_range_cubelist(cube, tmp_working_dir):
     """Test _set_axis_range with a cubelist, without levels set."""
     cubes = iris.cube.CubeList([cube, 2.0 * cube])
 
-    vmin, vmax = plot._set_axis_range(cubes)
+    vmin, vmax = _common._set_axis_range(cubes)
 
     assert vmin == cube.data.min()
     assert vmax == 2.0 * cube.data.max()
@@ -257,7 +258,7 @@ def test_set_axis_range_levels(cube, tmp_working_dir):
     cube.rename("land_binary_mask")
     cubes = iris.cube.CubeList([cube])
 
-    vmin, vmax = plot._set_axis_range(cubes)
+    vmin, vmax = _common._set_axis_range(cubes)
 
     assert vmin == 0.0
     assert vmax == 1.0
@@ -273,7 +274,7 @@ def test_spatial_contour_plot(cube, tmp_working_dir):
 
 
 def test_contour_plot_sequence(cube, tmp_working_dir):
-    """Plot sequence of contour plots."""
+    """Plot sequence of contour plot."""
     plot.spatial_contour_plot(cube, sequence_coordinate="time")
     assert Path("air_temperature_20220921030000.png").is_file()
     assert Path("air_temperature_20220921040000.png").is_file()
@@ -347,7 +348,7 @@ def test_vector_plot_with_filename(vector_cubes, tmp_working_dir):
 
 @pytest.mark.slow
 def test_vector_plot_sequence(vector_cubes, tmp_working_dir):
-    """Plot a sequence of vector plots."""
+    """Plot a sequence of vector plot."""
     plot.vector_plot(
         vector_cubes[0],
         vector_cubes[1],
@@ -373,7 +374,7 @@ def test_vector_plot_check(vector_cubes, tmp_working_dir):
 
 
 def test_postage_stamp_contour_plot(ensemble_cube, tmp_working_dir):
-    """Plot postage stamp plots of ensemble data."""
+    """Plot postage stamp plot of ensemble data."""
     # Get a single time step.
     ensemble_cube_3d = next(ensemble_cube.slices_over("time"))
     plot.spatial_contour_plot(ensemble_cube_3d)
@@ -418,7 +419,7 @@ def test_spatial_pcolormesh_levels(cube, tmp_working_dir, caplog):
 
 
 def test_pcolormesh_plot_sequence(cube, tmp_working_dir):
-    """Plot sequence of pcolormesh plots."""
+    """Plot sequence of pcolormesh plot."""
     plot.spatial_pcolormesh_plot(cube, sequence_coordinate="time")
     assert Path("air_temperature_20220921030000.png").is_file()
     assert Path("air_temperature_20220921040000.png").is_file()
@@ -445,7 +446,7 @@ def test_spatial_point_cube(point_cube, tmp_working_dir):
 
 
 def test_postage_stamp_pcolormesh_plot(ensemble_cube, tmp_working_dir):
-    """Plot postage stamp plots of ensemble data."""
+    """Plot postage stamp plot of ensemble data."""
     # Get a single time step.
     ensemble_cube_3d = next(ensemble_cube.slices_over("time"))
     plot.spatial_pcolormesh_plot(ensemble_cube_3d)
@@ -604,7 +605,7 @@ def test_select_series_coord_frequency_fallback(power_spectrum_cube):
     wl = iris.coords.DimCoord(freq.points, long_name="wavelength")
     power_spectrum_cube.add_aux_coord(pw, dims)
     power_spectrum_cube.add_aux_coord(wl, dims)
-    xcoord = plot._select_series_coord(power_spectrum_cube, "frequency")
+    xcoord = _series._select_series_coord(power_spectrum_cube, "frequency")
     assert xcoord.name() in {"physical_wavenumber", "wavelength"}
 
 
@@ -615,7 +616,7 @@ def test_select_series_coord_frequency_fallback_wavelength(power_spectrum_cube):
     power_spectrum_cube.remove_coord("frequency")
     wl = iris.coords.DimCoord(freq.points, long_name="wavelength")
     power_spectrum_cube.add_aux_coord(wl, dims)
-    xcoord = plot._select_series_coord(power_spectrum_cube, "frequency")
+    xcoord = _series._select_series_coord(power_spectrum_cube, "frequency")
     assert xcoord.name() == "wavelength"
 
 
@@ -628,7 +629,7 @@ def test_select_series_coord_frequency_multiple_fallbacks(power_spectrum_cube):
     wl = iris.coords.DimCoord(freq.points, long_name="wavelength")
     power_spectrum_cube.add_aux_coord(pw, dims)
     power_spectrum_cube.add_aux_coord(wl, dims)
-    xcoord = plot._select_series_coord(power_spectrum_cube, "frequency")
+    xcoord = _series._select_series_coord(power_spectrum_cube, "frequency")
     assert xcoord.name() in {"physical_wavenumber", "wavelength"}
 
 
@@ -636,7 +637,7 @@ def test_select_series_coord_no_fallbacks(power_spectrum_cube):
     """Raise error when no valid coordinates exist."""
     power_spectrum_cube.remove_coord("frequency")
     with pytest.raises(iris.exceptions.CoordinateNotFoundError):
-        plot._select_series_coord(power_spectrum_cube, "frequency")
+        _series._select_series_coord(power_spectrum_cube, "frequency")
 
 
 def test_plot_line_series_too_many_dimensions(cube, tmp_working_dir):
@@ -707,7 +708,7 @@ def test_plot_and_save_postage_stamp_power_spectrum_series_single_member(
 
     coords = cube.coords()
 
-    plot._plot_and_save_postage_stamp_power_spectrum_series(
+    _series._plot_and_save_postage_stamp_power_spectrum_series(
         cubes=cube,
         coords=coords,
         stamp_coordinate="realization",
@@ -732,7 +733,7 @@ def test_plot_and_save_postage_stamp_power_spectrum_series_multi_member(
 
     coords = cube.coords()
 
-    plot._plot_and_save_postage_stamp_power_spectrum_series(
+    _series._plot_and_save_postage_stamp_power_spectrum_series(
         cubes=cube,
         coords=coords,
         stamp_coordinate="realization",
@@ -759,7 +760,7 @@ def test_plot_and_save_postage_stamps_in_single_plot_power_spectrum_series_singl
 
     coords = cube.coords()
 
-    plot._plot_and_save_postage_stamps_in_single_plot_power_spectrum_series(
+    _series._plot_and_save_postage_stamps_in_single_plot_power_spectrum_series(
         cubes=cube,
         coords=coords,
         stamp_coordinate="realization",
@@ -786,7 +787,7 @@ def test_plot_and_save_postage_stamps_in_single_plot_power_spectrum_series_multi
 
     coords = cube.coords()
 
-    plot._plot_and_save_postage_stamps_in_single_plot_power_spectrum_series(
+    _series._plot_and_save_postage_stamps_in_single_plot_power_spectrum_series(
         cubes=cube,
         coords=coords,
         stamp_coordinate="realization",
@@ -883,7 +884,7 @@ def test_plot_histogram_no_sequence_coordinate(histogram_cube, tmp_working_dir):
 
 
 def test_plot_histogram_with_filename(histogram_cube, tmp_working_dir):
-    """Plot sequence of contour plots."""
+    """Plot sequence of contour plot."""
     plot.plot_histogram_series(
         histogram_cube, filename="test", sequence_coordinate="time"
     )
@@ -892,7 +893,7 @@ def test_plot_histogram_with_filename(histogram_cube, tmp_working_dir):
 
 
 def test_plot_histogram_update_vmin_vmax(histogram_cube, tmp_working_dir, caplog):
-    """Plot sequence of contour plots and check levels."""
+    """Plot sequence of contour plot and check levels."""
     histogram_cube.rename("surface_microphysical_rainfall_rate")
     plot.plot_histogram_series(
         histogram_cube, filename="test", sequence_coordinate="time"
@@ -916,7 +917,7 @@ def test_plot_histogram_update_vmin_vmax(histogram_cube, tmp_working_dir, caplog
 
 
 def test_plot_histogram_single_plot(histogram_cube, tmp_working_dir):
-    """Plot sequence of contour plots."""
+    """Plot sequence of contour plot."""
     plot.plot_histogram_series(
         histogram_cube, filename="test", sequence_coordinate="time", single_plot=True
     )
@@ -937,7 +938,7 @@ def test_plot_histogram_series_multi_model(histogram_cube, tmp_working_dir):
 def test_plot_and_save_histogram_series_bins(histogram_cube, tmp_working_dir, caplog):
     """Test plotting a postage stamp histogram."""
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test",
@@ -960,7 +961,7 @@ def test_plot_and_save_histogram_series_bins_precip(
     histogram_cube.rename("surface_microphysical_rainfall_flux")
     histogram_cube.units = "kg m-2 s-1"
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test surface_microphysical",
@@ -983,7 +984,7 @@ def test_plot_and_save_histogram_series_bins_precip_amount(
     histogram_cube.rename("surface_microphysical_rainfall_amount")
     histogram_cube.units = "kg m-2 s-1"
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test surface_microphysical_amount",
@@ -1004,7 +1005,7 @@ def test_plot_and_save_histogram_series_bins_lightning(
 ):
     """Test plotting a lightning histogram."""
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test lightning",
@@ -1022,7 +1023,7 @@ def test_plot_and_save_histogram_series_bins_lightning(
 
 def test_plot_and_save_postage_stamp_histogram_series(histogram_cube, tmp_working_dir):
     """Test plotting a postage stamp histogram."""
-    plot._plot_and_save_postage_stamp_histogram_series(
+    _histogram._plot_and_save_postage_stamp_histogram_series(
         cube=histogram_cube,
         filename="test.png",
         title="Test",
@@ -1038,7 +1039,7 @@ def test_plot_and_save_postage_stamps_in_single_plot_histogram_series(
     histogram_cube, tmp_working_dir
 ):
     """Test plotting a multiline histogram for multiple ensemble members."""
-    plot._plot_and_save_postage_stamps_in_single_plot_histogram_series(
+    _histogram._plot_and_save_postage_stamps_in_single_plot_histogram_series(
         cube=histogram_cube,
         filename="test.png",
         title="Test",
@@ -1090,7 +1091,7 @@ def test_plot_scatter_series_hexbin(cube, tmp_working_dir):
     cube1.attributes["model_name"] = "model1"
     cube2 = cube.copy()
     cube2.attributes["model_name"] = "model2"
-    plot._plot_and_save_scatter_series(
+    _scatter._plot_and_save_scatter_series(
         [cube1, cube2], "test.png", "title", 0.0, 10.0, hexbin=True
     )
     assert Path("test.png").is_file()
@@ -1102,7 +1103,7 @@ def test_plot_hexbin_incorrect_number_of_cubes(cube, tmp_working_dir):
     with pytest.raises(
         ValueError, match="Cubes should contain exactly 2 cubes for hexbin plotting."
     ):
-        plot._plot_and_save_scatter_series(
+        _scatter._plot_and_save_scatter_series(
             no_cubes, "test.png", "title", 0.0, 10.0, hexbin=True
         )
 
@@ -1193,7 +1194,7 @@ def test_save_close_figure(tmp_working_dir, caplog):
     fig = mpl.pyplot.figure()
     message_match = False
     with caplog.at_level(logging.INFO):
-        plot._save_close_figure(fig, "my test", "test_filename.png")
+        _common._save_close_figure(fig, "my test", "test_filename.png")
         for _, _, message in caplog.record_tuples:
             if message == "Saved my test plot to test_filename.png":
                 message_match = True
@@ -1206,7 +1207,7 @@ def test_save_close_figure_in_gallery(tmp_working_dir, monkeypatch):
     fig = mpl.pyplot.figure()
     with monkeypatch.context() as mp:
         mp.setattr("sys.modules", {"sphinx_gallery": None})
-        plot._save_close_figure(fig, "my test", "test_filename.png")
+        _common._save_close_figure(fig, "my test", "test_filename.png")
     assert not (tmp_working_dir / "test_filename.png").exists()
 
 
@@ -1214,19 +1215,19 @@ def test_get_plot_resolution(tmp_working_dir):
     """Test getting the plot resolution."""
     with open("meta.json", "wt", encoding="UTF-8") as fp:
         fp.write('{"plot_resolution": 72}')
-    resolution = plot._get_plot_resolution()
+    resolution = _common._get_plot_resolution()
     assert resolution == 72
 
 
 def test_get_plot_resolution_unset(tmp_working_dir):
     """Test getting the default plot resolution when unset."""
-    resolution = plot._get_plot_resolution()
+    resolution = _common._get_plot_resolution()
     assert resolution == 100
 
 
 def test_get_start_end_strings_nobounds(cube):
     """Test setting (startstring, endstring) from coord points."""
-    title, fname = plot._get_start_end_strings(cube.coord("time"), use_bounds=False)
+    title, fname = _common._get_start_end_strings(cube.coord("time"), use_bounds=False)
     assert title == "\n [2022-09-21 03:00:00 to 2022-09-21 05:00:00]"
     assert fname == "_20220921030000_20220921050000"
 
@@ -1241,14 +1242,14 @@ def test_get_start_end_strings_bounds(cubes):
         ),
     )
 
-    title, fname = plot._get_start_end_strings(cube.coord("time"), use_bounds=True)
+    title, fname = _common._get_start_end_strings(cube.coord("time"), use_bounds=True)
     assert title == "\n [2022-09-21 03:00:00 to 2022-09-21 05:00:00]"
     assert fname == "_20220921030000_20220921050000"
 
 
 def test_get_start_end_strings_remove_bounds(cube):
     """Test setting (startstring, endstring) from coord with no bounds."""
-    title, fname = plot._get_start_end_strings(cube.coord("time"), use_bounds=True)
+    title, fname = _common._get_start_end_strings(cube.coord("time"), use_bounds=True)
     assert title == "\n [2022-09-21 03:00:00 to 2022-09-21 05:00:00]"
     assert fname == "_20220921030000_20220921050000"
 
@@ -1256,34 +1257,34 @@ def test_get_start_end_strings_remove_bounds(cube):
 def test_set_ensemble_title_realization():
     """Test setting postage stamp title for different coord inputs."""
     stamp_coord = iris.coords.DimCoord([1], var_name="realization")
-    assert plot._set_postage_stamp_title(stamp_coord) == "Member #1"
+    assert _common._set_postage_stamp_title(stamp_coord) == "Member #1"
 
     stamp_coord = iris.coords.DimCoord([1], var_name="member")
-    assert plot._set_postage_stamp_title(stamp_coord) == "Member #1"
+    assert _common._set_postage_stamp_title(stamp_coord) == "Member #1"
 
     stamp_coord = iris.coords.DimCoord([1], var_name="sample")
-    assert plot._set_postage_stamp_title(stamp_coord) == "Sample #1"
+    assert _common._set_postage_stamp_title(stamp_coord) == "Sample #1"
 
     stamp_coord = iris.coords.DimCoord([1], var_name="pseudo_level")
-    assert plot._set_postage_stamp_title(stamp_coord) == "Pseudo_level #1"
+    assert _common._set_postage_stamp_title(stamp_coord) == "Pseudo_level #1"
 
 
 def test_set_ensemble_title_time(cube):
     """Test setting postage stamp title for time stamp_coord input."""
     stamp_coord = cube.coord("time")
-    assert plot._set_postage_stamp_title(stamp_coord) == "2022-09-21 03:00:00"
+    assert _common._set_postage_stamp_title(stamp_coord) == "2022-09-21 03:00:00"
 
 
 def test_invalid_plotting_method_spatial_plot(cube, tmp_working_dir):
     """Test plotting a spatial plot with an invalid method."""
     with pytest.raises(ValueError, match="Unknown plotting method"):
-        plot._plot_and_save_spatial_plot(cube, "filename", "title", "invalid")
+        _spatial._plot_and_save_spatial_plot(cube, "filename", "title", "invalid")
 
 
 def test_invalid_plotting_method_postage_stamp_spatial_plot(cube, tmp_working_dir):
     """Test plotting a postage stamp spatial plot with an invalid method."""
     with pytest.raises(ValueError, match="Unknown plotting method"):
-        plot._plot_and_save_postage_stamp_spatial_plot(
+        _spatial._plot_and_save_postage_stamp_spatial_plot(
             cube, "filename", "realization", "title", "invalid"
         )
 
@@ -1295,7 +1296,7 @@ def test_append_to_plot_index(monkeypatch, tmp_working_dir):
     with open("meta.json", "wt") as fp:
         fp.write('{"plots":["plot_1"]}\n')
 
-    plot._append_to_plot_index(["plot_2"])
+    _common._append_to_plot_index(["plot_2"])
 
     with open("meta.json", "rt") as fp:
         meta = json.load(fp)
@@ -1304,14 +1305,14 @@ def test_append_to_plot_index(monkeypatch, tmp_working_dir):
 
 
 def test_append_to_plot_index_aggregation(monkeypatch, tmp_working_dir):
-    """Ensure the datetime is not written for aggregation plots."""
+    """Ensure the datetime is not written for aggregation plot."""
     # Setup environment and required file.
     monkeypatch.setenv("CYLC_TASK_CYCLE_POINT", "20000101T0000Z")
     monkeypatch.setenv("DO_CASE_AGGREGATION", "True")
     with open("meta.json", "wt") as fp:
         fp.write("{}\n")
 
-    plot._append_to_plot_index(["plot_1"])
+    _common._append_to_plot_index(["plot_1"])
 
     with open("meta.json", "rt") as fp:
         meta = json.load(fp)
@@ -1624,7 +1625,7 @@ def test_plot_and_save_histogram_series_long_name_feature_max(
     histogram_cube.rename("feature_max")
     histogram_cube.units = "mm s-1"
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test feature_max",
@@ -1648,7 +1649,7 @@ def test_plot_and_save_histogram_series_long_name_feature_mean(
     histogram_cube.rename("feature_mean")
     histogram_cube.units = "mm s-1"
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test feature_mean",
@@ -1672,7 +1673,7 @@ def test_plot_and_save_histogram_series_long_name_feature_effective_diameter(
     histogram_cube.rename("feature_effective_diameter")
     histogram_cube.units = "km"
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test feature_effective_diameter",
@@ -1696,7 +1697,7 @@ def test_plot_and_save_histogram_series_long_name_feature_size(
     histogram_cube.rename("feature_size")
     histogram_cube.units = "km"
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test feature_size",
@@ -1719,7 +1720,7 @@ def test_plot_and_save_histogram_series_no_long_name(
     """Test plotting a histogram with no long_name."""
     histogram_cube.long_name = None
     with caplog.at_level(logging.DEBUG):
-        plot._plot_and_save_histogram_series(
+        _histogram._plot_and_save_histogram_series(
             cubes=histogram_cube,
             filename="test.png",
             title="Test no long name",

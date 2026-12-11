@@ -22,7 +22,8 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 
-from CSET.operators import _colormaps, misc
+from CSET.operators import misc
+from CSET.operators.plot import _colormaps
 
 
 def test_load_colorbar_map():
@@ -298,12 +299,12 @@ def test_colorbar_map_levels_missing_pressure_level(
         cmap, levels, norm = _colormaps.colorbar_map_levels(cube_288hPa)
         assert caplog.record_tuples == [
             (
-                "CSET.operators._colormaps",
+                "CSET.operators.plot._colormaps",
                 logging.DEBUG,
                 "temperature_at_pressure_levels has no colorbar definition for pressure level 288.",
             ),
             (
-                "CSET.operators._colormaps",
+                "CSET.operators.plot._colormaps",
                 logging.DEBUG,
                 "Using min and max for temperature_at_pressure_levels colorbar.",
             ),
