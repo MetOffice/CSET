@@ -9,76 +9,17 @@ steps:
     subarea_type: $SUBAREA_TYPE
     subarea_extent: $SUBAREA_EXTENT
 
-  - operator: maths.multiplication
-    multiplicand:
-        operator: filters.generate_mask
-        mask_field:
-            operator: maths.subtraction
-            minuend:
-                operator: maths.multiplication
-                multiplicand:
-                    operator: maths.differentiate
-                    cubes:
-                        operator: maths.differentiate
-                        cubes:
-                            operator: filters.filter_multiple_cubes
-                            constraint:
-                                operator: constraints.generate_var_constraint
-                                varname: air_pressure_at_mean_sea_level
-                        coordinate: "grid_latitude"
-                    coordinate: "grid_latitude"
-                multiplier:
-                    operator: maths.differentiate
-                    cubes:
-                        operator: maths.differentiate
-                        cubes:
-                            operator: filters.filter_multiple_cubes
-                            constraint:
-                                operator: constraints.generate_var_constraint
-                                varname: air_pressure_at_mean_sea_level
-                        coordinate: "grid_longitude"
-                    coordinate: "grid_longitude"
-            subtrahend:
-                operator: maths.multiplication
-                multiplicand:
-                    operator: maths.differentiate
-                    cubes:
-                        operator: maths.differentiate
-                        cubes:
-                            operator: filters.filter_multiple_cubes
-                            constraint:
-                                operator: constraints.generate_var_constraint
-                                varname: air_pressure_at_mean_sea_level
-                        coordinate: "grid_latitude"
-                    coordinate: "grid_longitude"
-                multiplier:
-                    operator: maths.differentiate
-                    cubes:
-                        operator: maths.differentiate
-                        cubes:
-                            operator: filters.filter_multiple_cubes
-                            constraint:
-                                operator: constraints.generate_var_constraint
-                                varname: air_pressure_at_mean_sea_level
-                        coordinate: "grid_latitude"
-                    coordinate: "grid_longitude"
-        condition: "gt"
-        value: 0.0
-    multiplier:
-        operator: filters.generate_mask
-        mask_field:
-            operator: maths.differentiate
-            cubes:
-                operator: maths.differentiate
-                cubes:
-                    operator: filters.filter_multiple_cubes
-                    constraint:
-                        operator: constraints.generate_var_constraint
-                        varname: air_pressure_at_mean_sea_level
-                coordinate: "grid_longitude"
-            coordinate: "grid_longitude"
-        condition: "gt"
-        value: 0.0
+  - operator: wind.scz
+    wind_gust:
+        operator: filters.filter_multiple_cubes
+        constraint:
+            operator: constraints.generate_var_constraint
+            varname: wind_speed_of_gust
+    pressure:
+        operator: filters.filter_multiple_cubes
+        constraint:
+            operator: constraints.generate_var_constraint
+            varname: air_pressure_at_mean_sea_level
 
   - operator: collapse.collapse
     coordinate: [time]
