@@ -316,7 +316,7 @@ def round_data(
 
 
 def normalize(
-    field: iris.cube.Cube | iris.cube.CubeList,
+    cubes: iris.cube.Cube | iris.cube.CubeList,
 ) -> iris.cube.Cube | iris.cube.CubeList:
     """Normalize field by its mean.
 
@@ -335,7 +335,7 @@ def normalize(
     This is a simple operator designed to normalize a field by its mean.
     """
     results = iris.cube.CubeList()
-    for cube in iter_maybe(field):
+    for cube in iter_maybe(cubes):
         cube.data /= cube.data.mean()
         cube.rename(f"normalised_{cube.name}")
         results.append(cube)
