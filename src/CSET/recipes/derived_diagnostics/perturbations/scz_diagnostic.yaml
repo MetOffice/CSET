@@ -11,10 +11,13 @@ steps:
 
   - operator: maths.differentiate
     cubes:
-        operator: filters.filter_multiple_cubes
-        constraint:
-            operator: constraints.generate_var_constraint
-            varname: wind_speed_of_gust
+        operator: maths.differentiate
+        cubes:
+            operator: filters.filter_multiple_cubes
+            constraint:
+                operator: constraints.generate_var_constraint
+                varname: wind_speed_of_gust
+        coordinate: "grid_latitude"
     coordinate: "time"
 
   - operator: collapse.collapse
