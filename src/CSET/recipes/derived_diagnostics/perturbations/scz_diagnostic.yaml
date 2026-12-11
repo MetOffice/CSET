@@ -1,0 +1,28 @@
+category: Perturbations
+title: $MODEL_NAME SCZ diagnostic
+description: |
+  Development of a diagnostic for the SCZ - attempt of a time differential
+
+steps:
+  - operator: read.read_cubes
+    file_paths: $INPUT_PATHS
+    subarea_type: $SUBAREA_TYPE
+    subarea_extent: $SUBAREA_EXTENT
+
+  - operator: maths.differentiate
+    cubes:
+        operator: filters.filter_multiple_cubes
+        constraint:
+            operator: constraints.generate_var_constraint
+            varname: wind_speed_of_gust
+    coordinate: "time"
+
+  - operator: collapse.collapse
+    coordinate: [time]
+    method: $METHOD
+
+  - operator: plot.spatial_pcolormesh_plot
+    sequence_coordinate: time
+
+  - operator: write.write_cube_to_nc
+    overwrite: True
