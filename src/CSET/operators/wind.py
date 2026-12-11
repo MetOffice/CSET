@@ -266,5 +266,6 @@ def scz(wind_gust, pressure):
     dugdt = differentiate(wind_gust, "time")
     dpdt = differentiate(pressure, "time")
     dpdt_mask = generate_mask(dpdt, "lt", 0.0)
+    dugdt = regrid_onto_cube(dugdt, dpdt_mask, method="Linear")
     scz = apply_mask(dugdt, dpdt_mask)
     return scz
