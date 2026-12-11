@@ -22,6 +22,7 @@ with a link to the output webpage.
 
 import os
 import subprocess
+from pathlib import Path
 
 
 def get_home_page_address():
@@ -44,6 +45,14 @@ def get_home_page_address():
     return f"{base_address}/{path[-1]}"
 
 
+def get_failed_recipes() -> list[str]:
+    """Return failed recipes as 'cycle: recipe' strings, sorted."""
+    failed_dir = Path(os.environ["CYLC_WORKFLOW_SHARE_DIR"]) / "failed_recipes"
+    if not failed_dir.is_dir():
+        return []
+    return sorted(p.name.replace("__", ": ", 1) for p in failed_dir.iterdir())
+
+
 def run():
     """Run workflow script."""
     subject = "CSET webpage ready"
@@ -51,10 +60,17 @@ def run():
         body = f"The webpage for your run of CSET is now ready. You can view it here:\n{get_home_page_address()}"
     except ValueError:
         body = "The webpage for your run of CSET is now ready, though the address could not be determined.\nCheck that WEB_ADDR and WEB_DIR are set correctly, then consider filing a bug report at https://github.com/MetOffice/CSET"
+
+    failed = get_failed_recipes()
+    if failed:
+        subject += f" ({len(failed)} recipes failed)"
+        body += "\n\nThe following recipes failed to bake:\n" + "\n".join(failed)
+
     subprocess.run(
-        f'printf "{body}" | mail -s "{subject}" "$USER"',
+        ["mail", "-s", subject, os.environ["USER"]],
+        input=body,
+        text=True,
         check=True,
-        shell=True,
     )
 
 

@@ -300,20 +300,20 @@ function evaluate_and(conditions) {
   return anded_conditions;
 }
 
-// Collapse all ORs in a list of conditions.
+// Collapse all ORs in a list of conditions, left to right.
 function evaluate_or(conditions) {
   const ored_conditions = [];
   let index = 0;
   while (index < conditions.length) {
+    const left = ored_conditions.at(-1);
     if (
-      conditions[index] instanceof Condition &&
-      conditions[index + 1] === Combiner.OR &&
-      conditions[index + 2]
+      left instanceof Condition &&
+      conditions[index] === Combiner.OR &&
+      conditions[index + 1] instanceof Condition
     ) {
-      const left = conditions[index];
-      const right = conditions[index + 2];
-      ored_conditions.push(left.or(right));
-      index += 3;
+      // Fold into the previous result so chains like A OR B OR C work.
+      ored_conditions[ored_conditions.length - 1] = left.or(conditions[index + 1]);
+      index += 2;
     } else if (conditions[index] !== Combiner.OR) {
       ored_conditions.push(conditions[index]);
       index += 1;
@@ -468,7 +468,7 @@ function create_diagnostic_element(record) {
   // Create card for diagnostic.
   const facets = document.createElement("dl");
   for (const facet in record) {
-    if (facet !== "title" && facet !== "path") {
+    if (facet !== "title" && facet !== "path" && !["none", "unknown"].includes(record[facet])) {
       const facet_node = document.createElement("div");
       const name = document.createElement("dt");
       const value = document.createElement("dd");
@@ -655,6 +655,21 @@ function setup_plots_sidebar() {
     });
 }
 
+// Show/hide the whole left-hand sidebar.
+function setup_sidebar_toggle() {
+  const toggle_button = document.getElementById("sidebar-toggle");
+  // Skip if there is no toggle on page.
+  if (!toggle_button) {
+    return;
+  }
+  toggle_button.addEventListener("click", () => {
+    // toggle() adds the class if missing, removes it if present,
+    // and returns true if it is now present.
+    const collapsed = document.body.classList.toggle("sidebar-collapsed");
+    toggle_button.textContent = collapsed ? "» Show list" : "« Hide list";
+  });
+}
+
 function setup_clear_view_button() {
   // Reset frames to placeholder view.
   function clear_frames() {
@@ -679,9 +694,47 @@ function setup_clear_search_button() {
   });
 }
 
+// Show the preset chosen on the home page as small bullets under the fixed
+// "CSET" heading, rather than as one long title.
+function show_preset() {
+  const container = document.getElementById("page-preset");
+  // Skip if there is no preset area on page.
+  if (!container) {
+    return;
+  }
+  const params = new URLSearchParams(document.location.search);
+  let fields = params.getAll("field");
+  const show = params.get("show");
+  // Older links only have a combined title.
+  if (!fields.length && !show && params.get("title")) {
+    fields = [params.get("title")];
+  }
+  if (!fields.length && show) {
+    fields = ["All fields"];
+  }
+  if (!fields.length) {
+    return;
+  }
+
+  const list = document.getElementById("page-fields");
+  list.replaceChildren(
+    ...fields.map((field) => {
+      const item = document.createElement("li");
+      item.textContent = field;
+      return item;
+    }),
+  );
+  document.getElementById("page-show-value").textContent = show ?? "";
+  document.getElementById("page-show").classList.toggle("hidden", !show);
+  container.classList.remove("hidden");
+
+  document.title = `CSET – ${fields.join(", ")}`;
+}
+
 // Track the current timeout for search debouncing.
 let searchTimeoutID = undefined;
-
+// Fixed filter from the landing page, always applied on top of the user's query.
+const base_query = new URLSearchParams(document.location.search).get("base") || "";
 // Filter the displayed diagnostics by the query.
 function doSearch() {
   // Clear timeout to prevent searching on both input and change events.
@@ -697,7 +750,13 @@ function doSearch() {
   console.log("Search query:", query);
   let condition;
   try {
-    condition = query2condition(query);
+     let full_query = query;
+    if (base_query && query) {
+      full_query = `(${base_query}) AND (${query})`;
+    } else if (base_query) {
+      full_query = base_query;
+    }
+    condition = query2condition(full_query);
     // Set to an empty string to mark as valid.
     queryElem.setCustomValidity("");
   } catch (error) {
@@ -761,7 +820,9 @@ function setup_search() {
 
 // Run everything.
 setup_description_toggle_button();
+setup_sidebar_toggle();
 setup_clear_view_button();
 setup_clear_search_button();
 setup_search();
+show_preset();
 setup_plots_sidebar();
