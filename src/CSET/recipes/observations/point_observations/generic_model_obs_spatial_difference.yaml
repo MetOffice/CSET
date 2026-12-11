@@ -1,11 +1,6 @@
-<<<<<<<< HEAD:src/CSET/recipes/observations/point_observations/generic_model_obs_spatial_difference.yaml
 category: observations
 observation_type: point
 plot_type: spatial difference
-========
-category: Point Observations
-subcategory: Spatial Difference
->>>>>>>> f1c9fcd1d (observation recipe changes):src/CSET/recipes/observations/Point Observations/generic_model_obs_spatial_difference.yaml
 title: "$METHOD $VARNAME $SUBAREA_NAME\nDifference ($MODEL_NAME - OBS)"
 description: Extracts and plot the difference in $METHOD of $VARNAME between model value and observed value for all times.
 
