@@ -611,6 +611,7 @@ def calc_array_stats(
     stats:
         A tuple of (min, max, mean).
     """
+    # If masked array, and non-masked array count is zero, set stats as np.nan
     if np.ma.isMaskedArray(array):
         if array.count() == 0:
             return np.nan, np.nan, np.nan
