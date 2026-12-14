@@ -31,10 +31,11 @@ logger = logging.getLogger(__name__)
 
 def _lat_lon_identifier(original_lat, original_lon, distance, bearing):
     """Find the latitude and longitude of new points based on great circle distance."""
+    # Convert latitude, longtiude, and bearings to radians.
     lat_rad = np.radians(original_lat)
     lon_rad = np.radians(original_lon)
     bearing_rad = np.radians(bearing)
-
+    # Calculate the latitude and longitudes based on the great circle distance.
     new_lat = np.arcsin(
         np.sin(lat_rad) * np.cos(distance / Ra)
         + np.cos(lat_rad) * np.sin(distance / Ra) * np.cos(bearing_rad)
@@ -46,6 +47,7 @@ def _lat_lon_identifier(original_lat, original_lon, distance, bearing):
 
     new_lat = np.degrees(new_lat)
     new_lon = np.degrees(new_lon)
+    # Adjust to +/- 180 degrees as required.
     new_lon = np.where(new_lon > 180.0, new_lon - 360.0, new_lon)
 
     return new_lat, new_lon
@@ -55,24 +57,26 @@ def global_curv(
     central: iris.cube.Cube | iris.cube.CubeList,
     radius: float,
     num_radial_points: int = 16,
-    tol: float = 400.0,
+    tol: float = 200.0,
 ) -> iris.cube.Cube | iris.cube.CubeList:
     """Calculate the CURV for a global model.
 
     Parameters
     ----------
     central: iris.cube.Cube | iris.cube.CubeList
-        The raw pressure or geopotential height field that acts as the central
+        The mean sea level pressure or geopotential height field that acts as the central
         point for determining the curvature around.
     radius: float
-        The radius of interest for CURV to be calculated over.
+        The radius of interest for CURV to be calculated over. It must be a positive
+        value greater than zero.
     num_radial_points: integer, default 16.
         The number of points around your central point to consider. It defaults
         to 16, but you can also consider 8 points.
-    tol: float, default 400.0
+    tol: float, default 200.0
         The tolerance for the CURV calculation. This is used to help reduce noise
-        in the field. The current default is 400.0. It takes the units of the field
-        you are considering Pascals for pressure, metres for geopotenital height.
+        in the field. The current default is 200.0. It takes the units of the field
+        you are considering Pascals for pressure, metres for geopotenital height. It
+        can be zero or a positive value.
 
     Returns
     -------
@@ -82,29 +86,45 @@ def global_curv(
     Raises
     ------
     ValueError
+        If the radius is not a positive value larger than zero.
         If the number of radial points specified is not 8 or 16.
+        If the tolerance is less than zero.
 
     Notes
     -----
     TBD
     """
+    if radius <= 0:
+        raise ValueError(
+            f"Radius should be a positive value larger than 0. You have provided {radius}"
+        )
+
     if (num_radial_points == 8) or (num_radial_points == 16):
+        # Calculate the bearings around the central point that you are interested in.
         bearing = np.linspace(0.0, 360.0, num_radial_points + 1)[:-1]
     else:
         raise ValueError(
             f"Number of radial points should be 8 or 16. You have provided {num_radial_points}."
         )
 
+    if tol < 0:
+        raise ValueError(
+            f"Tolerance should be greater than or equal to 0. You have provided {tol}."
+        )
+
     logger.info(
         f"CURV calculated base on {num_radial_points} radial points, a {radius} km radius and {tol} tolerance."
     )
+
     curv_cubes = iris.cube.CubeList([])
     for cube in iter_maybe(central):
+        # Copy the central pressure cube to keep structure for the CURV cube.
         curv = cube.copy()
         surroundings = []
         lats, lons = np.meshgrid(
             cube.coord("latitude").points, cube.coord("longitude").points
         )
+        # For each bearing find the locations on the globe and create an array of surrounding points.
         for b in bearing:
             target_data = cube.copy()
             new_lat, new_lon = _lat_lon_identifier(
@@ -121,15 +141,21 @@ def global_curv(
             )
             surroundings.append(surround.data)
         surroundings = np.array(surroundings)
+        # Subtract the central point from the surroundings.
         curv_data = surroundings - cube.data
         curv_data_binary = np.zeros(curv_data.shape)
+        # Identify the points that are cyclonic above a tolerance.
         curv_data_binary[curv_data > tol] = -1.0
+        # Identify the points that are anticyclonic below the negative of the tolerance.
         curv_data_binary[curv_data < -tol] = 1.0
+        # Sum the binary values over the different bearings to find CURV.
         curv_data_collapsed = np.sum(curv_data_binary, 0)
         curv.data = curv_data_collapsed
+        # Adjust the cubes meta data accordingly.
         curv.rename(f"CURV_calculated_from_{num_radial_points}_radial_points")
         curv.units = "1"
         curv_cubes.append(curv)
+    # Return the CURV values as a cube or cubelist.
     if len(curv_cubes) == 1:
         return curv_cubes[0]
     else:
