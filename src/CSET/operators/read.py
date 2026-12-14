@@ -143,6 +143,7 @@ def read_cubes(
     subarea_extent: list | None = None,
     preserve_attributes: str | list[str] | None = None,
     mask_qc_flags: list[int] | None = None,
+    remove_duplicates: bool = False,
     **kwargs,
 ) -> iris.cube.CubeList:
     """Read cubes from files.
@@ -184,6 +185,10 @@ def read_cubes(
         companion ``qc_flag_<var_name>`` variable in the same file (as in the
         Cardington observations), points whose flag is in this list are masked.
         Cubes without a flag variable are unchanged. Defaults to no masking.
+    remove_duplicates: bool, optional
+        Drop identical cubes loaded more than once for a single input, which
+        happens when several constraints match the same variable. Defaults to
+        False.
 
     Returns
     -------
@@ -218,7 +223,7 @@ def read_cubes(
 
     # Load the data for each model into a CubeList per model.
     model_cubes = (
-        _load_model(path, name, constraint, mask_qc_flags)
+        _load_model(path, name, constraint, mask_qc_flags, remove_duplicates)
         for path, name in itertools.zip_longest(paths, model_names, fillvalue=None)
     )
 
@@ -275,6 +280,7 @@ def _load_model(
     model_name: str | None,
     constraint: iris.Constraint | None,
     mask_qc_flags: list[int] | None = None,
+    remove_duplicates: bool = False,
 ) -> iris.cube.CubeList:
     """Load a single model's data into a CubeList."""
     input_files = _check_input_files(paths)
@@ -283,6 +289,13 @@ def _load_model(
     cubes = iris.load(input_files, constraint, callback=_loading_callback)
     # If required, compute wind_speed from components.
     cubes = _compute_winds(cubes, constraint)
+
+    if remove_duplicates:
+        unique = iris.cube.CubeList()
+        for cube in cubes:
+            if not any(cube == kept for kept in unique):
+                unique.append(cube)
+        cubes = unique
 
     if mask_qc_flags:
         _mask_qc_flagged_data(cubes, input_files, mask_qc_flags)

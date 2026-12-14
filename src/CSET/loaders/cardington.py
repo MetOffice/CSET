@@ -74,10 +74,14 @@ def load(conf: Config):
         height = 2
 
         obs_varname = f"{card_field}_{height_token(height)}"
+        # The CS125 is plotted too if it is in the data.
         yield make_recipe(
-            recipe="cardington_generic_single_point_time_series.yaml",
+            recipe="cardington_visibility_single_point_time_series.yaml",
             variables={
                 "OBS_VARNAME": obs_varname,
+                "CS125_VARNAME": f"visibility_cs125_{height_token(height)}",
+                "BELFORT_LABEL": f"{cardington_model['name']} Belfort",
+                "CS125_LABEL": f"{cardington_model['name']} CS125",
                 "VARNAME": model_field,
                 "OBS_HEIGHT": height,
                 "PLOT_VARNAME": plot_field,

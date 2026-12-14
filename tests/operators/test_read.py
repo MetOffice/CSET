@@ -247,6 +247,17 @@ def test_read_cubes_qc_flags_not_masked_by_default(tmp_path):
     assert not np.ma.getmaskarray(cube.data).any()
 
 
+def test_read_cubes_remove_duplicates(tmp_path):
+    """Overlapping constraints load a cube twice; remove_duplicates drops the copy."""
+    file = tmp_path / "obs.nc"
+    _write_qc_file(file, [1, 2, 3])
+    constraint = ["air_temperature", "air_temperature"]
+    duplicated = read.read_cubes(str(file), constraint=constraint)
+    assert duplicated.extract_cube("air_temperature").ndim == 2
+    unique = read.read_cubes(str(file), constraint=constraint, remove_duplicates=True)
+    assert unique.extract_cube("air_temperature").ndim == 1
+
+
 def test_check_input_files_direct_path(tmp_path):
     """Get a iterable of a single file from a direct path as a string."""
     file_path = tmp_path / "file"

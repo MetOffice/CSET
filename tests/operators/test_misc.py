@@ -356,6 +356,27 @@ def test_rename_cube_for_cubelist(cube):
         assert new.name() == "air_temperature_at_screen_level"
 
 
+def test_set_model_name(cube):
+    """Only cubes with the given var_name get the model_name attribute."""
+    target = cube.copy()
+    target.var_name = "sensor_a"
+    other = cube.copy()
+    other.var_name = "sensor_b"
+    result = misc.set_model_name(
+        iris.cube.CubeList([target, other]), "sensor_a", "Sensor A"
+    )
+    assert result[0].attributes["model_name"] == "Sensor A"
+    assert result[1].attributes.get("model_name") != "Sensor A"
+
+
+def test_set_model_name_missing_variable(cube):
+    """An absent variable is a no-op, so optional sensors can be dropped."""
+    cubes = iris.cube.CubeList([cube])
+    result = misc.set_model_name(cubes, "not_there", "Name")
+    assert len(result) == 1
+    assert result[0].attributes.get("model_name") != "Name"
+
+
 def test_remove_attribute_merging_cubes(ensemble_cube):
     """Test removing attributes from a cube and checking they merge."""
     cube_day1 = ensemble_cube[0, :, :]

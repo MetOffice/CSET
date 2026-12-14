@@ -476,6 +476,39 @@ def rename_cube(cubes: iris.cube.Cube | iris.cube.CubeList, name: str):
         return new_cubelist
 
 
+def set_model_name(cubes: Cube | CubeList, varname: str, model_name: str) -> CubeList:
+    """Set the model_name attribute of cubes with a given variable name.
+
+    This lets several series from the same source, such as different
+    instruments in one observation file, be plotted as separate lines.
+    Cubes with a different variable name are unchanged, and if no cube matches
+    the cubes are passed through unchanged, so optional variables are safe.
+
+    Arguments
+    ---------
+    cubes: Cube | CubeList
+        Cube(s) to update.
+    varname: str
+        The var_name of the cubes to update.
+    model_name: str
+        The new value of the model_name attribute.
+
+    Returns
+    -------
+    CubeList
+        The cubes, with model_name set on those matching varname.
+
+    Examples
+    --------
+    >>> cubes = misc.set_model_name(cubes, "visibility_cs125_2m", "Obs CS125")
+    """
+    cubes = CubeList(iter_maybe(cubes))
+    for cube in cubes:
+        if cube.var_name == varname:
+            cube.attributes["model_name"] = model_name
+    return cubes
+
+
 def _slice_cube_on_levels(cube: iris.cube.Cube, coord_name: str, levels: list):
     """
     Extract levels from a cube for a given coordinate.
