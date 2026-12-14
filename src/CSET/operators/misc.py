@@ -509,6 +509,104 @@ def set_model_name(cubes: Cube | CubeList, varname: str, model_name: str) -> Cub
     return cubes
 
 
+def fill_gaps(cubes: Cube | CubeList, primary: str, backup: str) -> CubeList:
+    """Fill missing values in one cube from another cube of the same shape.
+
+    Points that are masked or NaN in the cube with var_name ``primary`` are
+    taken from the cube with var_name ``backup``, which is then removed. If
+    either cube is absent, or they are the same variable, the cubes are passed
+    through unchanged, so an optional backup sensor is safe.
+
+    Arguments
+    ---------
+    cubes: Cube | CubeList
+        Cube(s) containing the primary and backup variables.
+    primary: str
+        The var_name of the cube to fill.
+    backup: str
+        The var_name of the cube to fill from. It must have the same shape and
+        units as the primary.
+
+    Returns
+    -------
+    CubeList
+        The cubes, with the primary filled and the backup removed.
+
+    Raises
+    ------
+    ValueError
+        If the primary and backup cubes differ in shape or units.
+
+    Examples
+    --------
+    >>> cubes = misc.fill_gaps(cubes, "moisture_soil_10cm_south", "moisture_soil_10cm_south_B")
+    """
+    cubes = CubeList(iter_maybe(cubes))
+    if primary == backup:
+        return cubes
+    primary_cubes = [c for c in cubes if c.var_name == primary]
+    backup_cubes = [c for c in cubes if c.var_name == backup]
+    if not primary_cubes or not backup_cubes:
+        return cubes
+    primary_cube, backup_cube = primary_cubes[0], backup_cubes[0]
+    if (
+        primary_cube.shape != backup_cube.shape
+        or primary_cube.units != backup_cube.units
+    ):
+        raise ValueError(f"Cannot fill {primary} from {backup}: shape or units differ.")
+    data = np.ma.masked_invalid(primary_cube.data)
+    primary_cube.data = np.ma.where(
+        np.ma.getmaskarray(data), np.ma.masked_invalid(backup_cube.data), data
+    )
+    cubes.remove(backup_cube)
+    return cubes
+
+
+def soil_moisture_to_volume_fraction(
+    cubes: Cube | CubeList,
+) -> Cube | CubeList:
+    """Convert soil moisture content in kg m-2 to a volume fraction in %.
+
+    Each cube in kg m-2 with a ``depth`` coordinate with bounds is divided by
+    the layer thickness (from the bounds) and the density of water. Other cubes
+    are unchanged, so observations in % can be passed through alongside a model.
+
+    Arguments
+    ---------
+    cubes: Cube | CubeList
+        Cube(s) of soil moisture content, with a ``depth`` coordinate in metres.
+
+    Returns
+    -------
+    Cube | CubeList
+        The cubes, with model soil moisture converted to %.
+
+    Examples
+    --------
+    >>> cubes = misc.soil_moisture_to_volume_fraction(cubes)
+    """
+    water_density = 1000.0  # kg m-3
+    converted = CubeList()
+    for cube in iter_maybe(cubes):
+        if cube.units == "kg m-2" and cube.coords("depth"):
+            depth = cube.coord("depth")
+            if not depth.has_bounds():
+                raise ValueError(
+                    "The depth coordinate needs bounds to give the layer thickness."
+                )
+            thickness = np.abs(np.diff(depth.bounds, axis=1))[:, 0]
+            dims = cube.coord_dims(depth)
+            thickness = (
+                iris.util.broadcast_to_shape(thickness, cube.shape, dims)
+                if dims
+                else thickness[0]
+            )
+            cube = cube.copy(cube.data / (water_density * thickness) * 100.0)
+            cube.units = "%"
+        converted.append(cube)
+    return converted[0] if len(converted) == 1 else converted
+
+
 def _slice_cube_on_levels(cube: iris.cube.Cube, coord_name: str, levels: list):
     """
     Extract levels from a cube for a given coordinate.
