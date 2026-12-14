@@ -16,7 +16,7 @@ cycle_has_failures() {
 remove_cycle_data() {
     local cycle="$1"
     if cycle_has_failures "$cycle"; then
-        echo "Recipes failed for ${cycle}; keeping its cycle data."
+        echo "Recipes failed for ${cycle}; keeping its raw data."
         return
     fi
     rm -rfv -- "$CYLC_WORKFLOW_SHARE_DIR/cycle/${cycle}/data"
