@@ -450,11 +450,12 @@ def load(conf: Config):
 
     if conf.HINTON_CRPS:
         # Skip obs and control model, and iterate over experiments.
+        base_model = model[0]
         for model in models[1:]:
             yield RawRecipe(
                 recipe="hinton_crps.yaml",
                 variables={
-                    "BASE_MODEL": models[0]["name"],
+                    "BASE_MODEL": base_model["name"],
                     "MODEL_NAME": ["OBS"] + [model["name"] for model in models],
                     "SUBAREA_NAME": conf.SUBAREA_NAME if conf.SELECT_SUBAREA else "",
                     "SUBAREA_TYPE": conf.SUBAREA_TYPE if conf.SELECT_SUBAREA else None,
@@ -462,7 +463,7 @@ def load(conf: Config):
                     if conf.SELECT_SUBAREA
                     else None,
                 },
-                model_ids=["OBS", models[0]["id"], model["id"]],
+                model_ids=["OBS", base_model["id"], model["id"]],
                 aggregation=True,
             )
 
