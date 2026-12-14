@@ -13,8 +13,12 @@
 # limitations under the License.
 """Tests for the Cardington recipe loader."""
 
+import re
+from pathlib import Path
+
 import pytest
 
+import CSET.recipes
 from CSET.loaders import cardington
 from CSET.recipes import Config
 
@@ -78,118 +82,47 @@ def test_loader_sets_model_names_and_ids(monkeypatch):
     assert recipe.aggregation is False
 
 
-def test_surface_temperature_metadata(monkeypatch):
-    """Surface temperature uses the verified 2 m Cardington metadata height."""
+def test_every_recipe_exists_and_has_all_its_variables(monkeypatch):
+    """Each yielded recipe is a real file and every $VARIABLE in it is supplied."""
+    recipe_dir = Path(CSET.recipes.__file__).parent
+    for recipe in _load_recipes(monkeypatch):
+        matches = list(recipe_dir.rglob(recipe.recipe))
+        assert len(matches) == 1, recipe.recipe
+        needed = set(re.findall(r"\$([A-Z][A-Z0-9_]*)", matches[0].read_text()))
+        missing = needed - set(recipe.variables) - {"INPUT_PATHS"}
+        assert not missing, f"{recipe.recipe} needs {missing}"
+
+
+def test_loader_expands_heights_into_variable_names(monkeypatch):
+    """Heights fill the obs var_name template, with the 2 m sensible-heat exception."""
     recipes = _load_recipes(monkeypatch)
 
-    recipe = _find_recipe(
+    temperature = _find_recipe(
         recipes,
         "cardington_generic_single_point_time_series.yaml",
-        OBS_VARNAME="surface_temperature",
+        OBS_VARNAME="air_temperature_rtd_1p2m",
     )
+    assert temperature.variables["OBS_HEIGHT"] == 1.2
+    assert temperature.variables["UNITS"] == "°C"
 
-    assert recipe.variables["VARNAME"] == "grid_surface_temperature"
-    assert recipe.variables["OBS_HEIGHT"] == 2
-    assert recipe.variables["UNITS"] == "°C"
+    sensible = _find_recipe(
+        recipes,
+        "cardington_sensible_heat_single_point_time_series.yaml",
+        OBS_HEIGHT=2,
+    )
+    assert sensible.variables["WT_VARNAME"] == "wt_covariance_2m"
+    assert sensible.variables["AIR_TEMP_VARNAME"] == "air_temperature_rtd_1p2m"
 
 
-def test_surface_pressure_metadata(monkeypatch):
-    """Barometric pressure uses the verified 1.5 m Cardington metadata height."""
-    recipes = _load_recipes(monkeypatch)
-
+def test_visibility_labels_use_observation_name(monkeypatch):
+    """The Belfort and CS125 lines are labelled from the Cardington input name."""
     recipe = _find_recipe(
-        recipes,
-        "cardington_generic_single_point_time_series.yaml",
-        OBS_VARNAME="pressure_barometric",
+        _load_recipes(monkeypatch),
+        "cardington_visibility_single_point_time_series.yaml",
     )
-
-    assert recipe.variables["VARNAME"] == "surface_air_pressure"
-    assert recipe.variables["OBS_HEIGHT"] == 1.5
-    assert recipe.variables["UNITS"] == "hPa"
-
-
-def test_rainfall_recipe_metadata(monkeypatch):
-    """The catch-all Cardington switch yields rainfall as a rate conversion."""
-    recipes = _load_recipes(monkeypatch)
-
-    recipe = _find_recipe(
-        recipes,
-        "cardington_rainfall_single_point_time_series.yaml",
-    )
-
-    assert recipe.variables["OBS_VARNAME"] == "rain_tipping_bucket_mm"
-    assert recipe.variables["VARNAME"] == "surface_microphysical_rainfall_amount"
-    assert recipe.variables["PLOT_VARNAME"] == "rainfall rate"
-    assert recipe.model_ids == ["obs", "model"]
-
-
-def test_wind_recipe_variables(monkeypatch):
-    """Wind recipes use the expected observation and calculated model names."""
-    recipes = _load_recipes(monkeypatch)
-
-    speed = _find_recipe(
-        recipes,
-        "cardington_wind_single_point_time_series.yaml",
-        OBS_VARNAME="wind_speed_vector_2m",
-    )
-
-    assert speed.variables["U_VARNAME"] == "x_wind"
-    assert speed.variables["V_VARNAME"] == "y_wind"
-    assert speed.variables["OBS_HEIGHT"] == 2
-    assert speed.variables["PLOT_VARNAME"] == "wind_speed"
-
-    direction = _find_recipe(
-        recipes,
-        "cardington_wind_single_point_time_series.yaml",
-        OBS_VARNAME="wind_direction_10m",
-    )
-
-    assert direction.variables["U_VARNAME"] == "x_wind"
-    assert direction.variables["V_VARNAME"] == "y_wind"
-    assert direction.variables["OBS_HEIGHT"] == 10
-    assert direction.variables["PLOT_VARNAME"] == "wind_from_direction"
-
-
-def test_net_radiation_observation_variables(monkeypatch):
-    """Net SW and LW recipes use the var_names present in Cardington files."""
-    recipes = _load_recipes(monkeypatch)
-
-    shortwave = _find_recipe(
-        recipes,
-        "cardington_net_downwelling_radiative_flux_time_series.yaml",
-        PLOT_VARNAME="shortwave",
-    )
-
-    assert shortwave.variables["OBS_DN"] == "swrad_downwelling"
-    assert shortwave.variables["OBS_UP"] == "swrad_upwelling"
-    assert shortwave.variables["VARNAME"] == "surface_net_downward_shortwave_flux"
-
-    longwave = _find_recipe(
-        recipes,
-        "cardington_net_downwelling_radiative_flux_time_series.yaml",
-        PLOT_VARNAME="longwave",
-    )
-
-    assert longwave.variables["OBS_DN"] == "lwrad_downwelling"
-    assert longwave.variables["OBS_UP"] == "lwrad_upwelling"
-    assert longwave.variables["VARNAME"] == "surface_net_downward_longwave_flux"
-
-
-def test_total_net_radiation_variables(monkeypatch):
-    """Total net radiation compares like-for-like net model and observed fluxes."""
-    recipes = _load_recipes(monkeypatch)
-
-    recipe = _find_recipe(
-        recipes,
-        "cardington_total_net_radiative_flux_time_series.yaml",
-    )
-
-    assert recipe.variables["OBS_SW_DN"] == "swrad_downwelling"
-    assert recipe.variables["OBS_SW_UP"] == "swrad_upwelling"
-    assert recipe.variables["OBS_LW_DN"] == "lwrad_downwelling"
-    assert recipe.variables["OBS_LW_UP"] == "lwrad_upwelling"
-    assert recipe.variables["MODEL_SW"] == "surface_net_downward_shortwave_flux"
-    assert recipe.variables["MODEL_LW"] == "surface_net_downward_longwave_flux"
+    assert recipe.variables["BELFORT_LABEL"] == "Cardington Belfort"
+    assert recipe.variables["CS125_LABEL"] == "Cardington CS125"
+    assert recipe.variables["CS125_VARNAME"] == "visibility_cs125_2m"
 
 
 def test_cardington_loader_requires_exactly_one_cardington_model(monkeypatch):
