@@ -2835,7 +2835,7 @@ def qq_plot(
 
 
 def hinton_plot(
-    cubes: iris.cube.CubeList, models: list, magnitude: bool = False
+    cubes: iris.cube.CubeList, models: list[str], magnitude: bool = False
 ) -> None:
     """
     Plot a Hinton style triangle/scorecard plot.
