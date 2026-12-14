@@ -172,7 +172,8 @@ def _round_up_to_half_hour(values: np.ndarray) -> np.ndarray:
 
 
 def _add_forecast_time_coords(cube: Cube, forecast_reference_time: datetime) -> None:
-    """Round time up to the next half hour and add forecast_period and forecast_reference_time coords, in place."""
+    """Round time up to the next half hour (in line with model and Nimrod data)
+       and add forecast_period and forecast_reference_time coords, in place."""
     # Work in hours so forecast_period comes out in hours directly.
     time = cube.coord("time").copy()
     time.convert_units(
