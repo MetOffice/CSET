@@ -14,7 +14,8 @@
 """Load Cardington recipes.
 
 Which recipes are generated is defined by CARDINGTON_VARIABLES. Each entry
-describes one diagnostic and is expanded to one recipe per height.
+describes one diagnostic and is expanded to one recipe per height (or per
+soil depth).
 
 Entry keys:
 
@@ -33,6 +34,17 @@ obs
 heights
     Heights in metres, giving one recipe each, and becoming OBS_HEIGHT.
     Omitted for variables with no height in their name or recipe.
+depths
+    Soil sensor depths in metres, giving one recipe each. ``{ht}`` is the depth
+    token (e.g. "10cm", "1m"). Each sensor is compared with the model soil
+    layer containing it, a sensor on a layer boundary belonging to the upper
+    layer. Becomes OBS_DEPTH, LAYER_NUMBER and LAYER_DEPTH.
+backup_obs, backups
+    A backup sensor used to fill gaps in a soil sensor. ``backup_obs`` is the
+    var_name template, with ``{ht}`` the backup depth token, and ``backups``
+    maps a sensor depth to the backup sensor depth, which may differ. Become
+    BACKUP_VARNAME and BACKUP_DEPTH, which equal OBS_VARNAME and OBS_DEPTH when
+    a sensor has no backup.
 units
     Becomes UNITS.
 extra
@@ -52,7 +64,18 @@ CARDINGTON_RECIPES = {
     "sensible": "cardington_sensible_heat_single_point_time_series.yaml",
     "net_rad": "cardington_net_downwelling_radiative_flux_time_series.yaml",
     "total_net_rad": "cardington_total_net_radiative_flux_time_series.yaml",
+    "soil_temperature": "cardington_soil_temperature_single_point_time_series.yaml",
+    "soil_moisture": "cardington_soil_moisture_single_point_time_series.yaml",
 }
+
+# Model soil layers as (bottom, centre) depths in metres, top layer first.
+_SOIL_LAYERS = [(0.1, 0.05), (0.35, 0.225), (1.0, 0.675), (3.0, 2.0)]
+_SOIL_DEPTHS = [0.01, 0.04, 0.07, 0.1, 0.17, 0.35, 0.65, 1.0]
+_SOIL_MOISTURE_DEPTHS = [0.02, 0.1, 0.22, 0.57, 1.6]
+# Backup sensors, as {sensor depth: backup depth}: ML3 theta probe temperatures
+# and PR2 profile probe moistures.
+_SOIL_TEMPERATURE_BACKUPS = {0.1: 0.1, 0.17: 0.22, 0.35: 0.22, 0.65: 0.57}
+_SOIL_MOISTURE_BACKUPS = {0.1: 0.1, 0.22: 0.2, 0.57: 0.6, 1.6: 1.0}
 
 _WIND_HEIGHTS = [2, 10, 25, 50]
 _MET_HEIGHTS = [1.2, 10, 25, 50]
@@ -199,6 +222,25 @@ CARDINGTON_VARIABLES = [
         "extra": {"OBS_HEIGHT": "4"},
     },
     {
+        "kind": "soil_temperature",
+        "plot": "soil temperature",
+        "model": "soil_temperature",
+        "obs": "temperature_soil_{ht}_south",
+        "depths": _SOIL_DEPTHS,
+        "backup_obs": "temperature_soil_{ht}_south_B",
+        "backups": _SOIL_TEMPERATURE_BACKUPS,
+        "units": "°C",
+    },
+    {
+        "kind": "soil_moisture",
+        "plot": "soil moisture",
+        "model": "moisture_content_of_soil_layer",
+        "obs": "moisture_soil_{ht}_south",
+        "depths": _SOIL_MOISTURE_DEPTHS,
+        "backup_obs": "moisture_soil_{ht}_south_B",
+        "backups": _SOIL_MOISTURE_BACKUPS,
+    },
+    {
         "kind": "total_net_rad",
         "plot": "net_radiative_flux",
         "model": {
@@ -230,33 +272,70 @@ def height_token(ht: float) -> str:
     return f"{str(ht).replace('.', 'p')}m"
 
 
-def expand_entry(entry: dict, obs_name: str):
-    """Yield the (recipe, variables) pairs for one table entry, one per height."""
-    for height in entry.get("heights", [None]):
-        fields = {"obs_name": obs_name}
-        if height is not None:
-            sensor_height = entry.get("sensor_heights", {}).get(height, height)
-            fields["ht"] = height_token(height)
-            fields["sensor_ht"] = height_token(sensor_height)
+def depth_token(depth: float) -> str:
+    """Convert a soil depth in metres to the token used in variable names."""
+    # Cardington uses "10cm" below a metre and "1m" at it.
+    if depth >= 1:
+        return f"{depth:g}m".replace(".", "p")
+    return f"{round(depth * 100)}cm"
 
-        variables = {}
-        for key, value in (
-            ("OBS_VARNAME", entry["obs"]),
-            ("VARNAME", entry.get("model")),
-        ):
-            if isinstance(value, dict):
-                variables.update({k: v.format(**fields) for k, v in value.items()})
-            elif value is not None:
-                variables[key] = value.format(**fields)
-        variables["PLOT_VARNAME"] = entry["plot"]
-        if height is not None:
-            variables["OBS_HEIGHT"] = height
-        if "units" in entry:
-            variables["UNITS"] = entry["units"]
-        variables.update(
-            {k: v.format(**fields) for k, v in entry.get("extra", {}).items()}
-        )
-        yield CARDINGTON_RECIPES[entry["kind"]], variables
+
+def soil_layer(depth: float) -> int:
+    """Return the 1-based model soil layer containing a depth in metres."""
+    for number, (bottom, _) in enumerate(_SOIL_LAYERS, start=1):
+        if depth <= bottom + 1e-9:
+            return number
+    raise ValueError(f"Depth {depth} m is below the deepest model soil layer.")
+
+
+def expand_entry(entry: dict, obs_name: str):
+    """Yield the (recipe, variables) pairs for one table entry.
+
+    There is one recipe per height, or per soil depth.
+    """
+    for height in entry.get("heights", [None]):
+        for depth in entry.get("depths", [None]):
+            fields = {"obs_name": obs_name}
+            extra_variables = {}
+            if height is not None:
+                sensor_height = entry.get("sensor_heights", {}).get(height, height)
+                fields["ht"] = height_token(height)
+                fields["sensor_ht"] = height_token(sensor_height)
+                extra_variables["OBS_HEIGHT"] = height
+            if depth is not None:
+                layer = soil_layer(depth)
+                fields["ht"] = depth_token(depth)
+                extra_variables["OBS_DEPTH"] = depth
+                extra_variables["LAYER_NUMBER"] = layer
+                extra_variables["LAYER_DEPTH"] = _SOIL_LAYERS[layer - 1][1]
+                backup_depth = entry.get("backups", {}).get(depth)
+                if backup_depth is None:
+                    backup = entry["obs"].format(**fields)
+                    backup_depth = depth
+                else:
+                    backup = entry["backup_obs"].format(
+                        **{**fields, "ht": depth_token(backup_depth)}
+                    )
+                extra_variables["BACKUP_VARNAME"] = backup
+                extra_variables["BACKUP_DEPTH"] = backup_depth
+
+            variables = {}
+            for key, value in (
+                ("OBS_VARNAME", entry["obs"]),
+                ("VARNAME", entry.get("model")),
+            ):
+                if isinstance(value, dict):
+                    variables.update({k: v.format(**fields) for k, v in value.items()})
+                elif value is not None:
+                    variables[key] = value.format(**fields)
+            variables["PLOT_VARNAME"] = entry["plot"]
+            variables.update(extra_variables)
+            if "units" in entry:
+                variables["UNITS"] = entry["units"]
+            variables.update(
+                {k: v.format(**fields) for k, v in entry.get("extra", {}).items()}
+            )
+            yield CARDINGTON_RECIPES[entry["kind"]], variables
 
 
 def load(conf: Config):

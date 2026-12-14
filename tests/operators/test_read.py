@@ -258,6 +258,26 @@ def test_read_cubes_remove_duplicates(tmp_path):
     assert unique.extract_cube("air_temperature").ndim == 1
 
 
+def test_read_cubes_remove_duplicates_fully_masked(tmp_path):
+    """A cube loaded twice is still a duplicate when all of its data is masked."""
+    time = iris.coords.DimCoord(
+        np.arange(3.0), standard_name="time", units="hours since 1970-01-01"
+    )
+    cube = iris.cube.Cube(
+        np.ma.masked_all(3),
+        var_name="obs_var",
+        standard_name="air_temperature",
+        units="K",
+        dim_coords_and_dims=[(time, 0)],
+    )
+    file = tmp_path / "obs.nc"
+    iris.save(cube, file)
+    unique = read.read_cubes(
+        str(file), constraint=["obs_var", "air_temperature"], remove_duplicates=True
+    )
+    assert unique.extract_cube("air_temperature").ndim == 1
+
+
 def test_check_input_files_direct_path(tmp_path):
     """Get a iterable of a single file from a direct path as a string."""
     file_path = tmp_path / "file"
