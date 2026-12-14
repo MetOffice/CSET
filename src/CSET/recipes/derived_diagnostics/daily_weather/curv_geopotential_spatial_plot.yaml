@@ -5,6 +5,7 @@ description: |
   It uses $CURV_POINTS points and a radius of $CURV_RADIUS km and a
   tolerance of $CURV_TOLERANCE m.
   +$CURV_POINTS is a full anticyclone and -$CURV_POINTS is a full cyclone.
+  The CURV here is calculated based on a nearest neighbour approach.
 steps:
   - operator: read.read_cubes
     file_paths: $INPUT_PATHS
@@ -18,8 +19,6 @@ steps:
             operator: constraints.generate_level_constraint
             coordinate: "pressure"
             levels: 500
-    subarea_type: $SUBAREA_TYPE
-    subarea_extent: $SUBAREA_EXTENT
 
   - operator: curvature.global_curv
     radius: $CURV_RADIUS
