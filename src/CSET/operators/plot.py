@@ -2873,7 +2873,7 @@ def hinton_plot(
             raise ValueError(
                 f"Single coord should be forecast_period, not {cube.dim_coords[0].name()}"
             )
-        # Temporary, and should be removed when we have a cleaner naming convention of
+        # TODO:  This is temporary, and should be removed when we have a cleaner naming convention of
         # our cubes. This is needed so it knows these phenomena are the same when comparing.
         if cube.long_name == "visibility_including_precipitation_at_screen_level":
             cube.long_name = "visibility_in_air"
