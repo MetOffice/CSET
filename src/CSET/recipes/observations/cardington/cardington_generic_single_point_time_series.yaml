@@ -5,6 +5,7 @@ description: |
 
 steps:
   - operator: read.read_cubes
+    mask_qc_flags: [7, 8]
     file_paths: $INPUT_PATHS
     model_names:
       - $OBS_NAME

@@ -6,6 +6,7 @@ description: |
 
 steps:
   - operator: read.read_cubes
+    mask_qc_flags: [7, 8]
     file_paths: $INPUT_PATHS
     model_names:
       - $OBS_NAME
@@ -47,6 +48,9 @@ steps:
         coordinate: pressure
 
   - operator: precipitation.convert_rainfall_depth_to_rate
+
+  - operator: misc.rename_cube
+    name: surface_microphysical_rainfall_rate
 
   - operator: regrid.regrid_to_single_point
     lat_pt: 52.10438

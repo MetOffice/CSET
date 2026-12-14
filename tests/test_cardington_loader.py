@@ -117,7 +117,7 @@ def test_rainfall_recipe_metadata(monkeypatch):
         "cardington_rainfall_single_point_time_series.yaml",
     )
 
-    assert recipe.variables["OBS_VARNAME"] == "rainfall_amount"
+    assert recipe.variables["OBS_VARNAME"] == "rain_tipping_bucket_mm"
     assert recipe.variables["VARNAME"] == "surface_microphysical_rainfall_amount"
     assert recipe.variables["PLOT_VARNAME"] == "rainfall rate"
     assert recipe.model_ids == ["obs", "model"]

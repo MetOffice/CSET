@@ -3,6 +3,7 @@ title: "Time series of $OBS_HEIGHT m $PLOT_VARNAME radiative flux at Cardington 
 description: "Plots a time series of total (shortwave plus longwave) net downward radiative flux at gridpoint nearest to Cardington, from observations and model."
 steps:
   - operator: read.read_cubes
+    mask_qc_flags: [7, 8]
     preserve_attributes: [height]
     file_paths: $INPUT_PATHS
     model_names:

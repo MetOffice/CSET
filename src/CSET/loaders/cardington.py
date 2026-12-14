@@ -118,7 +118,7 @@ def load(conf: Config):
         yield make_recipe(
             recipe="cardington_rainfall_single_point_time_series.yaml",
             variables={
-                "OBS_VARNAME": "rainfall_amount",
+                "OBS_VARNAME": "rain_tipping_bucket_mm",
                 "VARNAME": "surface_microphysical_rainfall_amount",
                 "PLOT_VARNAME": "rainfall rate",
             },
