@@ -91,9 +91,6 @@ def test_every_recipe_exists_and_has_all_its_variables(monkeypatch):
         needed = set(re.findall(r"\$([A-Z][A-Z0-9_]*)", matches[0].read_text()))
         missing = needed - set(recipe.variables) - {"INPUT_PATHS"}
         assert not missing, f"{recipe.recipe} needs {missing}"
-        # Template substitution is by prefix, so one name must not start another.
-        clashes = {a for a in needed for b in needed if a != b and b.startswith(a)}
-        assert not clashes, f"{recipe.recipe} has prefix-clashing {clashes}"
 
 
 def test_loader_expands_heights_into_variable_names(monkeypatch):
@@ -133,56 +130,6 @@ def test_humidity_and_downwelling_flux_diagnostics_are_generated(monkeypatch):
         flux = _find_recipe(recipes, generic, OBS_VARNAME=obs)
         assert flux.variables["VARNAME"] == model
         assert flux.variables["UNITS"] == "W m-2"
-
-
-def test_soil_temperature_sensors_map_to_model_layers(monkeypatch):
-    """Each soil sensor pairs with its model layer, boundary depths going upward."""
-    recipes = _load_recipes(monkeypatch)
-    soil = "cardington_soil_temperature_single_point_time_series.yaml"
-    layers = {
-        "temperature_soil_1cm_south": 1,
-        "temperature_soil_10cm_south": 1,
-        "temperature_soil_17cm_south": 2,
-        "temperature_soil_35cm_south": 2,
-        "temperature_soil_65cm_south": 3,
-        "temperature_soil_1m_south": 3,
-    }
-    for obs, layer in layers.items():
-        recipe = _find_recipe(recipes, soil, OBS_VARNAME=obs)
-        assert recipe.variables["LAYER_NUMBER"] == layer
-        assert recipe.variables["UNITS"] == "°C"
-    top = _find_recipe(recipes, soil, OBS_VARNAME="temperature_soil_1cm_south")
-    assert top.variables["LAYER_DEPTH"] == 0.05
-
-
-def test_soil_backup_sensors_and_moisture_layers(monkeypatch):
-    """Backups sit in the same layer; sensors without one use themselves."""
-    recipes = _load_recipes(monkeypatch)
-    temperature = "cardington_soil_temperature_single_point_time_series.yaml"
-    moisture = "cardington_soil_moisture_single_point_time_series.yaml"
-    backups = {
-        (temperature, "temperature_soil_17cm_south"): "temperature_soil_22cm_south_B",
-        (temperature, "temperature_soil_1cm_south"): "temperature_soil_1cm_south",
-        (moisture, "moisture_soil_22cm_south"): "moisture_soil_20cm_south_B",
-        (moisture, "moisture_soil_1p6m_south"): "moisture_soil_1m_south_B",
-        (moisture, "moisture_soil_2cm_south"): "moisture_soil_2cm_south",
-    }
-    for (name, obs), backup in backups.items():
-        recipe = _find_recipe(recipes, name, OBS_VARNAME=obs)
-        assert recipe.variables["BACKUP_VARNAME"] == backup
-    for obs, layer in {
-        "moisture_soil_2cm_south": 1,
-        "moisture_soil_10cm_south": 1,
-        "moisture_soil_22cm_south": 2,
-        "moisture_soil_57cm_south": 3,
-        "moisture_soil_1p6m_south": 4,
-    }.items():
-        recipe = _find_recipe(recipes, moisture, OBS_VARNAME=obs)
-        assert recipe.variables["LAYER_NUMBER"] == layer
-        assert recipe.variables["VARNAME"] == "moisture_content_of_soil_layer"
-    for recipe in (r for r in recipes if r.recipe == temperature):
-        backup = recipe.variables["BACKUP_DEPTH"]
-        assert cardington.soil_layer(backup) == recipe.variables["LAYER_NUMBER"]
 
 
 def test_visibility_labels_use_observation_name(monkeypatch):

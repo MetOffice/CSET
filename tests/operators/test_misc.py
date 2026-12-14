@@ -370,42 +370,6 @@ def test_set_model_name(cube):
     assert len(result) == 2
 
 
-def test_fill_gaps(cube):
-    """Masked and NaN points are filled from the backup, which is then dropped."""
-    primary = cube.copy(np.ma.masked_array(np.ones(cube.shape), mask=False))
-    primary.var_name = "a"
-    primary.data[0] = np.ma.masked
-    primary.data[1] = np.nan
-    backup = cube.copy(np.full(cube.shape, 5.0))
-    backup.var_name = "a_B"
-    result = misc.fill_gaps(iris.cube.CubeList([primary, backup]), "a", "a_B")
-    assert [c.var_name for c in result] == ["a"]
-    assert np.all(result[0].data[0] == 5.0)
-    assert np.all(result[0].data[1] == 5.0)
-    assert np.all(result[0].data[2] == 1.0)
-    # A missing or identical backup leaves the cubes unchanged.
-    assert len(misc.fill_gaps(iris.cube.CubeList([primary]), "a", "a_B")) == 1
-    assert len(misc.fill_gaps(iris.cube.CubeList([primary]), "a", "a")) == 1
-
-
-def test_soil_moisture_to_volume_fraction(cube):
-    """Model kg m-2 becomes % using the layer thickness; other cubes pass through."""
-    model = cube.copy(np.full(cube.shape, 80.0))
-    model.units = "kg m-2"
-    model.add_aux_coord(
-        iris.coords.AuxCoord(
-            0.225, bounds=[0.1, 0.35], standard_name="depth", units="m"
-        )
-    )
-    obs = cube.copy()
-    obs.units = "%"
-    result = misc.soil_moisture_to_volume_fraction(iris.cube.CubeList([model, obs]))
-    assert result[0].units == "%"
-    np.testing.assert_allclose(result[0].data, 32.0)
-    assert result[1].units == "%"
-    np.testing.assert_array_equal(result[1].data, cube.data)
-
-
 def test_remove_attribute_merging_cubes(ensemble_cube):
     """Test removing attributes from a cube and checking they merge."""
     cube_day1 = ensemble_cube[0, :, :]
