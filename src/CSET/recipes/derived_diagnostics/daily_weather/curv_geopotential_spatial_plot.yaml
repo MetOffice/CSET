@@ -13,7 +13,7 @@ steps:
         operator: constraints.combine_constraints
         varname_constraint:
             operator: constraints.generate_var_constraint
-            varname: geopotential_at_pressure_levels
+            varname: geopotential_height_at_pressure_levels
         level_constraint:
             operator: constraints.generate_level_constraint
             coordinate: "pressure"
