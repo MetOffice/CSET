@@ -380,13 +380,15 @@ def plot_vertical_line_series(
 
     if len(x_levels) == 0:
         # Combine all data into a single NumPy array
-        combined_data = np.concatenate(all_data)
+        combined_data = np.ma.concatenate(all_data)
+        finite_data = np.ma.masked_invalid(combined_data).compressed()
 
-        # Set the lower and upper limit for the x-axis to ensure all plots have
-        # same range. This needs to read the whole cube over the range of the
-        # sequence and if applicable postage stamp coordinate.
-        vmin = np.floor(combined_data.min())
-        vmax = np.ceil(combined_data.max())
+        if finite_data.size:
+            # Use finite data to ensure all plots have the same x-axis range.
+            vmin = np.floor(finite_data.min())
+            vmax = np.ceil(finite_data.max())
+        else:
+            vmin, vmax = 0.0, 1.0
     else:
         vmin = min(x_levels)
         vmax = max(x_levels)
