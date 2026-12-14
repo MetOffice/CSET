@@ -96,7 +96,7 @@ def global_curv(
     """
     if radius <= 0:
         raise ValueError(
-            f"Radius should be a positive value larger than 0. You have provided {radius}"
+            f"Radius should be a positive value larger than 0. You have provided {radius}."
         )
 
     if (num_radial_points == 8) or (num_radial_points == 16):
