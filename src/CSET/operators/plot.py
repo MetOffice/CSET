@@ -2854,10 +2854,8 @@ def hinton_plot(
         a name bootstrap_significance_<var> exist, containing a bool array, then it will also plot whether each
         triangle is significant by using a thick black outline. Each cube should be 1D, with
         forecast_period as the only dimension.
-    base_name: str
-        The name of the base model to use as the control in the Hinton plot, as a string.
-    other_name: str
-        The name of the other model to use as the test in the Hinton plot, as a string.
+    models: list
+        A list of model names to use, where the first one is OBS.
     magnitude: bool
         Option bool when if True, then plot the numerical value difference in two values under each
         triangle.
