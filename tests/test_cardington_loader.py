@@ -114,6 +114,24 @@ def test_loader_expands_heights_into_variable_names(monkeypatch):
     assert sensible.variables["AIR_TEMP_VARNAME"] == "air_temperature_rtd_1p2m"
 
 
+def test_humidity_and_downwelling_flux_diagnostics_are_generated(monkeypatch):
+    """Specific humidity and non-net downwelling fluxes use the generic recipe."""
+    recipes = _load_recipes(monkeypatch)
+    generic = "cardington_generic_single_point_time_series.yaml"
+
+    humidity = _find_recipe(recipes, generic, OBS_VARNAME="specific_humidity_10m")
+    assert humidity.variables["VARNAME"] == "specific_humidity"
+    assert humidity.variables["UNITS"] == "g kg-1"
+
+    for obs, model in [
+        ("swrad_downwelling", "surface_downwelling_shortwave_flux_in_air"),
+        ("lwrad_downwelling", "surface_downwelling_longwave_flux_in_air"),
+    ]:
+        flux = _find_recipe(recipes, generic, OBS_VARNAME=obs)
+        assert flux.variables["VARNAME"] == model
+        assert flux.variables["UNITS"] == "W m-2"
+
+
 def test_visibility_labels_use_observation_name(monkeypatch):
     """The Belfort and CS125 lines are labelled from the Cardington input name."""
     recipe = _find_recipe(

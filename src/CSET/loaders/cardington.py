@@ -126,6 +126,14 @@ CARDINGTON_VARIABLES = [
     },
     {
         "kind": "generic",
+        "plot": "specific humidity",
+        "model": "specific_humidity",
+        "obs": "specific_humidity_{ht}",
+        "heights": [10],
+        "units": "g kg-1",
+    },
+    {
+        "kind": "generic",
         "plot": "dew point",
         "model": "dew_point_temperature_at_screen_level",
         "obs": "dewpoint_temperature_{ht}",
@@ -159,6 +167,22 @@ CARDINGTON_VARIABLES = [
         "heights": _WIND_HEIGHTS,
         # There is no 2 m temperature sensor; the 1.2 m one is used instead.
         "sensor_heights": {2: 1.2},
+    },
+    {
+        "kind": "generic",
+        "plot": "downwelling shortwave",
+        "model": "surface_downwelling_shortwave_flux_in_air",
+        "obs": "swrad_downwelling",
+        "heights": [4],
+        "units": "W m-2",
+    },
+    {
+        "kind": "generic",
+        "plot": "downwelling longwave",
+        "model": "surface_downwelling_longwave_flux_in_air",
+        "obs": "lwrad_downwelling",
+        "heights": [4],
+        "units": "W m-2",
     },
     {
         "kind": "net_rad",
