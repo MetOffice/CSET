@@ -381,6 +381,8 @@ def plot_vertical_line_series(
     if len(x_levels) == 0:
         # Combine all data into a single NumPy array
         combined_data = np.ma.concatenate(all_data)
+
+        # Compressed returns all data as 1D array.
         finite_data = np.ma.masked_invalid(combined_data).compressed()
 
         if finite_data.size:
