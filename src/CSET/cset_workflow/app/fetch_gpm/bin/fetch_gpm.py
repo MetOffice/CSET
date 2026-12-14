@@ -61,7 +61,7 @@ with open(GPM_PATH_MET_OFFICE, "rt") as file:
 GPM_ARCHIVE_PATH = Path(GPM_ARCHIVE_DIR) / GPM_FILE_NAME_TEMPLATE
 GPM_DATA_PERIOD = isodate.parse_duration("PT24H")
 GPM_PRESET_DOMAINS: dict[str, list[float]] = {
-    "ukv": [48.0, 62.0, -14.0, 5.0],
+    "ukv": [49.129, 59.395, -14.398, 3.659],
 }
 
 
