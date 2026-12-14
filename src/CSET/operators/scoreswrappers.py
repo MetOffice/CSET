@@ -952,7 +952,7 @@ def _attach_scaler_time_coord_maybe(scores_cube: Cube, base: Cube) -> None:
         pass
 
 
-def scores_crps_model_obs(cubes: CubeList):
+def scores_crps_model_obs(cubes: CubeList) -> CubeList:
     """
     Compute neighbourhood-based (HiRA-style) CRPS for two models.
 
