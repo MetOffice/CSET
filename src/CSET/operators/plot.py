@@ -3102,8 +3102,6 @@ def hinton_plot(
                         zorder=4,
                     )
 
-    # TItle is currently not very descriptive, needs to be % vs two models relative to obs.
-    # Might have to construct it manually.
     # Ensure we have a name for the plot file.
     recipe_title = get_recipe_metadata().get("title", "Hinton")
 
