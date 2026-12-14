@@ -507,6 +507,8 @@ def custom_colormap_precipitation(cube: iris.cube.Cube, cmap, levels, norm):
             "nimrod_5min",
             "rain_accumulation",
             "rain accumulation",
+            "gpm_precipitation_flux",
+            "precipitation_flux",
         )
     )
 
