@@ -293,7 +293,7 @@ def _load_model(
     if remove_duplicates:
         unique = iris.cube.CubeList()
         for cube in cubes:
-            if not any(cube == kept for kept in unique):
+            if not any(_same_cube(cube, kept) for kept in unique):
                 unique.append(cube)
         cubes = unique
 
@@ -306,6 +306,18 @@ def _load_model(
         for cube in cubes:
             cube.attributes["model_name"] = model_name
     return cubes
+
+
+def _same_cube(a: iris.cube.Cube, b: iris.cube.Cube) -> bool:
+    """Return whether two cubes are identical, treating masked points as equal."""
+    # Cube equality treats masked points as unequal, so fully masked copies
+    # of the same data would not be recognised as duplicates.
+    return (
+        a.metadata == b.metadata
+        and a.shape == b.shape
+        and a.coords() == b.coords()
+        and bool(np.ma.allequal(a.data, b.data, fill_value=True))
+    )
 
 
 def _mask_qc_flagged_data(
