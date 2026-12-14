@@ -100,11 +100,11 @@ def fetch_gpm():
         GPM_DATA_PERIOD,
     )
     logger.info("Retrieving paths:\n%s", "\n".join(paths))
+
     if eval(v["preset_gpm_domain"]):
         subarea_type = "realworld"
         subarea_extent = _get_preset_gpm_domain(v["preset_gpm_domain_name"])
     else:
-        GLOBAL_EXTENT = [-90.0, 90.0, -180.0, 180.0]
         subarea_type = v["subarea_type"]
         if subarea_type == "realworld":
             subarea_extent = v["subarea_extent"]
@@ -114,7 +114,7 @@ def fetch_gpm():
                 "Please use realworld subarea type for GPM.",
                 subarea_type,
             )
-            subarea_extent = GLOBAL_EXTENT
+            subarea_extent = None
 
     retriever = SubsettingFilesystemFileRetriever(
         subarea_type, subarea_extent, time_bounds

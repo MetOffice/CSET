@@ -414,6 +414,7 @@ class SubsettingFilesystemFileRetriever(FilesystemFileRetriever):
             if not cubes:
                 return cubes
         if self._has_subarea:
+            print(self.subarea_extent)
             cubes = cutout_cubes(cubes, self.subarea_type, self.subarea_extent)
             if not cubes:
                 raise ValueError(
