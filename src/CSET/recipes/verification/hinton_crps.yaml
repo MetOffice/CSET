@@ -1,4 +1,5 @@
-category: Hinton
+category: verification
+plot_type: hinton
 title: CRPS Hinton for standard variables for $MODEL_NAME
 description: |
   Compares two forecast models with a neighbourhood-based (HiRA-style) Continuous
