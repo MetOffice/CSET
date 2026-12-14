@@ -25,7 +25,7 @@ steps:
 
   - operator: filters.filter_multiple_cubes
 
-    Cardington:
+    $OBS_NAME:
       operator: constraints.combine_constraints
       varname_constraint:
         operator: constraints.generate_var_constraint
@@ -48,6 +48,10 @@ steps:
             operator: constraints.generate_level_constraint
             levels: [ ]
             coordinate: "pressure"
+      model_constraint:
+        operator: constraints.generate_attribute_constraint
+        attribute: model_name
+        value: $MODEL_NAME
 
   - operator: fluxes.latent_heat_units
 

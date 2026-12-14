@@ -53,6 +53,10 @@ steps:
         operator: constraints.generate_level_constraint
         levels: []
         coordinate: pressure
+      model_constraint:
+        operator: constraints.generate_attribute_constraint
+        attribute: model_name
+        value: $MODEL_NAME
 
   - operator: misc.convert_units
     units: $UNITS
@@ -68,4 +72,3 @@ steps:
     overwrite: True
 
   - operator: plot.plot_line_series
-    ymin: $PLOT_YMIN

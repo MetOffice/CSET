@@ -73,6 +73,10 @@ steps:
               operator: constraints.generate_cell_methods_constraint
               cell_methods: []
               varname: $MODEL_SW
+            model_constraint:
+              operator: constraints.generate_attribute_constraint
+              attribute: model_name
+              value: $MODEL_NAME
         flux_b:
           operator: filters.filter_multiple_cubes
           constraint:
@@ -84,6 +88,10 @@ steps:
               operator: constraints.generate_cell_methods_constraint
               cell_methods: []
               varname: $MODEL_LW
+            model_constraint:
+              operator: constraints.generate_attribute_constraint
+              attribute: model_name
+              value: $MODEL_NAME
 
   - operator: regrid.regrid_to_single_point
     lat_pt: 52.10438

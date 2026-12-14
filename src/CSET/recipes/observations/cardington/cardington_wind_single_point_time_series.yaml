@@ -39,14 +39,26 @@ steps:
       u:
         operator: filters.filter_multiple_cubes
         constraints:
-          operator: constraints.generate_var_constraint
-          varname: $U_VARNAME
+          operator: constraints.combine_constraints
+          varname_constraint:
+            operator: constraints.generate_var_constraint
+            varname: $U_VARNAME
+          model_constraint:
+            operator: constraints.generate_attribute_constraint
+            attribute: model_name
+            value: $MODEL_NAME
 
       v:
         operator: filters.filter_multiple_cubes
         constraints:
+          operator: constraints.combine_constraints
+          varname_constraint:
             operator: constraints.generate_var_constraint
             varname: $V_VARNAME
+          model_constraint:
+            operator: constraints.generate_attribute_constraint
+            attribute: model_name
+            value: $MODEL_NAME
 
   - operator: write.write_cube_to_nc
     overwrite: True
