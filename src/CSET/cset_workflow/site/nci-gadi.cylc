@@ -45,7 +45,7 @@
         [[[ environment ]]]
             PROJECT = {{ PROJECT }}
         {% if CSET_DIR is defined %}
-            PYTHONPATH = {{CSET_DIR}}
+            PYTHONPATH = {{CSET_DIR}}/src
         {% endif %}
 
 {% if RUN_METPLUS_GRID_STAT|default(False) or RUN_METPLUS_POINT_STAT|default(False) %}
@@ -66,7 +66,7 @@
             METPLUS_FCST_SHIFT  = {{METPLUS_FCST_SHIFT | default(0)}}
             VERPY_DIR = {{VERPY_DIR}}
         {% if CSET_DIR is defined %}
-            PYTHONPATH = {{CSET_DIR}}:{{VERPY_DIR}}
+            PYTHONPATH = {{CSET_DIR}}/src:{{VERPY_DIR}}
         {% else %}
             PYTHONPATH = {{VERPY_DIR}}
         {% endif %}
