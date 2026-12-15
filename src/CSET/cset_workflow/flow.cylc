@@ -13,6 +13,7 @@ URL = https://metoffice.github.io/CSET
     {% if "Cardington" in model["name"] %}
         {% set _ = model.update({
             "name": "Cardington " ~ CARDINGTON_INTERVAL,
+            "data_source": "filesystem",
             "data_path": "/data/users/cdpc/surface_site/processed_v1/%Y/metoffice-obr-fluxtower_cardington_boundary-layer-met_%Y%m%d_" ~ CARDINGTON_INTERVAL ~ "_v1.nc",
             "date_type": "validity",
             "data_period": "P1D",
