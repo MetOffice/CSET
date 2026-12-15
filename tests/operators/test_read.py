@@ -200,6 +200,64 @@ def test_load_model_add_model_name():
         assert cube.attributes["model_name"] == "Test"
 
 
+def _write_qc_file(path, flags):
+    """Write a netCDF file with a data variable and its qc_flag companion."""
+    time = iris.coords.DimCoord(
+        np.arange(len(flags), dtype="float64"),
+        standard_name="time",
+        units="hours since 1970-01-01",
+    )
+    data = iris.cube.Cube(
+        np.arange(1.0, len(flags) + 1),
+        var_name="obs_var",
+        standard_name="air_temperature",
+        units="K",
+        dim_coords_and_dims=[(time, 0)],
+    )
+    flag = iris.cube.Cube(
+        np.array(flags, dtype="int8"),
+        var_name="qc_flag_obs_var",
+        long_name="Data quality flag",
+        dim_coords_and_dims=[(time.copy(), 0)],
+    )
+    other = data.copy()
+    other.var_name = "other_var"
+    other.standard_name = "relative_humidity"
+    other.units = "%"
+    iris.save([data, flag, other], path)
+
+
+def test_read_cubes_mask_qc_flags(tmp_path):
+    """Only data with the requested flags is masked; suspect flags are kept."""
+    file = tmp_path / "obs.nc"
+    _write_qc_file(file, [1, 2, 6, 7, 8, 0])
+    cubes = read.read_cubes(str(file), mask_qc_flags=[7, 8])
+    cube = cubes.extract_cube("air_temperature")
+    assert np.ma.getmaskarray(cube.data).tolist() == [False] * 3 + [True] * 2 + [False]
+    # A variable without a flag is untouched.
+    humidity = cubes.extract_cube("relative_humidity")
+    assert not np.ma.getmaskarray(humidity.data).any()
+
+
+def test_read_cubes_qc_flags_not_masked_by_default(tmp_path):
+    """Without mask_qc_flags nothing is masked."""
+    file = tmp_path / "obs.nc"
+    _write_qc_file(file, [1, 7, 8])
+    cube = read.read_cubes(str(file)).extract_cube("air_temperature")
+    assert not np.ma.getmaskarray(cube.data).any()
+
+
+def test_read_cubes_remove_duplicates(tmp_path):
+    """Overlapping constraints load a cube twice; remove_duplicates drops the copy."""
+    file = tmp_path / "obs.nc"
+    _write_qc_file(file, [1, 2, 3])
+    constraint = ["air_temperature", "air_temperature"]
+    duplicated = read.read_cubes(str(file), constraint=constraint)
+    assert duplicated.extract_cube("air_temperature").ndim == 2
+    unique = read.read_cubes(str(file), constraint=constraint, remove_duplicates=True)
+    assert unique.extract_cube("air_temperature").ndim == 1
+
+
 def test_check_input_files_direct_path(tmp_path):
     """Get a iterable of a single file from a direct path as a string."""
     file_path = tmp_path / "file"

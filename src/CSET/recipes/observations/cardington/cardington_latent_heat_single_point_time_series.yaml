@@ -6,6 +6,8 @@ description: "Plots a time series of $PLOT_VARNAME at gridpoint nearest to Cardi
 
 steps:
   - operator: read.read_cubes
+    mask_qc_flags: [7, 8]
+    remove_duplicates: true
     preserve_attributes: [height]
     file_paths: $INPUT_PATHS
     model_names:
@@ -23,7 +25,7 @@ steps:
 
   - operator: filters.filter_multiple_cubes
 
-    Cardington:
+    $OBS_NAME:
       operator: constraints.combine_constraints
       varname_constraint:
         operator: constraints.generate_var_constraint
@@ -46,6 +48,10 @@ steps:
             operator: constraints.generate_level_constraint
             levels: [ ]
             coordinate: "pressure"
+      model_constraint:
+        operator: constraints.generate_attribute_constraint
+        attribute: model_name
+        value: $MODEL_NAME
 
   - operator: fluxes.latent_heat_units
 
