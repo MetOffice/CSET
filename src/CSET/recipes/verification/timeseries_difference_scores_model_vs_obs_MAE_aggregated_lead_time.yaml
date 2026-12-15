@@ -62,6 +62,7 @@ steps:
     preserved_coordinates: ["forecast_period", "forecast_reference_time"]
 
   - operator: significance.bootstrap_significance
+    return_intervals: true
 
   - operator: plot.plot_line_series_with_error_bars
     series_coordinate: "forecast_period"

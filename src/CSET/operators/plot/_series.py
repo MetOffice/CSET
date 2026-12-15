@@ -488,8 +488,6 @@ def plot_line_series_with_error_bars(
     cubes=tuple[CubeList, CubeList, CubeList, CubeList],
     filename: str | None = None,
     series_coordinate: str = "time",
-    sequence_coordinate: str = "time",
-    single_plot: bool = False,
     **kwargs,
 ) -> tuple[CubeList, CubeList, CubeList, CubeList]:
     # TODO FIX THIS DOC STRING
