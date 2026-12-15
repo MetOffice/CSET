@@ -22,7 +22,6 @@ with a link to the output webpage.
 
 import os
 import subprocess
-from collections import defaultdict
 from pathlib import Path
 
 
@@ -51,12 +50,12 @@ def get_failed_recipes() -> dict[str, list[str]]:
     failed_dir = Path(os.environ["CYLC_WORKFLOW_SHARE_DIR"]) / "failed_recipes"
     if not failed_dir.is_dir():
         return {}
-    grouped: dict[str, set[str]] = defaultdict(set)
-    for p in failed_dir.iterdir():
-        name = p.name.removesuffix(".err").removesuffix(".out")
-        group, _, recipe = name.partition("__")
-        grouped[group].add(recipe)
-    return {group: sorted(grouped[group]) for group in sorted(grouped)}
+    failed = {}
+    for group_dir in sorted(p for p in failed_dir.iterdir() if p.is_dir()):
+        recipes = sorted(p.name for p in group_dir.iterdir() if p.is_dir())
+        if recipes:
+            failed[group_dir.name] = recipes
+    return failed
 
 
 def run():
