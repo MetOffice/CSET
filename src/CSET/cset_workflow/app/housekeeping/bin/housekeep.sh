@@ -4,18 +4,23 @@ set -euo pipefail
 # Removes intermediatory files to free up disk space. How thoroughly they are
 # removed is configurable in rose edit. Raw data is kept for any cycle with
 # failed recipes, so they can be rerun.
+#
+# Failed recipes are recorded by bake.sh as:
+#   failed_recipes/<cycle or aggregation>/<recipe>/
 
 FAILED_DIR="$CYLC_WORKFLOW_SHARE_DIR/failed_recipes"
 
-# Succeeds if any recipe for the given cycle failed to bake.
-cycle_has_failures() {
-    compgen -G "$FAILED_DIR/${1}__*" > /dev/null
+# Succeeds if any recipe in the given group (cycle point or "aggregation")
+# failed to bake. Checks for contents rather than the directory itself, as a
+# group's directory is left empty once its failed recipes are rerun successfully.
+group_has_failures() {
+    compgen -G "$FAILED_DIR/${1}/*" > /dev/null
 }
 
 # Remove a cycle's raw data, unless it is needed to rerun failed recipes.
 remove_cycle_data() {
     local cycle="$1"
-    if cycle_has_failures "$cycle"; then
+    if group_has_failures "$cycle"; then
         echo "Recipes failed for ${cycle}; keeping its raw data."
         return
     fi
@@ -33,8 +38,9 @@ then
     exit 0
 fi
 
-# Keep all data if aggregation recipe fails, as it will need it.
-if compgen -G "$FAILED_DIR/aggregation__*" > /dev/null
+# Keep all data if an aggregation recipe failed, as rerunning it needs every
+# cycle's data.
+if group_has_failures aggregation
 then
     echo 'Aggregation recipes failed; keeping all raw data.'
     exit 0
