@@ -236,7 +236,8 @@ def read_cubes(
     iris.util.unify_time_units(cubes)
 
     # Select sub region.
-    cubes = _cutout_cubes(cubes, subarea_type, subarea_extent)
+
+    cubes = cutout_cubes(cubes, subarea_type, subarea_extent)
 
     # Clean unwanted cube attributes
     cubes = _clean_unwanted_cube_attributes(cubes, preserve_attributes)
@@ -368,7 +369,7 @@ def _merge_cubes_check_ensemble(cubes: iris.cube.CubeList):
     return cubes
 
 
-def _cutout_cubes(
+def cutout_cubes(
     cubes: iris.cube.CubeList,
     subarea_type: Literal["gridcells", "realworld", "modelrelative"] | None,
     subarea_extent: list[float],
@@ -376,6 +377,10 @@ def _cutout_cubes(
     """Cut out a subarea from a CubeList."""
     if subarea_type is None:
         logger.debug("Subarea selection is disabled.")
+        return cubes
+
+    if subarea_extent is None:
+        logger.debug("No subarea extent provided, or using a preset extent.")
         return cubes
 
     # If selected, cutout according to number of grid cells to trim from each edge.
@@ -1041,6 +1046,13 @@ def _convert_cube_units_callback(cube: iris.cube.Cube):
         cube.units = "W m-2"
 
     return cube
+
+
+def _gpm_normalise_callback(cube: iris.cube.Cube):
+    """Normalise attributes that prevents GPM rainfall cubes from merging."""
+    # Remove unwanted attributes here that could prevent merging of
+    # cubes with differing attribute values.
+    cube.attributes.pop("Conventions", None)
 
 
 def _fix_lfric_cloud_base_altitude(cube: iris.cube.Cube):
