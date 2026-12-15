@@ -10,16 +10,10 @@ URL = https://metoffice.github.io/CSET
 {% set models = get_models(ROSE_SUITE_VARIABLES) %}
 
 {% if CARDINGTON_SINGLE_POINT_TIME_SERIES %}
+{% set cardington_model = namespace(value=none) %}
 {% for model in models %}
     {% if "Cardington" in model["name"] %}
-        {% set _ = model.update({
-            "name": "Cardington " ~ CARDINGTON_INTERVAL,
-            "data_source": "filesystem",
-            "data_path": "/data/users/cdpc/surface_site/processed_v1/%Y/metoffice-obr-fluxtower_cardington_boundary-layer-met_%Y%m%d_" ~ CARDINGTON_INTERVAL ~ "_v1.nc",
-            "date_type": "validity",
-            "data_period": "P1D",
-            "analysis_offset": "PT0H"
-        }) %}
+        {% set cardington_model.value = model %}
     {% endif %}
 {% endfor %}
 {% endif %}
@@ -151,6 +145,7 @@ final cycle point = {{CSET_TRIAL_END_DATE}}
         MODEL_NAMES = {{ b64json(models|map(attribute="name")|list) }}
 
     {% for model in models %}
+    {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and "Cardington" in model["name"]) %}
     [[fetch_fcst_m{{model["id"]}}]]
     # Fetch data from disk or a file based archival system.
     inherit = FETCH_DATA
@@ -162,7 +157,19 @@ final cycle point = {{CSET_TRIAL_END_DATE}}
         DATE_TYPE = {{model["date_type"]}}
         DATA_PERIOD = {{model["data_period"]}}
         ANALYSIS_OFFSET = {{model["analysis_offset"]}}
+    {% endif %}
     {% endfor %}
+
+    {% if CARDINGTON_SINGLE_POINT_TIME_SERIES and cardington_model.value is not none %}
+    [[fetch_cardington]]
+    # Fetch Cardington surface observations.
+    inherit = FETCH_DATA
+    script = rose task-run -v --app-key=fetch_cardington
+        [[[environment]]]
+        ROSE_APP_COMMAND_KEY = "fetchcardington"
+        CARDINGTON_MODEL_IDENTIFIER = {{cardington_model.value["id"]}}
+        CARDINGTON_INTERVAL = {{CARDINGTON_INTERVAL}}
+    {% endif %}
 
     {% if POINT_OBS_TYPES is defined and POINT_OBS %}
     [[fetch_obs]]
