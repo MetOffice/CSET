@@ -22,6 +22,7 @@ with a link to the output webpage.
 
 import os
 import subprocess
+from collections import defaultdict
 from pathlib import Path
 
 
@@ -45,12 +46,17 @@ def get_home_page_address():
     return f"{base_address}/{path[-1]}"
 
 
-def get_failed_recipes() -> list[str]:
-    """Return failed recipes as 'cycle: recipe' strings, sorted."""
+def get_failed_recipes() -> dict[str, list[str]]:
+    """Return failed recipe names grouped by cycle point or aggregation."""
     failed_dir = Path(os.environ["CYLC_WORKFLOW_SHARE_DIR"]) / "failed_recipes"
     if not failed_dir.is_dir():
-        return []
-    return sorted(p.name.replace("__", ": ", 1) for p in failed_dir.iterdir())
+        return {}
+    grouped: dict[str, set[str]] = defaultdict(set)
+    for p in failed_dir.iterdir():
+        name = p.name.removesuffix(".err").removesuffix(".out")
+        group, _, recipe = name.partition("__")
+        grouped[group].add(recipe)
+    return {group: sorted(grouped[group]) for group in sorted(grouped)}
 
 
 def run():
@@ -61,10 +67,19 @@ def run():
     except ValueError:
         body = "The webpage for your run of CSET is now ready, though the address could not be determined.\nCheck that WEB_ADDR and WEB_DIR are set correctly, then consider filing a bug report at https://github.com/MetOffice/CSET"
 
-    failed = get_failed_recipes()
-    if failed:
-        subject += f" ({len(failed)} recipes failed)"
-        body += "\n\nThe following recipes failed to bake:\n" + "\n".join(failed)
+    # if there are failed recipes, we inform the user
+    # letting them know where they can find the failed recipes
+    failed_recipes = get_failed_recipes()
+    if failed_recipes:
+        n_failed = sum(len(recipes) for recipes in failed_recipes.values())
+        subject += f" ({n_failed} recipes failed)"
+        body += (
+            "\n\nThe following recipes failed to bake. Their error and output logs can be found in: "
+            f"{os.environ['CYLC_WORKFLOW_SHARE_DIR']}/failed_recipes/"
+        )
+        for group, recipes in failed_recipes.items():
+            header = "Aggregation" if group == "aggregation" else f"Cycle {group}"
+            body += f"\n\n{header}:\n" + "\n".join(f"  {recipe}" for recipe in recipes)
 
     subprocess.run(
         ["mail", "-s", subject, os.environ["USER"]],
