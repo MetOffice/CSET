@@ -47,45 +47,45 @@ aggopts = ["dateranges", "fcrs"]
 plottheme = "diffmap"
 verbosity = 30
 
-[VerPyPlot_surface_taylor]
-comment = surface_taylor
-jobid = surface_taylor
-system = MET
-type = sl1l2
-stats = [7758, 1756, 3756]
-truth = Surface Obs
-param = ["TMP", "RH"]
-interp = NEAREST
-output = taylor
-compare_on_plot = fcrs
-fcrs = [600, 1200, 1800, 2400]
-plottheme = split
-tayloropts = ['crmse_contour', 'normalized']
+# [VerPyPlot_surface_taylor]
+# comment = surface_taylor
+# jobid = surface_taylor
+# system = MET
+# type = sl1l2
+# stats = [7758, 1756, 3756]
+# truth = Surface Obs
+# param = ["TMP", "RH"]
+# interp = NEAREST
+# output = taylor
+# compare_on_plot = fcrs
+# fcrs = [600, 1200, 1800, 2400]
+# plottheme = split
+# tayloropts = ['crmse_contour', 'normalized']
 
-[VerPyPlot_surface_roebber_tmp]
-comment = surface_roebber
-jobid = surface_roebber_tmp
-system = MET
-type = ctc
-stats = [7921, 7922, 7923]
-truth = Surface Obs
-param = ["TMP"]
-interp = NEAREST
-output = roebber
-compare_on_plot = fcrs
-fcrs = [600, 1200, 1800, 2400]
-plottheme = split
-
-[VerPyPlot_surface_roebber_rh]
-comment = surface_roebber
-jobid = surface_roebber_rh
-system = MET
-type = ctc
-stats = [7921, 7922, 7923]
-truth = Surface Obs
-param = ["RH"]
-interp = NEAREST
-output = roebber
-compare_on_plot = fcrs
-fcrs = [600, 1200, 1800, 2400]
-plottheme = split
+# [VerPyPlot_surface_roebber_tmp]
+# comment = surface_roebber
+# jobid = surface_roebber_tmp
+# system = MET
+# type = ctc
+# stats = [7921, 7922, 7923]
+# truth = Surface Obs
+# param = ["TMP"]
+# interp = NEAREST
+# output = roebber
+# compare_on_plot = fcrs
+# fcrs = [600, 1200, 1800, 2400]
+# plottheme = split
+# 
+# [VerPyPlot_surface_roebber_rh]
+# comment = surface_roebber
+# jobid = surface_roebber_rh
+# system = MET
+# type = ctc
+# stats = [7921, 7922, 7923]
+# truth = Surface Obs
+# param = ["RH"]
+# interp = NEAREST
+# output = roebber
+# compare_on_plot = fcrs
+# fcrs = [600, 1200, 1800, 2400]
+# plottheme = split

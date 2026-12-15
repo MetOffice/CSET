@@ -4,9 +4,8 @@ surface:
     Point_Stat:
         - --conf=nci/Point_Stat/surface.rc
 precip:
-    common: --title "Precip Verification"
     Point_Stat:
-        - --conf=nci/Point_Stat/precip.rc --outdir=${OUT_DIR}/precip
+        - --title "Precip Verification (station)" --conf=nci/Point_Stat/precip.rc --outdir=${OUT_DIR}/precip
     Grid_Stat:
-        - --conf=nci/Grid_Stat/precip.rc --conf=nci/Grid_Stat/gpm.rc --outdir=${OUT_DIR}/precip_gpm
-        - --conf=nci/Grid_Stat/precip.rc --conf=nci/Grid_Stat/rainfields3.rc --outdir=${OUT_DIR}/precip_rf3
+        - --title "Precip Verification (GPM)" --conf=nci/Grid_Stat/precip.rc --conf=nci/Grid_Stat/gpm.rc --outdir=${OUT_DIR}/precip_gpm
+        - --title "Precip Verification (Rainfields3)" --conf=nci/Grid_Stat/precip.rc --conf=nci/Grid_Stat/rainfields3.rc --outdir=${OUT_DIR}/precip_rf3

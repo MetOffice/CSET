@@ -5,31 +5,31 @@ system = MET
 interp = NEAREST
 param = ["APCP @ 3"]
 
-[VerPyPlot_gs_precip_fs]
-comment = gs_precip_fs
-jobid = gs_precip_fs
-inherit = VerPy_common
-type = cnt
-stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
-output = fcrseries
-
-[VerPyPlot_gs_precip_ts]
-comment = gs_precip_ts
-jobid = gs_precip_ts
-inherit = VerPy_common
-type = cnt
-stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
-output = timeseries
-aggopts = fcrs
-
-[VerPyPlot_gs_precip_di]
-comment = gs_precip_di
-jobid = gs_precip_di
-inherit = VerPy_common
-type = cnt
-stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
-output = diurnal
-aggopts = fcrs
+# [VerPyPlot_gs_precip_fs]
+# comment = gs_precip_fs
+# jobid = gs_precip_fs
+# inherit = VerPy_common
+# type = cnt
+# stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
+# output = fcrseries
+# 
+# [VerPyPlot_gs_precip_ts]
+# comment = gs_precip_ts
+# jobid = gs_precip_ts
+# inherit = VerPy_common
+# type = cnt
+# stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
+# output = timeseries
+# aggopts = fcrs
+# 
+# [VerPyPlot_gs_precip_di]
+# comment = gs_precip_di
+# jobid = gs_precip_di
+# inherit = VerPy_common
+# type = cnt
+# stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
+# output = diurnal
+# aggopts = fcrs
 
 [VerPyPlot_gs_precip_nbr_fs]
 comment = gs_precip_fs
@@ -41,6 +41,7 @@ scales = [1]
 stats = ["FSS (FcVsObs)"]
 output = fcrseries
 compare_on_plot = thresh
+plottheme = split
 
 [VerPyPlot_gs_precip_nbr_ts]
 comment = gs_precip_ts
@@ -53,6 +54,7 @@ stats = ["FSS (FcVsObs)"]
 output = timeseries
 aggopts = fcrs
 compare_on_plot = thresh
+plottheme = split
 
 [VerPyPlot_gs_precip_nbr_di]
 comment = gs_precip_di
@@ -65,6 +67,7 @@ stats = ["FSS (FcVsObs)"]
 output = diurnal
 aggopts = fcrs
 compare_on_plot = thresh
+plottheme = split
 
 # [VerPyPlot_gs_precip_taylor]
 # comment = gs_precip_taylor
