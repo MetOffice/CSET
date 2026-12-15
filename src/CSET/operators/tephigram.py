@@ -170,7 +170,7 @@ def _nearest_time_slice(cube, launch_datetime):
         return cube
 
     time_coord = cube.coord("time")
-if time_coord.ndim == 0 or time_coord.shape[0] == 1:
+    if time_coord.ndim == 0 or time_coord.shape[0] == 1:
         return cube
 
     model_times = time_coord.units.num2date(time_coord.points)
@@ -187,7 +187,16 @@ if time_coord.ndim == 0 or time_coord.shape[0] == 1:
             getattr(value, "second", 0),
         )
         if all(part is not None for part in parts):
-            return datetime.datetime(*parts).timestamp()
+            year, month, day, hour, minute, second = parts
+            microsecond = getattr(value, "microsecond", 0)
+            calendar_seconds = (
+                ((year * 13 + month) * 32 + day) * 86400
+                + hour * 3600
+                + minute * 60
+                + second
+                + microsecond / 1_000_000
+            )
+            return calendar_seconds
         return np.inf
 
     launch_timestamp = _naive_timestamp(launch_datetime)
@@ -2254,6 +2263,7 @@ def plot_tephigram(
                 "Trajectory-following collocation requires observed latitude, "
                 "longitude, model temperature and humidity, plus model pressure "
                 "information (explicit pressure, Exner pressure, or pressure cube)"
+            )
         trajectory_obs_time = _trajectory_observation_time(
             obs_time,
             obs_pressure,

@@ -316,6 +316,8 @@ def test_tephigram_profile_is_limited_by_observed_pressure():
 
 def test_model_temperature_cube_keeps_units_through_nearest_time_slice():
     """Preserve units when selecting a model time slice."""
+    import datetime
+
     from CSET.operators.tephigram import _nearest_time_slice
 
     temperature = iris.cube.Cube(
@@ -327,7 +329,7 @@ def test_model_temperature_cube_keeps_units_through_nearest_time_slice():
                 iris.coords.DimCoord(
                     [0, 1],
                     standard_name="time",
-                    units="hours",
+                    units="hours since 1970-01-01 00:00:00",
                 ),
                 0,
             ),
@@ -347,6 +349,16 @@ def test_model_temperature_cube_keeps_units_through_nearest_time_slice():
     np.testing.assert_allclose(
         _temperature_to_celsius(sliced_cube),
         [0.0, 10.0, 1.0, 11.0],
+    )
+
+    sliced_cube = _nearest_time_slice(
+        temperature,
+        datetime.datetime(1970, 1, 1, 1),
+    )
+
+    np.testing.assert_allclose(
+        _temperature_to_celsius(sliced_cube),
+        [1.0, 11.0],
     )
 
 
