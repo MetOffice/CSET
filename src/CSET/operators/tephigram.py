@@ -170,7 +170,7 @@ def _nearest_time_slice(cube, launch_datetime):
         return cube
 
     time_coord = cube.coord("time")
-    if time_coord.shape[0] == 1:
+if time_coord.ndim == 0 or time_coord.shape[0] == 1:
         return cube
 
     model_times = time_coord.units.num2date(time_coord.points)
