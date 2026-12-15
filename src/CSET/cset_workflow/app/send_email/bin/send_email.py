@@ -58,6 +58,7 @@ def get_failed_recipes() -> dict[str, list[str]]:
     return failed
 
 
+# TODO possibly update this to use html so we get prettier formatting.
 def run():
     """Run workflow script."""
     subject = "CSET webpage ready"
