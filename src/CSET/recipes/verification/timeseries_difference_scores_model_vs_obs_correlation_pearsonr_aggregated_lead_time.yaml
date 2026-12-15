@@ -58,7 +58,7 @@ steps:
   - operator: scoreswrappers.scores_correlation_pearsonr
     preserved_coordinates: ["forecast_period", "forecast_reference_time"]
 
-  - operator: significance.bootstrap_significance
+  - operator: significance.bootstrap_significance_mean_difference
     return_intervals: true
 
   - operator: plot.plot_line_series_with_error_bars
