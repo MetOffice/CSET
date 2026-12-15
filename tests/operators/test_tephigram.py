@@ -818,6 +818,38 @@ def test_model_cube_selects_spatial_cube_from_mixed_input():
     )
 
 
+def test_model_cube_prefers_explicit_temperature_representation():
+    """Prefer pressure-level temperature when potential temperature is also present."""
+    from CSET.operators.tephigram import _model_cube
+
+    level = iris.coords.DimCoord([1, 2], long_name="model_level_number")
+    latitude = iris.coords.DimCoord([50.0, 51.0], standard_name="latitude")
+    longitude = iris.coords.DimCoord([1.0, 2.0], standard_name="longitude")
+    dims = [(level, 0), (latitude, 1), (longitude, 2)]
+
+    pressure_temperature = iris.cube.Cube(
+        np.ones((2, 2, 2)),
+        long_name="temperature_at_pressure_levels",
+        units="K",
+        dim_coords_and_dims=[(coord.copy(), dim) for coord, dim in dims],
+    )
+    potential_temperature = iris.cube.Cube(
+        np.ones((2, 2, 2)),
+        long_name="air_potential_temperature",
+        units="K",
+        dim_coords_and_dims=[(coord.copy(), dim) for coord, dim in dims],
+    )
+    pressure_temperature.attributes["model_name"] = "Forecast"
+    potential_temperature.attributes["model_name"] = "Forecast"
+
+    selected = _model_cube(
+        iris.cube.CubeList([potential_temperature, pressure_temperature]),
+        model_name="Forecast",
+    )
+
+    assert selected is pressure_temperature
+
+
 def test_log_pressure_interpolation_without_extrapolation():
     """Interpolate in log pressure without extrapolation."""
     values = _log_pressure_interpolate(
@@ -862,6 +894,66 @@ def test_nearest_grid_indices_change_as_latitude_changes():
 
     assert len(np.unique(y_indices)) == 3
     assert np.all(x_indices == 0)
+
+
+def test_nearest_grid_indices_keep_negative_longitude_convention():
+    """A conventional -180..180 grid must not shift positive observations by 180."""
+    from CSET.operators.tephigram import _nearest_grid_indices
+
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0],
+        standard_name="latitude",
+        units="degrees",
+    )
+    longitude = iris.coords.DimCoord(
+        [-179.0, -178.0, 0.0, 1.0, 179.0],
+        standard_name="longitude",
+        units="degrees",
+    )
+    cube = iris.cube.Cube(
+        np.ones((2, 5)),
+        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
+    )
+
+    y_indices, x_indices, _, x_separation = _nearest_grid_indices(
+        cube,
+        np.array([50.1]),
+        np.array([1.0]),
+    )
+
+    np.testing.assert_array_equal(y_indices, [0])
+    np.testing.assert_array_equal(x_indices, [3])
+    np.testing.assert_allclose(x_separation, [0.0])
+
+
+def test_nearest_grid_indices_use_circular_longitude_distance():
+    """Observation and grid values on opposite sides of the dateline stay close."""
+    from CSET.operators.tephigram import _nearest_grid_indices
+
+    latitude = iris.coords.DimCoord(
+        [50.0, 51.0],
+        standard_name="latitude",
+        units="degrees",
+    )
+    longitude = iris.coords.DimCoord(
+        [350.0, 359.0, 360.0, 361.0],
+        standard_name="longitude",
+        units="degrees",
+    )
+    cube = iris.cube.Cube(
+        np.ones((2, 4)),
+        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
+    )
+
+    y_indices, x_indices, _, x_separation = _nearest_grid_indices(
+        cube,
+        np.array([50.1]),
+        np.array([-1.0]),
+    )
+
+    np.testing.assert_array_equal(y_indices, [0])
+    np.testing.assert_array_equal(x_indices, [1])
+    np.testing.assert_allclose(x_separation, [0.0])
 
 
 def test_nearest_rotated_grid_indices_wrap_longitude_coordinates():
@@ -1257,6 +1349,68 @@ def test_observation_time_cube_produces_absolute_seconds():
 
     assert seconds.shape == (2,)
     assert np.all(np.isfinite(seconds))
+
+
+def test_observation_time_cube_requires_time_coordinate():
+    """A Cube without a time coordinate must not be treated as observation time."""
+    from CSET.operators.tephigram import _observed_time_seconds
+
+    pressure = iris.cube.Cube(
+        np.array([1000.0, 900.0]),
+        long_name="air_pressure",
+        units="hPa",
+    )
+
+    with pytest.raises(ValueError, match="time coordinate"):
+        _observed_time_seconds(pressure)
+
+
+def test_trajectory_observation_time_requires_separate_time_source():
+    """Array pressure/position inputs require an explicit observation-time input."""
+    from CSET.operators.tephigram import _trajectory_observation_time
+
+    with pytest.raises(ValueError, match="observation time"):
+        _trajectory_observation_time(
+            None,
+            np.array([1000.0, 900.0]),
+            np.array([50.0, 51.0]),
+            np.array([1.0, 2.0]),
+        )
+
+
+def test_trajectory_observation_time_accepts_explicit_cube_or_array():
+    """Accept an explicit time Cube or array for array trajectory inputs."""
+    from CSET.operators.tephigram import _trajectory_observation_time
+
+    time = iris.coords.DimCoord(
+        [0.0, 3600.0],
+        standard_name="time",
+        units="seconds since 1970-01-01 00:00:00",
+    )
+    time_cube = iris.cube.Cube(
+        np.ones(2),
+        dim_coords_and_dims=[(time, 0)],
+    )
+    time_array = np.array([0.0, 3600.0])
+
+    assert (
+        _trajectory_observation_time(
+            time_cube,
+            np.array([1000.0, 900.0]),
+            np.array([50.0, 51.0]),
+            np.array([1.0, 2.0]),
+        )
+        is time_cube
+    )
+    np.testing.assert_array_equal(
+        _trajectory_observation_time(
+            time_array,
+            np.array([1000.0, 900.0]),
+            np.array([50.0, 51.0]),
+            np.array([1.0, 2.0]),
+        ),
+        time_array,
+    )
 
 
 def test_full_trajectory_collocation_changes_grid_and_pressure():

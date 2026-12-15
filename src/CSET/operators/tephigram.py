@@ -103,6 +103,20 @@ def _model_cube(cubes, *, model_name=None, optional=False):
     if len(spatial_cubes) == 1:
         return spatial_cubes[0]
     if len(spatial_cubes) > 1:
+        temperature_cubes = [
+            cube
+            for cube in spatial_cubes
+            if cube.name() == "temperature_at_pressure_levels"
+        ]
+        if len(temperature_cubes) == 1:
+            return temperature_cubes[0]
+
+        potential_temperature_cubes = [
+            cube for cube in spatial_cubes if cube.name() == "air_potential_temperature"
+        ]
+        if len(potential_temperature_cubes) == 1:
+            return potential_temperature_cubes[0]
+
         raise ValueError("More than one spatial model cube matched the tephigram")
     if len(non_spatial_cubes) == 1:
         return non_spatial_cubes[0]
@@ -269,6 +283,8 @@ def _observed_time_seconds(obs_time):
     """Return observation time values as absolute Unix-like seconds."""
     if isinstance(obs_time, (iris.cube.Cube, iris.cube.CubeList)):
         cube = _first_cube(obs_time)
+        if not cube.coords("time"):
+            raise ValueError("Observation time coordinate is missing")
         time_coord = cube.coord("time")
         points = np.asarray(time_coord.points, dtype=float).reshape(-1)
         datetimes = time_coord.units.num2date(points)
@@ -291,6 +307,26 @@ def _observed_time_seconds(obs_time):
         return seconds
     values = np.asarray(obs_time, dtype=float).reshape(-1)
     return values
+
+
+def _trajectory_observation_time(obs_time, *observation_inputs):
+    """Return an explicit or time-bearing observation input for trajectory sampling."""
+    if obs_time is not None:
+        return obs_time
+
+    for values in observation_inputs:
+        if isinstance(values, iris.cube.Cube):
+            if values.coords("time"):
+                return values
+        elif isinstance(values, iris.cube.CubeList):
+            for cube in values:
+                if cube.coords("time"):
+                    return cube
+
+    raise ValueError(
+        "Trajectory-following collocation requires observation time "
+        "for array or time-less observation inputs"
+    )
 
 
 def _log_pressure_interpolate(profile_pressure, profile_values, target_pressure):
@@ -329,6 +365,18 @@ def _log_pressure_interpolate(profile_pressure, profile_values, target_pressure)
     return result
 
 
+def _circular_longitude_distance(longitude_values, longitude):
+    """Return the shortest grid-independent absolute distance to a longitude."""
+    differences = (
+        np.mod(
+            np.asarray(longitude_values, dtype=float) - longitude + 180.0,
+            360.0,
+        )
+        - 180.0
+    )
+    return np.abs(differences)
+
+
 def _nearest_grid_indices(cube, latitudes, longitudes):
     """Return changing nearest horizontal grid indices for real-world positions."""
     y_coord, x_coord = get_cube_yxcoordname(cube)
@@ -338,6 +386,10 @@ def _nearest_grid_indices(cube, latitudes, longitudes):
         raise ValueError("Nearest gridpoint selection requires 1D coordinates")
     y_values = y_points.reshape(-1)
     x_values = x_points.reshape(-1)
+    if not y_values.size or not x_values.size:
+        raise ValueError("Nearest gridpoint selection requires non-empty coordinates")
+    if not np.all(np.isfinite(y_values)) or not np.all(np.isfinite(x_values)):
+        raise ValueError("Nearest gridpoint selection requires finite coordinates")
     coord_system = cube.coord(x_coord).coord_system
 
     if isinstance(coord_system, iris.coord_systems.RotatedGeogCS):
@@ -352,14 +404,36 @@ def _nearest_grid_indices(cube, latitudes, longitudes):
         longitude_values = rotated_points[:, 0]
         if np.max(x_values) > 180.0:
             x_values = np.mod(x_values + 180.0, 360.0) - 180.0
+            longitude_values = (
+                np.mod(
+                    longitude_values + 180.0,
+                    360.0,
+                )
+                - 180.0
+            )
     else:
         latitude_values = latitudes
-        if np.asarray(y_values).size and np.asarray(x_values).size:
-            pass
-        if np.max(x_values) > 180.0:
-            longitude_values = np.mod(longitudes, 360.0)
+        if np.nanmin(x_values) < 0.0:
+            x_values = np.mod(x_values + 180.0, 360.0) - 180.0
+            longitude_values = (
+                np.mod(
+                    np.asarray(longitudes, dtype=float) + 180.0,
+                    360.0,
+                )
+                - 180.0
+            )
+        elif np.nanmax(x_values) > 180.0:
+            x_values = np.mod(x_values, 360.0)
+            longitude_values = np.mod(np.asarray(longitudes, dtype=float), 360.0)
         else:
-            longitude_values = np.mod(longitudes + 180.0, 360.0) - 180.0
+            x_values = np.mod(x_values + 180.0, 360.0) - 180.0
+            longitude_values = (
+                np.mod(
+                    np.asarray(longitudes, dtype=float) + 180.0,
+                    360.0,
+                )
+                - 180.0
+            )
 
     y_indices = np.asarray(
         [int(np.argmin(np.abs(y_values - latitude))) for latitude in latitude_values],
@@ -367,7 +441,7 @@ def _nearest_grid_indices(cube, latitudes, longitudes):
     )
     x_indices = np.asarray(
         [
-            int(np.argmin(np.abs(x_values - longitude)))
+            int(np.argmin(_circular_longitude_distance(x_values, longitude)))
             for longitude in longitude_values
         ],
         dtype=int,
@@ -380,7 +454,12 @@ def _nearest_grid_indices(cube, latitudes, longitudes):
     )
     x_separation = np.asarray(
         [
-            float(abs(x_values[x_index] - longitude))
+            float(
+                _circular_longitude_distance(
+                    np.asarray([x_values[x_index]]),
+                    longitude,
+                )[0]
+            )
             for x_index, longitude in zip(x_indices, longitude_values, strict=True)
         ]
     )
@@ -2069,6 +2148,7 @@ def plot_tephigram(
     obs_longitude=None,
     obs_azimuth=None,
     obs_range=None,
+    obs_time=None,
     latitude=None,
     longitude=None,
     filename=None,
@@ -2175,10 +2255,22 @@ def plot_tephigram(
                 "longitude, model potential temperature, Exner pressure and "
                 "specific or relative humidity"
             )
-        obs_latitude_cube = _first_cube(obs_latitude)
-        obs_longitude_cube = _first_cube(obs_longitude)
-        latitude_values = _float_values(obs_latitude_cube.data).reshape(-1)
-        longitude_values = _float_values(obs_longitude_cube.data).reshape(-1)
+        trajectory_obs_time = _trajectory_observation_time(
+            obs_time,
+            obs_pressure,
+            obs_latitude,
+            obs_longitude,
+        )
+        if isinstance(obs_latitude, (iris.cube.Cube, iris.cube.CubeList)):
+            latitude_values = _float_values(_first_cube(obs_latitude).data).reshape(-1)
+        else:
+            latitude_values = _float_values(obs_latitude).reshape(-1)
+        if isinstance(obs_longitude, (iris.cube.Cube, iris.cube.CubeList)):
+            longitude_values = _float_values(_first_cube(obs_longitude).data).reshape(
+                -1
+            )
+        else:
+            longitude_values = _float_values(obs_longitude).reshape(-1)
         trajectory_latitude_values = latitude_values
         trajectory_longitude_values = longitude_values
         trajectory_model_profile = collocate_model_trajectory(
@@ -2189,9 +2281,7 @@ def plot_tephigram(
             obs_p,
             latitude_values,
             longitude_values,
-            obs_pressure_cube
-            if isinstance(obs_pressure, (iris.cube.Cube, iris.cube.CubeList))
-            else obs_pressure,
+            trajectory_obs_time,
             wind_speed_cube=model_wind_speed_cube,
             wind_direction_cube=model_wind_direction_cube,
             eastward_wind_cube=model_eastward_wind_cube,

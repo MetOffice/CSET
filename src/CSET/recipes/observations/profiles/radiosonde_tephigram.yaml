@@ -36,6 +36,11 @@ steps:
 
   - operator: tephigram.plot_tephigram
     trajectory_following: $TRAJECTORY_FOLLOWING
+    obs_time:
+      operator: filters.filter_multiple_cubes
+      constraints:
+        operator: constraints.generate_var_constraint
+        varname: air_pressure
     obs_pressure:
       operator: filters.filter_multiple_cubes
       constraints:
