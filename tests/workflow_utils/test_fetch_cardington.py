@@ -51,20 +51,17 @@ def test_load_path_template_requires_restricted_key(tmp_path):
         fetch_cardington._load_path_template(config)
 
 
-def test_template_cardington_path():
+def test_template_cardington_paths():
     """Fill interval and cycle date placeholders."""
     template = (
         "/restricted/cardington/{interval}/metoffice-cardington_%Y%m%d_{interval}_v1.nc"
     )
 
-    assert (
-        fetch_cardington._template_cardington_path(
-            template,
-            "20230620T1200Z",
-            "30min",
-        )
-        == "/restricted/cardington/30min/metoffice-cardington_20230620_30min_v1.nc"
-    )
+    assert fetch_cardington._template_cardington_paths(
+        template,
+        "20230620T1200Z",
+        "30min",
+    ) == ["/restricted/cardington/30min/metoffice-cardington_20230620_30min_v1.nc"]
 
 
 def test_fetch_cardington_links_file(tmp_path, monkeypatch):
@@ -85,9 +82,11 @@ def test_fetch_cardington_links_file(tmp_path, monkeypatch):
 
     fetch_cardington.fetch_cardington(config)
 
-    destination = rose_datac / "data" / "2" / source.name
-    assert destination.is_symlink()
-    assert destination.resolve() == source
+    output_dir = rose_datac / "data" / "2"
+    destinations = list(output_dir.iterdir())
+    assert len(destinations) == 1
+    assert destinations[0].is_symlink()
+    assert destinations[0].resolve() == source
 
 
 def test_fetch_cardington_missing_file(tmp_path, monkeypatch):

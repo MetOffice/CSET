@@ -2,19 +2,17 @@
 
 """Retrieve Cardington surface observation NetCDF files."""
 
-import glob
 import json
 import logging
 import os
-import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
-logging.basicConfig(
-    level=os.getenv("LOGLEVEL", "INFO"),
-    format="%(asctime)s %(levelname)s %(message)s",
-    stream=sys.stdout,
+from CSET.cset_workflow.app.fetch_fcst.bin.fetch_data import (
+    FilesystemFileRetriever,
+    _template_file_path,
 )
+
 logger = logging.getLogger(__name__)
 
 RESTRICTED_CONFIG_PATH = (
@@ -39,7 +37,9 @@ def _load_path_template(config_path: Path | None = None) -> str:
         ) from err
 
 
-def _template_cardington_path(template: str, cycle_point: str, interval: str) -> str:
+def _template_cardington_paths(
+    template: str, cycle_point: str, interval: str
+) -> list[str]:
     """Fill the Cardington archive path template for one cycle."""
     try:
         if cycle_point.endswith("Z") and "T" in cycle_point and "-" not in cycle_point:
@@ -51,7 +51,14 @@ def _template_cardington_path(template: str, cycle_point: str, interval: str) ->
 
     filled = template.replace("{interval}", interval)
     filled = filled.replace("{CARDINGTON_INTERVAL}", interval)
-    return cycle.strftime(filled)
+    return _template_file_path(
+        filled,
+        "validity",
+        cycle,
+        timedelta(hours=1),
+        timedelta(),
+        timedelta(days=1),
+    )
 
 
 def fetch_cardington(config_path: Path | None = None) -> None:
@@ -62,24 +69,21 @@ def fetch_cardington(config_path: Path | None = None) -> None:
     rose_datac = Path(os.environ["ROSE_DATAC"])
 
     template = _load_path_template(config_path)
-    path_template = _template_cardington_path(template, cycle_point, interval)
-    matching_files = sorted(
-        Path(path) for path in glob.glob(os.path.expandvars(path_template))
-    )
-    if not matching_files:
+    paths = _template_cardington_paths(template, cycle_point, interval)
+    if not paths:
         raise FileNotFoundError(
-            f"No Cardington files found matching archive path: {path_template}"
+            f"No Cardington paths generated for archive template: {template}"
         )
 
     output_dir = rose_datac / "data" / model_identifier
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    for source in matching_files:
-        destination = output_dir / source.name
-        if destination.is_symlink() or destination.exists():
-            destination.unlink()
-        os.symlink(source.absolute(), destination)
-        logger.info("Linked Cardington file %s -> %s", source, destination)
+    with FilesystemFileRetriever() as retriever:
+        files_found = [retriever.get_file(path, str(output_dir)) for path in paths]
+    if not any(files_found):
+        raise FileNotFoundError(
+            "No Cardington files found matching archive paths:\n" + "\n".join(paths)
+        )
 
 
 if __name__ == "__main__":
