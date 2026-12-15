@@ -6,7 +6,6 @@
     'gdata/'~PROJECT,
     'gdata/access',
     'gdata/hr22',
-    'scratch/hc46',
 ] + (NCI_STORAGE|default([]))%}
 
 # Site configuration for NCI Gadi
@@ -46,9 +45,8 @@
     [[root]]
         platform = gadi_background
         init-script = """
-            #module use /g/data/access/ngm/modules
-            #module load cset/{{CSET_MODULE_VERSION}}
-            module load /scratch/hc46/saw562/ngm/modules/cset-dev
+            module use /g/data/access/ngm/modules
+            module load cset/{{CSET_MODULE_VERSION}}
             """
         [[[ environment ]]]
             PROJECT = {{ PROJECT }}
