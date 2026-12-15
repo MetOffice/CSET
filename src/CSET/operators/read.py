@@ -142,8 +142,6 @@ def read_cubes(
     subarea_type: str | None = None,
     subarea_extent: list | None = None,
     preserve_attributes: str | list[str] | None = None,
-    mask_qc_flags: list[int] | None = None,
-    remove_duplicates: bool = False,
     **kwargs,
 ) -> iris.cube.CubeList:
     """Read cubes from files.
@@ -180,15 +178,6 @@ def read_cubes(
     preserve_attributes: str | list[str], optional
         Names of extra cube attributes to keep, in addition to those always
         preserved.
-    mask_qc_flags: list[int], optional
-        Quality-control flag values to mask out. Where a loaded cube has a
-        companion ``qc_flag_<var_name>`` variable in the same file (as in the
-        Cardington observations), points whose flag is in this list are masked.
-        Cubes without a flag variable are unchanged. Defaults to no masking.
-    remove_duplicates: bool, optional
-        Drop identical cubes loaded more than once for a single input, which
-        happens when several constraints match the same variable. Defaults to
-        False.
 
     Returns
     -------
@@ -223,7 +212,7 @@ def read_cubes(
 
     # Load the data for each model into a CubeList per model.
     model_cubes = (
-        _load_model(path, name, constraint, mask_qc_flags, remove_duplicates)
+        _load_model(path, name, constraint)
         for path, name in itertools.zip_longest(paths, model_names, fillvalue=None)
     )
 
@@ -280,8 +269,6 @@ def _load_model(
     paths: str | list[str],
     model_name: str | None,
     constraint: iris.Constraint | None,
-    mask_qc_flags: list[int] | None = None,
-    remove_duplicates: bool = False,
 ) -> iris.cube.CubeList:
     """Load a single model's data into a CubeList."""
     input_files = _check_input_files(paths)
@@ -291,56 +278,12 @@ def _load_model(
     # If required, compute wind_speed from components.
     cubes = _compute_winds(cubes, constraint)
 
-    if remove_duplicates:
-        unique = iris.cube.CubeList()
-        for cube in cubes:
-            if not any(cube == kept for kept in unique):
-                unique.append(cube)
-        cubes = unique
-
-    if mask_qc_flags:
-        _mask_qc_flagged_data(cubes, input_files, mask_qc_flags)
-
     # Add model_name attribute to each cube to make it available at any further
     # step without needing to pass it as function parameter.
     if model_name is not None:
         for cube in cubes:
             cube.attributes["model_name"] = model_name
     return cubes
-
-
-def _mask_qc_flagged_data(
-    cubes: iris.cube.CubeList, input_files: list[Path], flag_values: list[int]
-) -> None:
-    """Mask, in place, points whose companion qc_flag_<var_name> is in flag_values."""
-    flag_names = {f"qc_flag_{c.var_name}" for c in cubes if c.var_name}
-    if not flag_names:
-        return
-    flag_cubes = iris.load(
-        input_files, iris.Constraint(cube_func=lambda c: c.var_name in flag_names)
-    )
-    for cube in cubes:
-        candidates = [f for f in flag_cubes if f.var_name == f"qc_flag_{cube.var_name}"]
-        if not candidates:
-            continue
-        time_points = cube.coord("time").points
-        flag = next(
-            (
-                f
-                for f in candidates
-                if f.shape == cube.shape
-                and np.array_equal(f.coord("time").points, time_points)
-            ),
-            None,
-        )
-        if flag is None:
-            raise ValueError(
-                f"No qc flag matching the shape and times of {cube.var_name}."
-            )
-        flagged = dask.array.isin(
-            dask.array.ma.filled(flag.core_data(), -1), list(flag_values)
-        )
-        cube.data = dask.array.ma.masked_where(flagged, cube.core_data())
 
 
 def _check_input_files(input_paths: str | list[str]) -> list[Path]:
