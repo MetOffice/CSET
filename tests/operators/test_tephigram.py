@@ -896,8 +896,29 @@ def test_nearest_grid_indices_change_as_latitude_changes():
     assert np.all(x_indices == 0)
 
 
-def test_nearest_grid_indices_keep_negative_longitude_convention():
-    """A conventional -180..180 grid must not shift positive observations by 180."""
+@pytest.mark.parametrize(
+    ("grid_longitudes", "observation_longitude", "expected_index"),
+    [
+        pytest.param(
+            [-179.0, -178.0, 0.0, 1.0, 179.0],
+            1.0,
+            3,
+            id="negative-convention",
+        ),
+        pytest.param(
+            [350.0, 359.0, 360.0, 361.0],
+            -1.0,
+            1,
+            id="positive-convention-dateline",
+        ),
+    ],
+)
+def test_nearest_grid_indices_normalize_longitude_conventions(
+    grid_longitudes,
+    observation_longitude,
+    expected_index,
+):
+    """Normalize conventional and positive-only grid longitudes for collocation."""
     from CSET.operators.tephigram import _nearest_grid_indices
 
     latitude = iris.coords.DimCoord(
@@ -906,53 +927,23 @@ def test_nearest_grid_indices_keep_negative_longitude_convention():
         units="degrees",
     )
     longitude = iris.coords.DimCoord(
-        [-179.0, -178.0, 0.0, 1.0, 179.0],
+        grid_longitudes,
         standard_name="longitude",
         units="degrees",
     )
     cube = iris.cube.Cube(
-        np.ones((2, 5)),
+        np.ones((2, len(grid_longitudes))),
         dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
     )
 
     y_indices, x_indices, _, x_separation = _nearest_grid_indices(
         cube,
         np.array([50.1]),
-        np.array([1.0]),
+        np.array([observation_longitude]),
     )
 
     np.testing.assert_array_equal(y_indices, [0])
-    np.testing.assert_array_equal(x_indices, [3])
-    np.testing.assert_allclose(x_separation, [0.0])
-
-
-def test_nearest_grid_indices_use_circular_longitude_distance():
-    """Observation and grid values on opposite sides of the dateline stay close."""
-    from CSET.operators.tephigram import _nearest_grid_indices
-
-    latitude = iris.coords.DimCoord(
-        [50.0, 51.0],
-        standard_name="latitude",
-        units="degrees",
-    )
-    longitude = iris.coords.DimCoord(
-        [350.0, 359.0, 360.0, 361.0],
-        standard_name="longitude",
-        units="degrees",
-    )
-    cube = iris.cube.Cube(
-        np.ones((2, 4)),
-        dim_coords_and_dims=[(latitude, 0), (longitude, 1)],
-    )
-
-    y_indices, x_indices, _, x_separation = _nearest_grid_indices(
-        cube,
-        np.array([50.1]),
-        np.array([-1.0]),
-    )
-
-    np.testing.assert_array_equal(y_indices, [0])
-    np.testing.assert_array_equal(x_indices, [1])
+    np.testing.assert_array_equal(x_indices, [expected_index])
     np.testing.assert_allclose(x_separation, [0.0])
 
 
@@ -1365,8 +1356,8 @@ def test_observation_time_cube_requires_time_coordinate():
         _observed_time_seconds(pressure)
 
 
-def test_trajectory_observation_time_requires_separate_time_source():
-    """Array pressure/position inputs require an explicit observation-time input."""
+def test_trajectory_observation_time_accepts_and_requires_separate_sources():
+    """Require trajectory time, accepting explicit or time-bearing inputs."""
     from CSET.operators.tephigram import _trajectory_observation_time
 
     with pytest.raises(ValueError, match="observation time"):
@@ -1377,11 +1368,6 @@ def test_trajectory_observation_time_requires_separate_time_source():
             np.array([1.0, 2.0]),
         )
 
-
-def test_trajectory_observation_time_accepts_explicit_cube_or_array():
-    """Accept an explicit time Cube or array for array trajectory inputs."""
-    from CSET.operators.tephigram import _trajectory_observation_time
-
     time = iris.coords.DimCoord(
         [0.0, 3600.0],
         standard_name="time",
@@ -1389,6 +1375,12 @@ def test_trajectory_observation_time_accepts_explicit_cube_or_array():
     )
     time_cube = iris.cube.Cube(
         np.ones(2),
+        dim_coords_and_dims=[(time, 0)],
+    )
+    pressure_cube = iris.cube.Cube(
+        np.array([1000.0, 900.0]),
+        long_name="air_pressure",
+        units="hPa",
         dim_coords_and_dims=[(time, 0)],
     )
     time_array = np.array([0.0, 3600.0])
@@ -1410,6 +1402,15 @@ def test_trajectory_observation_time_accepts_explicit_cube_or_array():
             np.array([1.0, 2.0]),
         ),
         time_array,
+    )
+    assert (
+        _trajectory_observation_time(
+            None,
+            pressure_cube,
+            np.array([50.0, 51.0]),
+            np.array([1.0, 2.0]),
+        )
+        is pressure_cube
     )
 
 
