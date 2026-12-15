@@ -4,7 +4,14 @@ set -euo pipefail
 
 recipe_name=$(basename "$1" .yaml)
 failed_dir="${CYLC_WORKFLOW_SHARE_DIR}/failed_recipes"
-marker="${failed_dir}/${CYLC_TASK_CYCLE_POINT}__${recipe_name}"
+
+# if case aggregated, then mark the recipe as case aggregated so
+# housekeeping knows to keep all case dates data
+if [ -n "${DO_CASE_AGGREGATION-}" ]; then
+    marker="${failed_dir}/aggregation__${recipe_name}"
+else
+    marker="${failed_dir}/${CYLC_TASK_CYCLE_POINT}__${recipe_name}"
+fi
 
 # Clear any marker left by a previous attempt.
 mkdir -p "$failed_dir"
