@@ -2252,9 +2252,8 @@ def plot_tephigram(
         ):
             raise ValueError(
                 "Trajectory-following collocation requires observed latitude, "
-                "longitude, model potential temperature, Exner pressure and "
-                "specific or relative humidity"
-            )
+                "longitude, model temperature and humidity, plus model pressure "
+                "information (explicit pressure, Exner pressure, or pressure cube)"
         trajectory_obs_time = _trajectory_observation_time(
             obs_time,
             obs_pressure,
