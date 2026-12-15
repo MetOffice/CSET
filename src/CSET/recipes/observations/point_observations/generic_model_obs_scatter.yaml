@@ -20,6 +20,7 @@ steps:
     constraint:
         operator: constraints.generate_cell_methods_constraint
         cell_methods: []
+        varname: $VARNAME
 
   - operator: misc.extract_common_points
     coordinate: time
