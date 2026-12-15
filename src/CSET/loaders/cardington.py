@@ -18,7 +18,7 @@ describes one diagnostic and is expanded to one recipe per height.
 
 Entry keys:
 
-kind
+recipe_type
     Selects the recipe template, see CARDINGTON_RECIPES.
 plot
     Becomes PLOT_VARNAME.
@@ -59,7 +59,7 @@ _MET_HEIGHTS = [1.2, 10, 25, 50]
 
 CARDINGTON_VARIABLES = [
     {
-        "kind": "visibility",
+        "recipe_type": "visibility",
         "plot": "visible range",
         "model": "visibility_in_air",
         "obs": "visibility_belfort_{ht}",
@@ -73,7 +73,7 @@ CARDINGTON_VARIABLES = [
         },
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "surface_temperature",
         "model": "grid_surface_temperature",
         "obs": "surface_temperature",
@@ -81,7 +81,7 @@ CARDINGTON_VARIABLES = [
         "units": "°C",
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "pressure_barometric",
         "model": "surface_air_pressure",
         "obs": "pressure_barometric",
@@ -89,27 +89,27 @@ CARDINGTON_VARIABLES = [
         "units": "hPa",
     },
     {
-        "kind": "rainfall",
+        "recipe_type": "rainfall",
         "plot": "rainfall rate",
         "model": "surface_microphysical_rainfall_amount",
         "obs": "rain_tipping_bucket_mm",
     },
     {
-        "kind": "wind",
+        "recipe_type": "wind",
         "plot": "wind_speed",
         "obs": "wind_speed_vector_{ht}",
         "heights": _WIND_HEIGHTS,
         "extra": {"U_VARNAME": "x_wind", "V_VARNAME": "y_wind"},
     },
     {
-        "kind": "wind",
+        "recipe_type": "wind",
         "plot": "wind_from_direction",
         "obs": "wind_direction_{ht}",
         "heights": _WIND_HEIGHTS,
         "extra": {"U_VARNAME": "x_wind", "V_VARNAME": "y_wind"},
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "air temperature",
         "model": "air_temperature",
         "obs": "air_temperature_rtd_{ht}",
@@ -117,7 +117,7 @@ CARDINGTON_VARIABLES = [
         "units": "°C",
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "relative humidity",
         "model": "relative_humidity",
         "obs": "relative_humidity_{ht}",
@@ -125,7 +125,7 @@ CARDINGTON_VARIABLES = [
         "units": "%",
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "specific humidity",
         "model": "specific_humidity",
         "obs": "specific_humidity_{ht}",
@@ -133,7 +133,7 @@ CARDINGTON_VARIABLES = [
         "units": "g kg-1",
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "dew point",
         "model": "dew_point_temperature_at_screen_level",
         "obs": "dewpoint_temperature_{ht}",
@@ -141,7 +141,7 @@ CARDINGTON_VARIABLES = [
         "units": "°C",
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "wind gust",
         "model": "gust_wind_speed_at_10m",
         "obs": "wind_speed_max_{ht}",
@@ -149,14 +149,14 @@ CARDINGTON_VARIABLES = [
         "units": "m s-1",
     },
     {
-        "kind": "latent",
+        "recipe_type": "latent",
         "plot": "latent heat flux",
         "model": "grid_surface_upward_latent_heat_flux",
         "obs": "wq_covariance_{ht}",
         "heights": [10],
     },
     {
-        "kind": "sensible",
+        "recipe_type": "sensible",
         "plot": "sensible heat flux",
         "model": "grid_surface_upward_sensible_heat_flux",
         "obs": {
@@ -169,7 +169,7 @@ CARDINGTON_VARIABLES = [
         "sensor_heights": {2: 1.2},
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "downwelling shortwave",
         "model": "surface_downwelling_shortwave_flux_in_air",
         "obs": "swrad_downwelling",
@@ -177,7 +177,7 @@ CARDINGTON_VARIABLES = [
         "units": "W m-2",
     },
     {
-        "kind": "generic",
+        "recipe_type": "generic",
         "plot": "downwelling longwave",
         "model": "surface_downwelling_longwave_flux_in_air",
         "obs": "lwrad_downwelling",
@@ -185,21 +185,21 @@ CARDINGTON_VARIABLES = [
         "units": "W m-2",
     },
     {
-        "kind": "net_rad",
+        "recipe_type": "net_rad",
         "plot": "shortwave",
         "model": "surface_net_downward_shortwave_flux",
         "obs": {"OBS_DN": "swrad_downwelling", "OBS_UP": "swrad_upwelling"},
         "extra": {"OBS_HEIGHT": "4"},
     },
     {
-        "kind": "net_rad",
+        "recipe_type": "net_rad",
         "plot": "longwave",
         "model": "surface_net_downward_longwave_flux",
         "obs": {"OBS_DN": "lwrad_downwelling", "OBS_UP": "lwrad_upwelling"},
         "extra": {"OBS_HEIGHT": "4"},
     },
     {
-        "kind": "total_net_rad",
+        "recipe_type": "total_net_rad",
         "plot": "net_radiative_flux",
         "model": {
             "MODEL_SW": "surface_net_downward_shortwave_flux",
@@ -256,32 +256,30 @@ def expand_entry(entry: dict, obs_name: str):
         variables.update(
             {k: v.format(**fields) for k, v in entry.get("extra", {}).items()}
         )
-        yield CARDINGTON_RECIPES[entry["kind"]], variables
+        yield CARDINGTON_RECIPES[entry["recipe_type"]], variables
 
 
 def load(conf: Config):
     """Yield recipes from the given workflow configuration."""
-    models = get_models(conf.asdict())
+    Models = get_models(conf.asdict())
 
     if conf.CARDINGTON_SINGLE_POINT_TIME_SERIES:
-        cardington_models = [model for model in models if "Cardington" in model["name"]]
-        non_cardington_models = [
-            model for model in models if "Cardington" not in model["name"]
-        ]
-        if len(cardington_models) != 1:
+        observations = [model for model in Models if "Cardington" in model["name"]]
+        models_ = [model for model in Models if "Cardington" not in model["name"]]
+        if len(observations) != 1:
             raise ValueError(
                 "Exactly one Cardington input must be configured; "
-                f"found {len(cardington_models)}."
+                f"found {len(observations)}."
             )
-        if len(non_cardington_models) != 1:
+        if len(models_) != 1:
             raise ValueError(
                 "Exactly one forecast model must be configured for the "
                 "Cardington diagnostics; "
-                f"found {len(non_cardington_models)}."
+                f"found {len(models_)}."
             )
 
-        cardington_model = cardington_models[0]
-        model = non_cardington_models[0]
+        cardington_model = observations[0]
+        model = models_[0]
 
         for entry in CARDINGTON_VARIABLES:
             for recipe, variables in expand_entry(entry, cardington_model["name"]):
