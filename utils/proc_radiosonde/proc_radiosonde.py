@@ -93,6 +93,7 @@ VARIABLES = {
     },
 }
 
+OPTIONAL_WIND_HEADERS = {"Speed", "Dir", "Ecomp", "Ncomp"}
 OPTIONAL_HEADERS = OPTIONAL_WIND_HEADERS | {"CompRng", "CompAz"}
 REQUIRED_HEADERS = {"Elapsed time", "TimeUTC", *VARIABLES} - OPTIONAL_HEADERS
 MWX_MISSING = -30000.0
