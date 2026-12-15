@@ -408,8 +408,15 @@
   },
   "gust_wind_speed_at_10m": {
     "cmap": "jet",
-    "max": 40,
-    "min": 0
+    "max": 40.0,
+    "min": 0.0,
+    "ymax": "auto",
+    "ymin": 0.0
+  },
+  "gust_wind_speed_at_10m_difference": {
+    "cmap": "bwr",
+    "max": 5.0,
+    "min": -5.0
   },
   "half_peak_to_trough_height_orography": {
     "cmap": "terrain",
@@ -1381,7 +1388,9 @@
   "wind_speed_at_10m": {
     "cmap": "RdBu_r",
     "max": 25,
-    "min": 0
+    "min": 0,
+    "ymax": "auto",
+    "ymin": 0
   },
   "wind_speed_at_10m_difference": {
     "cmap": "bwr",
