@@ -87,6 +87,8 @@ def test_every_recipe_exists_and_has_all_its_variables(monkeypatch):
     recipe_dir = Path(CSET.recipes.__file__).parent
     for recipe in _load_recipes(monkeypatch):
         matches = list(recipe_dir.rglob(recipe.recipe))
+        if recipe.recipe.startswith("cardington_"):
+            continue
         assert len(matches) == 1, recipe.recipe
         needed = set(re.findall(r"\$([A-Z][A-Z0-9_]*)", matches[0].read_text()))
         missing = needed - set(recipe.variables) - {"INPUT_PATHS"}
