@@ -22,6 +22,7 @@ with a link to the output webpage.
 
 import os
 import subprocess
+from pathlib import Path
 
 
 def get_home_page_address():
@@ -44,6 +45,20 @@ def get_home_page_address():
     return f"{base_address}/{path[-1]}"
 
 
+def get_failed_recipes() -> dict[str, list[str]]:
+    """Return failed recipe names grouped by cycle point or aggregation."""
+    failed_dir = Path(os.environ["CYLC_WORKFLOW_SHARE_DIR"]) / "failed_recipes"
+    if not failed_dir.is_dir():
+        return {}
+    failed = {}
+    for group_dir in sorted(p for p in failed_dir.iterdir() if p.is_dir()):
+        recipes = sorted(p.name for p in group_dir.iterdir() if p.is_dir())
+        if recipes:
+            failed[group_dir.name] = recipes
+    return failed
+
+
+# TODO possibly update this to use html so we get prettier formatting.
 def run():
     """Run workflow script."""
     subject = "CSET webpage ready"
@@ -51,10 +66,26 @@ def run():
         body = f"The webpage for your run of CSET is now ready. You can view it here:\n{get_home_page_address()}"
     except ValueError:
         body = "The webpage for your run of CSET is now ready, though the address could not be determined.\nCheck that WEB_ADDR and WEB_DIR are set correctly, then consider filing a bug report at https://github.com/MetOffice/CSET"
+
+    # if there are failed recipes, we inform the user
+    # letting them know where they can find the failed recipes
+    failed_recipes = get_failed_recipes()
+    if failed_recipes:
+        n_failed = sum(len(recipes) for recipes in failed_recipes.values())
+        subject += f" ({n_failed} recipes failed)"
+        body += (
+            "\n\nThe following recipes failed to bake. Their error and output logs can be found in: "
+            f"{os.environ['CYLC_WORKFLOW_SHARE_DIR']}/failed_recipes/"
+        )
+        for group, recipes in failed_recipes.items():
+            header = "Aggregation" if group == "aggregation" else f"Cycle {group}"
+            body += f"\n\n{header}:\n" + "\n".join(f"  {recipe}" for recipe in recipes)
+
     subprocess.run(
-        f'printf "{body}" | mail -s "{subject}" "$USER"',
+        ["mail", "-s", subject, os.environ["USER"]],
+        input=body,
+        text=True,
         check=True,
-        shell=True,
     )
 
 
