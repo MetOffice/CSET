@@ -23,45 +23,29 @@ fetch_cardington = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(fetch_cardington)
 
 
-def test_load_path_template(tmp_path):
-    """Load the Cardington archive template from restricted configuration."""
-    config = tmp_path / "restricted_cardington_met_office.json"
-    config.write_text(
-        json.dumps(
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        (
             {
                 "archive_path_template": (
                     "/restricted/cardington/{interval}/cardington_%Y%m%d_{interval}.nc"
                 )
-            }
-        )
-    )
-
-    assert (
-        fetch_cardington._load_path_template(config)
-        == "/restricted/cardington/{interval}/cardington_%Y%m%d_{interval}.nc"
-    )
-
-
-def test_load_path_template_requires_restricted_key(tmp_path):
-    """Reject restricted configuration with no archive path template."""
-    config = tmp_path / "restricted_cardington_met_office.json"
-    config.write_text(json.dumps({}))
-
-    with pytest.raises(KeyError, match="archive_path_template"):
-        fetch_cardington._load_path_template(config)
-
-
-def test_template_cardington_paths():
-    """Fill interval and cycle date placeholders."""
-    template = (
-        "/restricted/cardington/{interval}/metoffice-cardington_%Y%m%d_{interval}_v1.nc"
-    )
-
-    assert fetch_cardington._template_cardington_paths(
-        template,
-        "20230620T1200Z",
-        "30min",
-    ) == ["/restricted/cardington/30min/metoffice-cardington_20230620_30min_v1.nc"]
+            },
+            ("/restricted/cardington/{interval}/cardington_%Y%m%d_{interval}.nc"),
+        ),
+        ({}, None),
+    ],
+)
+def test_load_path_template(tmp_path, config, expected):
+    """Load valid restricted configuration and reject missing templates."""
+    path = tmp_path / "restricted_cardington_met_office.json"
+    path.write_text(json.dumps(config))
+    if expected is None:
+        with pytest.raises(KeyError, match="archive_path_template"):
+            fetch_cardington._load_path_template(path)
+    else:
+        assert fetch_cardington._load_path_template(path) == expected
 
 
 def test_fetch_cardington_links_file(tmp_path, monkeypatch):

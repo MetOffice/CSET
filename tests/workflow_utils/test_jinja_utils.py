@@ -18,7 +18,7 @@ import base64
 import json
 from pathlib import Path
 
-from jinja2 import Environment, FileSystemLoader, Undefined
+from jinja2 import Environment, Undefined
 
 from CSET.cset_workflow.lib.python import jinja_utils
 
@@ -70,7 +70,6 @@ def test_cardington_uses_dedicated_fetch_task():
     )
     workflow_dir = flow_path.parent
     environment = Environment(
-        loader=FileSystemLoader(workflow_dir),
         undefined=Undefined,
     )
     flow = flow_path.read_text()
@@ -90,19 +89,9 @@ def test_cardington_uses_dedicated_fetch_task():
         "CSET_TRIAL_CYCLE_PERIOD": "",
         "CSET_TRIAL_START_DATE": "",
         "CSET_TRIAL_END_DATE": "",
-        "CSET_ENV_USE_MODULES": False,
-        "CONDA_PATH": "",
-        "LOGLEVEL": "INFO",
-        "COLORBAR_FILE": "",
-        "PLOT_RESOLUTION": 100,
         "ANALYSIS_LENGTH": "PT1H",
         "NIMROD_RADAR_OBS": False,
         "GPM_OBS": False,
-        "POINT_OBS_TYPES": [],
-        "SELECT_SUBAREA": False,
-        "RUN_METPLUS_POINT_STAT": True,
-        "RUN_METPLUS_ENSEMBLE_STAT": True,
-        "RUN_METPLUS_GRID_STAT": False,
         "m1_name": "RAL3P3P1-UM",
         "m1_data_source": "filesystem",
         "m1_data_path": "/forecast/model.nc",
