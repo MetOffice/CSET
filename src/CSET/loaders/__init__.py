@@ -20,6 +20,7 @@ __all__ below.
 """
 
 from CSET.loaders import (
+    ancillary,
     aoa,
     histograms,
     observations,
@@ -36,6 +37,7 @@ from CSET.loaders import (
 )
 
 __all__ = [
+    "ancillary",
     "aoa",
     "histograms",
     "observations",

@@ -258,6 +258,32 @@ def test_check_input_files_no_file_in_directory(tmp_path):
         read._check_input_files(str(tmp_path))
 
 
+def test_get_version_and_key(tmp_path):
+    """Only retain highest version of potential paths identified."""
+    """Extract version and parent path, excluding version directories."""
+    test_cases = [
+        ("v1/qrparm.mask", 1, ()),
+        ("v9/qrparm.mask", 9, ()),
+        ("v10/qrparm.mask", 10, ()),
+        ("v123/qrparm.mask", 123, ()),
+        ("subdir/v12/qrparm.mask", 12, ("subdir",)),
+        ("subdir/qrparm.mask", None, ("subdir",)),
+        ("v0/qrparm.mask", None, ("v0",)),
+        ("v01/qrparm.mask", None, ("v01",)),
+        ("v2/subdir/v10/qrparm.mask", 10, ("subdir",)),
+    ]
+
+    for path, expected_version, expected_parts in test_cases:
+        fname = tmp_path / path
+        fname.parent.mkdir(parents=True, exist_ok=True)
+        fname.touch()
+
+        version, key = read._get_version_and_key(fname)
+
+        assert version == expected_version
+        assert key == tuple(tmp_path.parts) + expected_parts
+
+
 def test_check_ancillary_keep_highest_version_directory(tmp_path):
     """Only the highest vN directory should be retained."""
     (tmp_path / "v1").mkdir()

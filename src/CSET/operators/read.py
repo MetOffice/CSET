@@ -73,6 +73,23 @@ def _probe_variables(file_paths: list[str] | str):
     return sorted(variables)
 
 
+def _get_version_and_key(fname):
+    """Extract version and parent path for searched ancillary files.
+
+    Returns possible file versions, excluding version directories.
+    """
+    parts = []
+    version = None
+
+    for part in fname.parts:
+        if match := re.fullmatch(r"v([1-9]\d*)", part):
+            version = int(match.group(1))
+        else:
+            parts.append(part)
+
+    return version, tuple(parts[:-1])
+
+
 def read_cube(
     file_paths: list[str] | str,
     constraint: iris.Constraint | None = None,
@@ -386,52 +403,24 @@ def _check_ancillary_path(raw_filename: str) -> list[Path]:
                 )
 
     # Some ancillary paths contain multiple versions of same filename.
+    # Parse ancillary paths
+    file_info = [(fname, *_get_version_and_key(fname)) for fname in map(Path, files)]
+
     # Determine latest version for each path excluding vN.
     latest_version = {}
-
-    for fname in map(Path, files):
-        version = None
-        parent_parts = []
-
-        for part in fname.parts:
-            match = re.fullmatch(r"v([1-9])", part)
-            if match:
-                version = int(match.group(1))
-            else:
-                parent_parts.append(part)
-
+    for _, version, key in file_info:
         if version is not None:
-            key = tuple(parent_parts[:-1])  # exclude filename
-
             latest_version[key] = max(
                 version,
                 latest_version.get(key, 0),
             )
 
-    # Keep only files from latest version in each path
-    filtered_files = []
-
-    for fname in map(Path, files):
-        version = None
-        parent_parts = []
-
-        for part in fname.parts:
-            match = re.fullmatch(r"v([1-9])", part)
-            if match:
-                version = int(match.group(1))
-            else:
-                parent_parts.append(part)
-
-        if version is None:
-            filtered_files.append(fname)
-            continue
-
-        key = tuple(parent_parts[:-1])
-
-        if version == latest_version[key]:
-            filtered_files.append(fname)
-
-    files = filtered_files
+    # Keep only files from the latest version
+    files = [
+        fname
+        for fname, version, key in file_info
+        if version is None or version == latest_version[key]
+    ]
 
     # Only keep latest created file where duplicated files in path
     latest_files = {}
