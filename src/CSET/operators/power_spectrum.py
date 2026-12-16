@@ -24,7 +24,7 @@ import numpy as np
 from scipy import fft
 
 from CSET._common import iter_maybe
-from CSET.operators._utils import ensure_common_time_points
+from CSET.operators._utils import check_stamp_coordinate, ensure_common_time_points
 
 logger = logging.getLogger(__name__)
 
@@ -73,10 +73,11 @@ def calculate_power_spectrum(
         input_cube.data[np.isnan(input_cube.data)] = 0.0
 
         model = input_cube.attributes.get("model_name")
+        stamp_coordinate = check_stamp_coordinate(input_cube)
 
-        # Check whether data has realization,
+        # Check whether data has realization or relevant stamp_coordinate,
         # forecast_reference_time and/or forecast_period coordinates
-        has_realization = bool(input_cube.coords("realization"))
+        has_realization = bool(input_cube.coords(stamp_coordinate))
         has_frt = bool(input_cube.coords("forecast_reference_time"))
         has_fp = bool(input_cube.coords("forecast_period"))
 
@@ -92,8 +93,8 @@ def calculate_power_spectrum(
             for frt_cube in input_cube.slices_over("forecast_reference_time"):
                 frt = frt_cube.coord("forecast_reference_time").points[0]
 
-                for member in frt_cube.slices_over("realization"):
-                    realiz = member.coord("realization").points[0]
+                for member in frt_cube.slices_over(stamp_coordinate):
+                    realiz = member.coord(stamp_coordinate).points[0]
 
                     members.append((member, realiz, frt))
 
@@ -101,8 +102,8 @@ def calculate_power_spectrum(
             # Only realization coord
             members = []
 
-            for member in input_cube.slices_over("realization"):
-                realiz = member.coord("realization").points[0]
+            for member in input_cube.slices_over(stamp_coordinate):
+                realiz = member.coord(stamp_coordinate).points[0]
 
                 members.append((member, realiz, None))
 
@@ -136,14 +137,14 @@ def calculate_power_spectrum(
                 ps.add_aux_coord(
                     iris.coords.AuxCoord(
                         realiz,
-                        long_name="realization",
+                        long_name=stamp_coordinate,
                         units="1",
                     )
                 )
 
                 ps = iris.util.new_axis(
                     ps,
-                    "realization",
+                    stamp_coordinate,
                 )
 
             # Add the forecast_reference_time from the parent cube.
