@@ -84,7 +84,6 @@ def test_cardington_uses_dedicated_fetch_task():
     rose_variables = {
         "CARDINGTON_SINGLE_POINT_TIME_SERIES": True,
         "CARDINGTON_INTERVAL": "30min",
-        "CARDINGTON_MODEL_ID": 2,
         "CSET_CYCLING_MODE": "case_study",
         "CSET_CASE_DATES": ["20230620T1200Z"],
         "CSET_TRIAL_CYCLE_PERIOD": "",
@@ -99,12 +98,6 @@ def test_cardington_uses_dedicated_fetch_task():
         "m1_date_type": "initiation",
         "m1_data_period": "PT1H",
         "m1_analysis_offset": "PT0H",
-        "m2_name": "Cardington",
-        "m2_data_source": "mass",
-        "m2_data_path": "/ignored/by-cardington",
-        "m2_date_type": "initiation",
-        "m2_data_period": "PT1H",
-        "m2_analysis_offset": "PT0H",
     }
     rendered = template.render(
         ROSE_SUITE_VARIABLES=rose_variables,
@@ -113,17 +106,14 @@ def test_cardington_uses_dedicated_fetch_task():
 
     assert "[[fetch_cardington]]" in rendered
     assert 'ROSE_APP_COMMAND_KEY = "fetchcardington"' in rendered
-    assert "CARDINGTON_MODEL_IDENTIFIER = 2" in rendered
+    assert "CARDINGTON_INPUT_ID = CARDINGTON" in rendered
     assert "[[fetch_fcst_m1]]" in rendered
-    assert "[[fetch_fcst_m2]]" not in rendered
 
     rendered_variables = {
         "models": [
             {"id": 1, "name": "RAL3P3P1-UM"},
-            {"id": 2, "name": "Cardington"},
         ],
         "CARDINGTON_SINGLE_POINT_TIME_SERIES": True,
-        "CARDINGTON_MODEL_ID": 2,
         "CSET_CYCLING_MODE": "case_study",
         "CSET_CASE_DATES": ["20230620T1200Z"],
         "CSET_TRIAL_CYCLE_PERIOD": "",

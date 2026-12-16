@@ -5,12 +5,10 @@
     {% macro metplus_point_stat_graph() %}
         metplus_prep_obs => metplus_ascii2nc
         {% for model in models %}
-            {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and model["id"] == CARDINGTON_MODEL_ID) %}
             fetch_fcst_m{{model["id"]}} => metplus_prep_fcst_m{{model["id"]}}
             metplus_prep_fcst_m{{model["id"]}} => metplus_point_stat_m{{model["id"]}}
             metplus_ascii2nc => metplus_point_stat_m{{model["id"]}}
             metplus_point_stat_m{{model["id"]}} => metplus_point_stat_postproc_m{{model["id"]}}
-            {% endif %}
         {% endfor %}
         METPLUS_POINT_STAT_POSTPROC:succeed-all => cycle_complete
     {% endmacro %}
@@ -28,9 +26,7 @@
     {% endif %}
     R1/$ = """
         {% for model in models %}
-            {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and model["id"] == CARDINGTON_MODEL_ID) %}
             cycle_complete => verpy_metloader_pointstat_m{{model["id"]}}
-            {% endif %}
         {% endfor %}
         VERPY_METLOADER:succeed-all => verpy_plot_pointstat => finish_website
         """
@@ -59,7 +55,6 @@
             STAT_TYPE_LIST = cnt
 
 {% for model in models %}
-    {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and model["id"] == CARDINGTON_MODEL_ID) %}
     [[metplus_point_stat_m{{model["id"]}}]]
     # Runs METplus wrappers for point stat calculations.
         inherit = METPLUS_POINT_STAT
@@ -91,7 +86,6 @@
             STREAM = point_stat
             MODEL_NAME = {{model["name"]}}
             METLOADER_CONF_FILE = metloader.conf
-    {% endif %}
 {% endfor %}
 
     [[verpy_plot_pointstat]]

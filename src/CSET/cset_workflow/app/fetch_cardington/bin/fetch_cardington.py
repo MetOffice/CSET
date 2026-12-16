@@ -65,7 +65,7 @@ def fetch_cardington(config_path: Path | None = None) -> None:
     """Symlink matching Cardington files into the cycle observation directory."""
     cycle_point = os.environ["CYLC_TASK_CYCLE_POINT"]
     interval = os.environ["CARDINGTON_INTERVAL"]
-    model_identifier = os.environ["CARDINGTON_MODEL_IDENTIFIER"]
+    input_id = os.environ["CARDINGTON_INPUT_ID"]
     rose_datac = Path(os.environ["ROSE_DATAC"])
 
     template = _load_path_template(config_path)
@@ -75,7 +75,7 @@ def fetch_cardington(config_path: Path | None = None) -> None:
             f"No Cardington paths generated for archive template: {template}"
         )
 
-    output_dir = rose_datac / "data" / model_identifier
+    output_dir = rose_datac / "data" / input_id
     output_dir.mkdir(parents=True, exist_ok=True)
 
     with FilesystemFileRetriever() as retriever:

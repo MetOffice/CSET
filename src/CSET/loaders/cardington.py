@@ -264,22 +264,12 @@ def load(conf: Config):
     Models = get_models(conf.asdict())
 
     if conf.CARDINGTON_SINGLE_POINT_TIME_SERIES:
-        cardington_model_id = int(conf.CARDINGTON_MODEL_ID or 2)
-        cardington_model = next(
-            (model for model in Models if model["id"] == cardington_model_id),
-            None,
-        )
-        if cardington_model is None:
-            raise ValueError(
-                f"Cardington model ID {cardington_model_id} must identify "
-                "a configured model."
-            )
-        models_ = [model for model in Models if model["id"] != cardington_model_id]
-        if len(models_) == 0:
-            raise ValueError(
-                "Exactly one forecast model must be configured for the "
-                "Cardington diagnostics; found 0."
-            )
+        cardington_model_id = "CARDINGTON"
+        cardington_model = {
+            "id": cardington_model_id,
+            "name": "Cardington",
+        }
+        models_ = [model for model in Models if model["id"] != "CARDINGTON"]
         if len(models_) != 1:
             raise ValueError(
                 "Exactly one forecast model must be configured for the "

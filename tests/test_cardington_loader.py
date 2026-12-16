@@ -23,7 +23,6 @@ from CSET.loaders import cardington
 from CSET.recipes import Config
 
 MODELS = [
-    {"id": 2, "name": "Cardington"},
     {"id": 1, "name": "Test Model"},
 ]
 
@@ -76,7 +75,7 @@ def test_loader_sets_model_names_and_ids(monkeypatch):
     recipes = _load_recipes(monkeypatch)
     recipe = recipes[0]
 
-    assert recipe.model_ids == [2, 1]
+    assert recipe.model_ids == ["CARDINGTON", 1]
     assert recipe.variables["OBS_NAME"] == "Cardington"
     assert recipe.variables["MODEL_NAME"] == "Test Model"
     assert recipe.aggregation is False
@@ -145,33 +144,12 @@ def test_visibility_labels_use_observation_name(monkeypatch):
     assert recipe.variables["CS125_VARNAME"] == "visibility_cs125_2m"
 
 
-def test_cardington_loader_requires_exactly_one_cardington_model(monkeypatch):
-    """Loader rejects configurations without exactly one Cardington input."""
-    monkeypatch.setattr(
-        cardington,
-        "get_models",
-        lambda _: [
-            {"id": 1, "name": "Model A"},
-            {"id": 3, "name": "Model B"},
-        ],
-    )
-
-    conf = Config({"CARDINGTON_SINGLE_POINT_TIME_SERIES": True})
-
-    with pytest.raises(
-        ValueError,
-        match="Cardington model ID",
-    ):
-        list(cardington.load(conf))
-
-
 def test_cardington_loader_requires_exactly_one_forecast_model(monkeypatch):
-    """Loader rejects configurations without exactly one comparison model."""
+    """Loader rejects configurations without exactly one forecast model."""
     monkeypatch.setattr(
         cardington,
         "get_models",
         lambda _: [
-            {"id": 2, "name": "Cardington"},
             {"id": 1, "name": "Model A"},
             {"id": 3, "name": "Model B"},
         ],
@@ -181,32 +159,9 @@ def test_cardington_loader_requires_exactly_one_forecast_model(monkeypatch):
 
     with pytest.raises(
         ValueError,
-        match="Exactly one forecast model",
+        match="forecast model",
     ):
         list(cardington.load(conf))
-
-
-def test_cardington_model_role_is_selected_by_id(monkeypatch):
-    """A forecast name containing Cardington must not change observation role."""
-    monkeypatch.setattr(
-        cardington,
-        "get_models",
-        lambda _: [
-            {"id": 1, "name": "Cardington control"},
-            {"id": 2, "name": "Other observations"},
-        ],
-    )
-
-    conf = Config(
-        {
-            "CARDINGTON_SINGLE_POINT_TIME_SERIES": True,
-            "CARDINGTON_MODEL_ID": 2,
-        }
-    )
-    recipes = list(cardington.load(conf))
-
-    assert recipes
-    assert all(recipe.model_ids == [2, 1] for recipe in recipes)
 
 
 def test_loader_disabled_yields_no_recipes(monkeypatch):

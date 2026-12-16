@@ -61,12 +61,12 @@ def test_fetch_cardington_links_file(tmp_path, monkeypatch):
 
     monkeypatch.setenv("CYLC_TASK_CYCLE_POINT", "20230620T1200Z")
     monkeypatch.setenv("CARDINGTON_INTERVAL", "30min")
-    monkeypatch.setenv("CARDINGTON_MODEL_IDENTIFIER", "2")
+    monkeypatch.setenv("CARDINGTON_INPUT_ID", "CARDINGTON")
     monkeypatch.setenv("ROSE_DATAC", str(rose_datac))
 
     fetch_cardington.fetch_cardington(config)
 
-    output_dir = rose_datac / "data" / "2"
+    output_dir = rose_datac / "data" / "CARDINGTON"
     destinations = list(output_dir.iterdir())
     assert len(destinations) == 1
     assert destinations[0].is_symlink()
@@ -84,7 +84,7 @@ def test_fetch_cardington_missing_file(tmp_path, monkeypatch):
 
     monkeypatch.setenv("CYLC_TASK_CYCLE_POINT", "20230620T1200Z")
     monkeypatch.setenv("CARDINGTON_INTERVAL", "30min")
-    monkeypatch.setenv("CARDINGTON_MODEL_IDENTIFIER", "2")
+    monkeypatch.setenv("CARDINGTON_INPUT_ID", "CARDINGTON")
     monkeypatch.setenv("ROSE_DATAC", str(tmp_path / "cycle"))
 
     with pytest.raises(FileNotFoundError, match="No Cardington files found"):
