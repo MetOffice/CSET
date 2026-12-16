@@ -12,7 +12,7 @@ URL = https://metoffice.github.io/CSET
 {% if CARDINGTON_SINGLE_POINT_TIME_SERIES %}
 {% set cardington_model = namespace(value=none) %}
 {% for model in models %}
-    {% if "Cardington" in model["name"] %}
+    {% if model["id"] == CARDINGTON_MODEL_ID %}
         {% set cardington_model.value = model %}
     {% endif %}
 {% endfor %}
@@ -145,7 +145,7 @@ final cycle point = {{CSET_TRIAL_END_DATE}}
         MODEL_NAMES = {{ b64json(models|map(attribute="name")|list) }}
 
     {% for model in models %}
-    {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and "Cardington" in model["name"]) %}
+    {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and model["id"] == CARDINGTON_MODEL_ID) %}
     [[fetch_fcst_m{{model["id"]}}]]
     # Fetch data from disk or a file based archival system.
     inherit = FETCH_DATA

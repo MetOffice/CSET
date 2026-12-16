@@ -84,6 +84,7 @@ def test_cardington_uses_dedicated_fetch_task():
     rose_variables = {
         "CARDINGTON_SINGLE_POINT_TIME_SERIES": True,
         "CARDINGTON_INTERVAL": "30min",
+        "CARDINGTON_MODEL_ID": 2,
         "CSET_CYCLING_MODE": "case_study",
         "CSET_CASE_DATES": ["20230620T1200Z"],
         "CSET_TRIAL_CYCLE_PERIOD": "",
@@ -116,11 +117,29 @@ def test_cardington_uses_dedicated_fetch_task():
     assert "[[fetch_fcst_m1]]" in rendered
     assert "[[fetch_fcst_m2]]" not in rendered
 
+    rendered_variables = {
+        "models": [
+            {"id": 1, "name": "RAL3P3P1-UM"},
+            {"id": 2, "name": "Cardington"},
+        ],
+        "CARDINGTON_SINGLE_POINT_TIME_SERIES": True,
+        "CARDINGTON_MODEL_ID": 2,
+        "CSET_CYCLING_MODE": "case_study",
+        "CSET_CASE_DATES": ["20230620T1200Z"],
+        "CSET_TRIAL_CYCLE_PERIOD": "",
+        "CSET_TRIAL_START_DATE": "",
+        "CSET_TRIAL_END_DATE": "",
+        "RUN_METPLUS_POINT_STAT": True,
+        "RUN_METPLUS_ENSEMBLE_STAT": True,
+        "SELECT_SUBAREA": False,
+    }
     for include_name in (
         "includes/metplus_common.cylc",
         "includes/metplus_point_stat.cylc",
         "includes/metplus_ensemble_stat.cylc",
     ):
-        include = (workflow_dir / include_name).read_text()
-        assert "CARDINGTON_SINGLE_POINT_TIME_SERIES" in include
-        assert '"Cardington" in model["name"]' in include
+        include_template = environment.from_string(
+            (workflow_dir / include_name).read_text()
+        )
+        rendered_include = include_template.render(**rendered_variables)
+        assert "m2" not in rendered_include

@@ -22,7 +22,7 @@
         script = rose task-run -v --app-key=verpy_metloader
 
 {% for model in models %}
-    {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and "Cardington" in model["name"]) %}
+    {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and model["id"] == CARDINGTON_MODEL_ID) %}
     [[metplus_prep_fcst_m{{model["id"]}}]]
     # Prepares model data for use by metplus
         inherit = METPLUS
