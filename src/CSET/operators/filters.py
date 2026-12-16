@@ -57,6 +57,9 @@ def apply_mask(
     >>> land_points_only = apply_mask(temperature, land_mask)
     """
     masked_fields = iris.cube.CubeList([])
+
+    original_field = _filter_fields_to_masked_models(mask, original_field)
+
     for M, F in zip(iter_maybe(mask), iter_maybe(original_field), strict=True):
         # Ensure mask data are floats and only 1s or NaNs.
         M.data = np.float64(M.data)
@@ -74,6 +77,65 @@ def apply_mask(
         return masked_fields[0]
     else:
         return masked_fields
+
+
+def _get_model_names(cubes: iris.cube.Cube | iris.cube.CubeList) -> set[str] | None:
+    """Return the model names found in the cubes, or None if there are none."""
+    if isinstance(cubes, iris.cube.Cube):
+        cubes = [cubes]
+
+    model_names = set()
+    for cube in cubes:
+        name = cube.attributes.get("model_name")
+        if name is not None:
+            model_names.add(name)
+
+    if not model_names:
+        return None
+    return model_names
+
+
+def _filter_fields_to_masked_models(
+    mask: iris.cube.Cube | iris.cube.CubeList,
+    fields: iris.cube.CubeList,
+) -> iris.cube.CubeList | iris.cube.Cube:
+    """Keep only the fields whose model has a matching mask."""
+    if isinstance(mask, iris.cube.Cube):
+        mask = iris.cube.CubeList([mask])
+        if isinstance(fields, iris.cube.Cube):
+            return fields
+
+    # return unaltered if lengths match
+    if len(mask) == len(fields):
+        return fields
+
+    mask_models = _get_model_names(mask)
+    field_models = _get_model_names(fields) or set()
+
+    logger.warning(
+        "Got %d mask fields for %d models. Masks found for: %s. No mask for: %s.",
+        len(mask),
+        len(fields),
+        sorted(mask_models & field_models),
+        sorted(field_models - mask_models),
+    )
+
+    masks_without_model = sorted(mask_models - field_models)
+
+    filtered = fields.extract(
+        iris.AttributeConstraint(model_name=lambda name: name in mask_models)
+    )
+    if not filtered:
+        raise ValueError(
+            f"None of the mask model_names {sorted(mask_models)} match the field "
+            f"model_names {sorted(field_models)}. Check that model_name is set "
+            "consistently on the masks and fields."
+        )
+
+    if masks_without_model:
+        logger.warning("These masks have no matching model: %s", masks_without_model)
+
+    return filtered
 
 
 def filter_cubes(

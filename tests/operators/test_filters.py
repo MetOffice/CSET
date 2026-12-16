@@ -14,6 +14,8 @@
 
 """Test filter operators."""
 
+import logging
+
 import cf_units
 import iris.cube
 import numpy as np
@@ -329,6 +331,33 @@ def test_apply_mask_cubelist(cube):
         assert np.allclose(
             expected_cube.data, mask.data, rtol=1e-06, atol=1e-02, equal_nan=True
         )
+
+
+def test_apply_mask_cubelist_filters_to_masked_models(cube, caplog):
+    """Only fields with a matching mask model_name are masked and returned."""
+    mask = filters.generate_mask(cube, "eq", 276)
+    mask.data[mask.data == 0.0] = np.nan
+    mask.data[~np.isnan(mask.data)] = 1.0
+    mask.attributes["model_name"] = "UM"
+
+    um_field = cube.copy()
+    um_field.attributes["model_name"] = "UM"
+    lfric_field = cube.copy()
+    lfric_field.attributes["model_name"] = "LFRic"
+    expected = um_field.copy()
+    expected.data *= mask.data
+
+    input_list = iris.cube.CubeList([um_field, lfric_field])
+    mask_list = iris.cube.CubeList([mask])
+    with caplog.at_level(logging.WARNING):
+        actual_cubelist = filters.apply_mask(input_list, mask_list)
+
+    assert len(actual_cubelist) == 1
+    assert actual_cubelist[0].attributes["model_name"] == "UM"
+    assert np.allclose(
+        expected.data, actual_cubelist[0].data, rtol=1e-06, atol=1e-02, equal_nan=True
+    )
+    assert "No mask for: ['LFRic']" in caplog.text
 
 
 def test_generate_single_ensemble_member_constraint_reduced_member(ensemble_cube):
