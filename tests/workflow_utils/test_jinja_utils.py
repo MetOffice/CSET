@@ -18,6 +18,8 @@ import base64
 import json
 from pathlib import Path
 
+from jinja2 import Environment, FileSystemLoader, Undefined
+
 from CSET.cset_workflow.lib.python import jinja_utils
 
 
@@ -66,15 +68,70 @@ def test_cardington_uses_dedicated_fetch_task():
     flow_path = (
         Path(__file__).parents[2] / "src" / "CSET" / "cset_workflow" / "flow.cylc"
     )
-    flow = flow_path.read_text()
-
-    assert "[[fetch_cardington]]" in flow
-    assert 'ROSE_APP_COMMAND_KEY = "fetchcardington"' in flow
-    assert (
-        "data_source"
-        not in flow[
-            flow.index("{% if CARDINGTON_SINGLE_POINT_TIME_SERIES %}") : flow.index(
-                "[scheduling]"
-            )
-        ]
+    workflow_dir = flow_path.parent
+    environment = Environment(
+        loader=FileSystemLoader(workflow_dir),
+        undefined=Undefined,
     )
+    flow = flow_path.read_text()
+    flow = flow.replace(
+        '{% from "jinja_utils" import b64json, get_models %}',
+        "",
+    )
+    flow = "\n".join(line for line in flow.splitlines() if "{% include " not in line)
+    template = environment.from_string(flow)
+    template.globals["b64json"] = jinja_utils.b64json
+    template.globals["get_models"] = jinja_utils.get_models
+    rose_variables = {
+        "CARDINGTON_SINGLE_POINT_TIME_SERIES": True,
+        "CARDINGTON_INTERVAL": "30min",
+        "CSET_CYCLING_MODE": "case_study",
+        "CSET_CASE_DATES": ["20230620T1200Z"],
+        "CSET_TRIAL_CYCLE_PERIOD": "",
+        "CSET_TRIAL_START_DATE": "",
+        "CSET_TRIAL_END_DATE": "",
+        "CSET_ENV_USE_MODULES": False,
+        "CONDA_PATH": "",
+        "LOGLEVEL": "INFO",
+        "COLORBAR_FILE": "",
+        "PLOT_RESOLUTION": 100,
+        "ANALYSIS_LENGTH": "PT1H",
+        "NIMROD_RADAR_OBS": False,
+        "GPM_OBS": False,
+        "POINT_OBS_TYPES": [],
+        "SELECT_SUBAREA": False,
+        "RUN_METPLUS_POINT_STAT": True,
+        "RUN_METPLUS_ENSEMBLE_STAT": True,
+        "RUN_METPLUS_GRID_STAT": False,
+        "m1_name": "RAL3P3P1-UM",
+        "m1_data_source": "filesystem",
+        "m1_data_path": "/forecast/model.nc",
+        "m1_date_type": "initiation",
+        "m1_data_period": "PT1H",
+        "m1_analysis_offset": "PT0H",
+        "m2_name": "Cardington",
+        "m2_data_source": "mass",
+        "m2_data_path": "/ignored/by-cardington",
+        "m2_date_type": "initiation",
+        "m2_data_period": "PT1H",
+        "m2_analysis_offset": "PT0H",
+    }
+    rendered = template.render(
+        ROSE_SUITE_VARIABLES=rose_variables,
+        **rose_variables,
+    )
+
+    assert "[[fetch_cardington]]" in rendered
+    assert 'ROSE_APP_COMMAND_KEY = "fetchcardington"' in rendered
+    assert "CARDINGTON_MODEL_IDENTIFIER = 2" in rendered
+    assert "[[fetch_fcst_m1]]" in rendered
+    assert "[[fetch_fcst_m2]]" not in rendered
+
+    for include_name in (
+        "includes/metplus_common.cylc",
+        "includes/metplus_point_stat.cylc",
+        "includes/metplus_ensemble_stat.cylc",
+    ):
+        include = (workflow_dir / include_name).read_text()
+        assert "CARDINGTON_SINGLE_POINT_TIME_SERIES" in include
+        assert '"Cardington" in model["name"]' in include

@@ -5,10 +5,12 @@
     {% macro metplus_ensemble_stat_graph() %}
         metplus_prep_obs => metplus_ascii2nc_ens
         {% for model in models %}
+            {% if not (CARDINGTON_SINGLE_POINT_TIME_SERIES and "Cardington" in model["name"]) %}
             fetch_fcst_m{{model["id"]}} => metplus_prep_fcst_m{{model["id"]}}
             metplus_prep_fcst_m{{model["id"]}} => metplus_ensemble_stat_m{{model["id"]}}
             metplus_ascii2nc_ens => metplus_ensemble_stat_m{{model["id"]}}
             metplus_ensemble_stat_m{{model["id"]}} => metplus_ensemble_stat_postproc_m{{model["id"]}}
+            {% endif %}
         {% endfor %}
         METPLUS_ENSEMBLE_STAT_POSTPROC:succeed-all => cycle_complete
     {% endmacro %}
