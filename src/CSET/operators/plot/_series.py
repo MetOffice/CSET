@@ -597,6 +597,7 @@ def _plot_and_save_line_series(
 
 def _plot_and_save_line_power_spectrum_series(
     cubes: iris.cube.Cube | iris.cube.CubeList,
+    coords: list[iris.coords.Coord],
     ensemble_coord: str,
     filename: str,
     title: str,
@@ -609,6 +610,8 @@ def _plot_and_save_line_power_spectrum_series(
     ----------
     cubes: Cube or CubeList
         Cube or CubeList containing the cubes to plot on the y-axis.
+    coords: list[Coord]
+        Coordinates to plot on the x-axis, one per cube.
     ensemble_coord: str
         Ensemble coordinate in the cube.
     filename: str
