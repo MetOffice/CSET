@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 def apply_mask(
     original_field: iris.cube.Cube | iris.cube.CubeList,
-    mask: iris.cube.Cube | iris.cube.CubeList,
+    masks: iris.cube.Cube | iris.cube.CubeList,
 ) -> iris.cube.Cube | iris.cube.CubeList:
     """Apply a mask to given data as a masked array.
 
@@ -36,7 +36,8 @@ def apply_mask(
     ----------
     original_field: iris.cube.Cube | iris.cube.CubeList
         The field(s) to be masked.
-    mask: iris.cube.Cube | iris.cube.CubeList
+
+    masks: iris.cube.Cube | iris.cube.CubeList
         The mask(s) being applied to the original field(s).
 
     Returns
@@ -58,9 +59,9 @@ def apply_mask(
     """
     masked_fields = iris.cube.CubeList([])
 
-    original_field = _filter_fields_to_masked_models(mask, original_field)
+    original_field, masks = _match_masks_to_fields(masks, original_field)
 
-    for M, F in zip(iter_maybe(mask), iter_maybe(original_field), strict=True):
+    for M, F in zip(iter_maybe(masks), iter_maybe(original_field), strict=True):
         # Ensure mask data are floats and only 1s or NaNs.
         M.data = np.float64(M.data)
         M.data[M.data == 0.0] = np.nan
@@ -95,33 +96,32 @@ def _get_model_names(cubes: iris.cube.Cube | iris.cube.CubeList) -> set[str] | N
     return model_names
 
 
-def _filter_fields_to_masked_models(
+def _match_masks_to_fields(
     mask: iris.cube.Cube | iris.cube.CubeList,
-    fields: iris.cube.CubeList,
-) -> iris.cube.CubeList | iris.cube.Cube:
-    """Keep only the fields whose model has a matching mask."""
+    fields: iris.cube.Cube | iris.cube.CubeList,
+) -> tuple[iris.cube.Cube | iris.cube.CubeList, iris.cube.Cube | iris.cube.CubeList]:
+    """Pair each field with the mask for its model.
+
+    Fields without a matching mask are dropped. If the masks have no
+    model_name, they are paired with the fields by position instead.
+    """
+    if isinstance(fields, iris.cube.Cube):
+        return fields, mask
+
     if isinstance(mask, iris.cube.Cube):
         mask = iris.cube.CubeList([mask])
-        if isinstance(fields, iris.cube.Cube):
-            return fields
-
-    # return unaltered if lengths match
-    if len(mask) == len(fields):
-        return fields
 
     mask_models = _get_model_names(mask)
+    if mask_models is None:
+        if len(mask) == len(fields):
+            return fields, mask
+        # this will probably not happen but good to ensure
+        raise ValueError(
+            f"Got {len(mask)} mask fields for {len(fields)} models, but the mask "
+            "has no model_name attribute, so it can't be matched to a model. "
+        )
+
     field_models = _get_model_names(fields) or set()
-
-    logger.warning(
-        "Got %d mask fields for %d models. Masks found for: %s. No mask for: %s.",
-        len(mask),
-        len(fields),
-        sorted(mask_models & field_models),
-        sorted(field_models - mask_models),
-    )
-
-    masks_without_model = sorted(mask_models - field_models)
-
     filtered = fields.extract(
         iris.AttributeConstraint(model_name=lambda name: name in mask_models)
     )
@@ -132,10 +132,16 @@ def _filter_fields_to_masked_models(
             "consistently on the masks and fields."
         )
 
-    if masks_without_model:
+    if models_without_mask := sorted(field_models - mask_models):
+        logger.warning("No mask for models %s; dropping them.", models_without_mask)
+    if masks_without_model := sorted(mask_models - field_models):
         logger.warning("These masks have no matching model: %s", masks_without_model)
 
-    return filtered
+    masks_by_model = {m.attributes["model_name"]: m for m in mask}
+    matched_masks = iris.cube.CubeList(
+        masks_by_model[field.attributes["model_name"]] for field in filtered
+    )
+    return filtered, matched_masks
 
 
 def filter_cubes(

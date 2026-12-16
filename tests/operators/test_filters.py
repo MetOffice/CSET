@@ -332,32 +332,104 @@ def test_apply_mask_cubelist(cube):
             expected_cube.data, mask.data, rtol=1e-06, atol=1e-02, equal_nan=True
         )
 
+    def test_apply_mask_cubelist_drops_unmasked_model(cube, caplog):
+        """Only fields with a matching mask model_name are masked and returned."""
+        mask = filters.generate_mask(cube, "eq", 276)
+        mask.data[mask.data == 0.0] = np.nan
+        mask.data[~np.isnan(mask.data)] = 1.0
+        mask.attributes["model_name"] = "model-1"
 
-def test_apply_mask_cubelist_filters_to_masked_models(cube, caplog):
-    """Only fields with a matching mask model_name are masked and returned."""
-    mask = filters.generate_mask(cube, "eq", 276)
-    mask.data[mask.data == 0.0] = np.nan
-    mask.data[~np.isnan(mask.data)] = 1.0
-    mask.attributes["model_name"] = "UM"
+        model_1_field = cube.copy()
+        model_1_field.attributes["model_name"] = "model-1"
+        model_2_field = cube.copy()
+        model_2_field.attributes["model_name"] = "model-2"
+        expected = model_1_field.copy()
+        expected.data *= mask.data
 
-    um_field = cube.copy()
-    um_field.attributes["model_name"] = "UM"
-    lfric_field = cube.copy()
-    lfric_field.attributes["model_name"] = "LFRic"
-    expected = um_field.copy()
-    expected.data *= mask.data
+        input_list = iris.cube.CubeList([model_1_field, model_2_field])
+        mask_list = iris.cube.CubeList([mask])
+        with caplog.at_level(logging.WARNING):
+            actual_cube = filters.apply_mask(input_list, mask_list)
 
-    input_list = iris.cube.CubeList([um_field, lfric_field])
-    mask_list = iris.cube.CubeList([mask])
-    with caplog.at_level(logging.WARNING):
+        assert isinstance(actual_cube, iris.cube.Cube)
+        assert actual_cube.attributes["model_name"] == "model-1"
+        assert np.allclose(
+            expected.data, actual_cube.data, rtol=1e-06, atol=1e-02, equal_nan=True
+        )
+        assert "No mask for models ['model-2']; dropping them." in caplog.text
+
+    def test_apply_mask_cubelist_three_models_two_masks(cube, caplog):
+        """Fields are filtered to the two models with masks, and each is masked."""
+        mask = filters.generate_mask(cube, "eq", 276)
+        mask.data[mask.data == 0.0] = np.nan
+        mask.data[~np.isnan(mask.data)] = 1.0
+        model_1_mask = mask.copy()
+        model_1_mask.attributes["model_name"] = "model-1"
+        model_2_mask = mask.copy()
+        model_2_mask.attributes["model_name"] = "model-2"
+
+        model_1_field = cube.copy()
+        model_1_field.attributes["model_name"] = "model-1"
+        model_2_field = cube.copy()
+        model_2_field.attributes["model_name"] = "model-2"
+        model_3_field = cube.copy()
+        model_3_field.attributes["model_name"] = "model-3"
+        expected_list = iris.cube.CubeList([model_1_field.copy(), model_2_field.copy()])
+        for expected in expected_list:
+            expected.data *= mask.data
+
+        input_list = iris.cube.CubeList([model_1_field, model_2_field, model_3_field])
+        mask_list = iris.cube.CubeList([model_1_mask, model_2_mask])
+        with caplog.at_level(logging.WARNING):
+            actual_cubelist = filters.apply_mask(input_list, mask_list)
+
+        assert isinstance(actual_cubelist, iris.cube.CubeList)
+        actual_models = [c.attributes["model_name"] for c in actual_cubelist]
+        assert actual_models == ["model-1", "model-2"]
+        for expected_cube, actual_cube in zip(
+            expected_list, actual_cubelist, strict=True
+        ):
+            assert np.allclose(
+                expected_cube.data,
+                actual_cube.data,
+                rtol=1e-06,
+                atol=1e-02,
+                equal_nan=True,
+            )
+        assert "No mask for models ['model-3']; dropping them." in caplog.text
+
+    def test_apply_mask_cubelist_masks_matched_by_model_name(cube):
+        """Each field gets the mask with its model_name, whatever the list order."""
+        model_1_mask = filters.generate_mask(cube, "eq", 276)
+        model_1_mask.data[model_1_mask.data == 0.0] = np.nan
+        model_1_mask.data[~np.isnan(model_1_mask.data)] = 1.0
+        model_1_mask.attributes["model_name"] = "model-1"
+        model_2_mask = model_1_mask.copy()
+        model_2_mask.data[:] = 1.0
+        model_2_mask.attributes["model_name"] = "model-2"
+
+        model_1_field = cube.copy()
+        model_1_field.attributes["model_name"] = "model-1"
+        model_2_field = cube.copy()
+        model_2_field.attributes["model_name"] = "model-2"
+        expected_list = [model_1_field.copy(), model_2_field.copy()]
+        expected_list[0].data *= model_1_mask.data
+        expected_list[1].data *= model_2_mask.data
+
+        input_list = iris.cube.CubeList([model_1_field, model_2_field])
+        mask_list = iris.cube.CubeList([model_2_mask, model_1_mask])
         actual_cubelist = filters.apply_mask(input_list, mask_list)
 
-    assert len(actual_cubelist) == 1
-    assert actual_cubelist[0].attributes["model_name"] == "UM"
-    assert np.allclose(
-        expected.data, actual_cubelist[0].data, rtol=1e-06, atol=1e-02, equal_nan=True
-    )
-    assert "No mask for: ['LFRic']" in caplog.text
+        for expected_cube, actual_cube in zip(
+            expected_list, actual_cubelist, strict=True
+        ):
+            assert np.allclose(
+                expected_cube.data,
+                actual_cube.data,
+                rtol=1e-06,
+                atol=1e-02,
+                equal_nan=True,
+            )
 
 
 def test_generate_single_ensemble_member_constraint_reduced_member(ensemble_cube):
