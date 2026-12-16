@@ -61,33 +61,41 @@ def test_get_home_page_address_no_WEB_ADDR(monkeypatch):
         send_email.get_home_page_address()
 
 
-def test_send_email(monkeypatch):
+def test_send_email(monkeypatch, tmp_path):
     """Test send_email run."""
     monkeypatch.setenv("WEB_DIR", "/home/user/public_html/CSET")
     monkeypatch.setenv("WEB_ADDR", "https://example.com/~user")
+    monkeypatch.setenv("USER", "someone")
+    monkeypatch.setenv("CYLC_WORKFLOW_SHARE_DIR", str(tmp_path))
 
-    def mock_subprocess_run(args, check, shell):
+    def mock_subprocess_run(args, input, text, check):
+        assert args == ["mail", "-s", "CSET webpage ready", "someone"]
         assert (
-            args
-            == 'printf "The webpage for your run of CSET is now ready. You can view it here:\nhttps://example.com/~user/CSET" | mail -s "CSET webpage ready" "$USER"'
+            input
+            == "The webpage for your run of CSET is now ready. You can view it here:\nhttps://example.com/~user/CSET"
         )
+        assert text
         assert check
-        assert shell
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
     send_email.run()
 
 
-def test_send_email_invalid_environment_variables(monkeypatch):
+def test_send_email_invalid_environment_variables(monkeypatch, tmp_path):
     """Test send_email run."""
+    monkeypatch.delenv("WEB_DIR", raising=False)
+    monkeypatch.delenv("WEB_ADDR", raising=False)
+    monkeypatch.setenv("USER", "someone")
+    monkeypatch.setenv("CYLC_WORKFLOW_SHARE_DIR", str(tmp_path))
 
-    def mock_subprocess_run(args, check, shell):
+    def mock_subprocess_run(args, input, text, check):
+        assert args == ["mail", "-s", "CSET webpage ready", "someone"]
         assert (
-            args
-            == 'printf "The webpage for your run of CSET is now ready, though the address could not be determined.\nCheck that WEB_ADDR and WEB_DIR are set correctly, then consider filing a bug report at https://github.com/MetOffice/CSET" | mail -s "CSET webpage ready" "$USER"'
+            input
+            == "The webpage for your run of CSET is now ready, though the address could not be determined.\nCheck that WEB_ADDR and WEB_DIR are set correctly, then consider filing a bug report at https://github.com/MetOffice/CSET"
         )
+        assert text
         assert check
-        assert shell
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
     send_email.run()
