@@ -720,6 +720,38 @@ def load(conf: Config):
                 aggregation=False,
             )
 
+    # CAPE ratio plot
+    if conf.CAPE_RATIO_SPATIAL_PLOT:
+        for model in models:
+            yield RawRecipe(
+                recipe="CAPE_ratio_plot.yaml",
+                variables={
+                    "MODEL_NAME": model["name"],
+                    "SUBAREA_TYPE": conf.SUBAREA_TYPE if conf.SELECT_SUBAREA else None,
+                    "SUBAREA_EXTENT": conf.SUBAREA_EXTENT
+                    if conf.SELECT_SUBAREA
+                    else None,
+                },
+                model_ids=model["id"],
+                aggregation=False,
+            )
+
+    # Inflow properties plot
+    if conf.INFLOW_PROPERTIES_SPATIAL_PLOT:
+        for model in models:
+            yield RawRecipe(
+                recipe="inflow_layer_properties_plot.yaml",
+                variables={
+                    "MODEL_NAME": model["name"],
+                    "SUBAREA_TYPE": conf.SUBAREA_TYPE if conf.SELECT_SUBAREA else None,
+                    "SUBAREA_EXTENT": conf.SUBAREA_EXTENT
+                    if conf.SELECT_SUBAREA
+                    else None,
+                },
+                model_ids=model["id"],
+                aggregation=False,
+            )
+
     # Screen-level temperature probabilities
     for model, condition, threshold in itertools.product(
         models,
