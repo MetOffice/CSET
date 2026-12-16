@@ -597,7 +597,6 @@ def _plot_and_save_line_series(
 
 def _plot_and_save_line_power_spectrum_series(
     cubes: iris.cube.Cube | iris.cube.CubeList,
-    coords: list[iris.coords.Coord],
     ensemble_coord: str,
     filename: str,
     title: str,
@@ -610,8 +609,6 @@ def _plot_and_save_line_power_spectrum_series(
     ----------
     cubes: Cube or CubeList
         Cube or CubeList containing the cubes to plot on the y-axis.
-    coords: list[Coord]
-        Coordinates to plot on the x-axis, one per cube.
     ensemble_coord: str
         Ensemble coordinate in the cube.
     filename: str
@@ -635,21 +632,18 @@ def _plot_and_save_line_power_spectrum_series(
         # next 2 lines replace chunk of code.
         xcoord = _select_series_coord(cube, series_coordinate)
         xname = xcoord.points
-
-        yfield = cube.data  # power spectrum
-
-        # If data from power spectra is all np.nans (like T+0h rainfall field which
-        # might be full of zeros), then set yfield to zeros so it doesn't crash the
-        # plotting.
-        if np.all(np.isnan(yfield)):
-            yfield = np.zeros_like(yfield)
-
         label = None
         color = "black"
         if model_colors_map:
             label = cube.attributes.get("model_name")
             color = model_colors_map.get(label)
         for cube_slice in cube.slices_over(ensemble_coord):
+            yfield = cube_slice.data
+            # If data from power spectra is all np.nans (like T+0h rainfall field which
+            # might be full of zeros), then set yfield to zeros so it doesn't crash the
+            # plotting.
+            if np.all(np.isnan(yfield)):
+                yfield = np.zeros_like(yfield)
             # Label with (control) if part of an ensemble or not otherwise.
             if cube_slice.coord(ensemble_coord).points == [0]:
                 ax.plot(
