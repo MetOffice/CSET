@@ -431,8 +431,10 @@ def test_apply_mask_cubelist_two_model_no_model_name_masks(cube, caplog):
             atol=1e-02,
             equal_nan=True,
         )
-    assert "No mask for models ['model-2']; dropping them." in caplog.text
-    assert "No mask for models ['model-1']; dropping them." in caplog.text
+    assert (
+        "No model names found in the mask cube(s) therefore masks and models may be mismatched."
+        in caplog.text
+    )
 
 
 def test_apply_mask_cubelist_masks_matched_by_model_name(cube):
