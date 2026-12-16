@@ -1398,12 +1398,14 @@ def _fix_no_time_coords_callback(cube: iris.cube.Cube):
                 0, standard_name="time", units="hours since 0001-01-01 00:00:00"
             )
         )
+
+    if not cube.coords("forecast_period"):
         cube.add_aux_coord(
             iris.coords.AuxCoord(
-                [0],
+                cube.coord("time").points,
                 standard_name="forecast_period",
                 long_name="forecast_period",
-                units="s",
+                units="",
             )
         )
 
