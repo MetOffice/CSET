@@ -138,7 +138,7 @@ def _get_scores_timeseries_categorical(conf):
     return scores_timeseries_categorical
 
 
-def _collapse_settings(method_from_recipe: str, obs=False) -> tuple[str, list[str]]:
+def _collapse_settings(method_from_recipe, obs: bool = False) -> tuple[str, list[str]]:
     """Get the collapse method and preserved coordinates for spatial scores metrics."""
     if obs:
         preserved_coords = ["time", "latitude", "longitude"]
@@ -260,13 +260,16 @@ def load(conf: Config):
         scores_spatial_methods_aggregated,
     ):
         yield RawRecipe(
-            recipe=f"surface_scores_{scores_method}_aggregated.yaml",
+            recipe=f"surface_scores_{scores_method}_aggregated_lead_time.yaml",
             variables={
                 "VARNAME": field,
                 "BASE_MODEL": base_model["name"],
                 "OTHER_MODELS": model["name"],
-                "AGGREGATION_MODE": "Case Date",
-                "PRESERVED_COORD": "forecast_period",
+                "PRESERVED_COORDS": [
+                    "forecast_period",
+                    "grid_latitude",
+                    "grid_longitude",
+                ],
                 **subarea_vars,
             },
             model_ids=[base_model["id"], model["id"]],
@@ -279,12 +282,11 @@ def load(conf: Config):
         scores_spatial_methods_model_vs_obs_aggregated,
     ):
         yield RawRecipe(
-            recipe=f"surface_scores_model_vs_obs_{scores_method}_aggregated.yaml",
+            recipe=f"surface_scores_model_vs_obs_{scores_method}_aggregated_lead_time.yaml",
             variables={
                 "VARNAME": field,
                 "MODEL_NAME": ["OBS"] + [model["name"]],
-                "AGGREGATION_MODE": "Case Date",
-                "PRESERVED_COORD": "forecast_period",
+                "PRESERVED_COORDS": ["forecast_period", "latitude", "longitude"],
                 **subarea_vars,
             },
             model_ids=["OBS"] + [model["id"]],
@@ -330,13 +332,11 @@ def load(conf: Config):
             conf.SURFACE_FIELDS, scores_timeseries_methods_aggregated
         ):
             yield RawRecipe(
-                recipe=f"timeseries_scores_{scores_method}_aggregated.yaml",
+                recipe=f"timeseries_scores_{scores_method}_aggregated_lead_time.yaml",
                 variables={
                     "VARNAME": field,
                     "BASE_MODEL": base_model["name"],
                     "OTHER_MODELS": [model["name"] for model in models[1:]],
-                    "AGGREGATION_MODE": "Case Date",
-                    "PRESERVED_COORD": "forecast_period",
                     **subarea_vars,
                 },
                 model_ids=[base_model["id"]] + [model["id"] for model in models[1:]],
@@ -365,12 +365,10 @@ def load(conf: Config):
             scores_timeseries_methods_model_vs_obs_aggregated,
         ):
             yield RawRecipe(
-                recipe=f"timeseries_scores_model_vs_obs_{scores_method}_aggregation.yaml",
+                recipe=f"timeseries_scores_model_vs_obs_{scores_method}_aggregated_lead_time.yaml",
                 variables={
                     "VARNAME": field,
                     "MODEL_NAME": ["OBS"] + [model["name"] for model in models],
-                    "AGGREGATION_MODE": "Case Date",
-                    "PRESERVED_COORD": "forecast_period",
                     **subarea_vars,
                 },
                 model_ids=["OBS"] + [model["id"] for model in models],

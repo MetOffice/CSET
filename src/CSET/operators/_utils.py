@@ -32,6 +32,7 @@ import iris.exceptions
 import iris.util
 import numpy as np
 from iris.cube import Cube, CubeList
+from iris.exceptions import CoordinateNotFoundError
 from iris.time import PartialDateTime
 
 from CSET._common import iter_maybe
@@ -188,6 +189,17 @@ def get_cube_yxcoordname(cube: iris.cube.Cube) -> tuple[str, str]:
             raise ValueError("Could not identify a unique y-coordinate in cube")
 
     return (y_coords[0], x_coords[0])
+
+
+def get_xy_coords(cube: iris.cube.Cube) -> tuple[iris.coords.Coord, iris.coords.Coord]:
+    """Return (x, y) coords, preferring dim coords and falling back to aux coords."""
+    try:
+        x = cube.coord(axis="X", dim_coords=True)
+        y = cube.coord(axis="Y", dim_coords=True)
+    except CoordinateNotFoundError:
+        x = cube.coord(axis="X", dim_coords=False)
+        y = cube.coord(axis="Y", dim_coords=False)
+    return x, y
 
 
 def get_cube_coordindex(cube: iris.cube.Cube, coord_name) -> int:
@@ -613,7 +625,7 @@ def calc_array_stats(
 def get_time_coord(cube: Cube | CubeList) -> str | None:
     """Return the time coordinate name or None if no time coordinate is found."""
     cube = cube[0] if isinstance(cube, CubeList) else cube
-    for name in ("time", "hour"):
+    for name in ("time", "hour", "forecast_period"):
         coords = cube.coords(name)
         if coords and len(coords[0].points) > 1:
             return name
@@ -629,7 +641,9 @@ def ensure_common_time_points(base: Cube, other: Cube):
     if not time_coord:
         return
 
-    if base.coords("forecast_reference_time"):
+    #    if base.coords("forecast_reference_time"):
+    frt_coords = base.coords("forecast_reference_time")
+    if frt_coords and frt_coords[0].shape[0] > 1:
         pairs = []
         for base_slice in base.slices_over("forecast_reference_time"):
             frt = base_slice.coord("forecast_reference_time").cell(0).point
@@ -656,7 +670,7 @@ def get_shared_times(base: Cube, other: Cube, time_coord: str) -> set[int | date
     base_time_coord = base.coord(time_coord)
     other_time_coord = other.coord(time_coord)
     logger.debug("Base: %s\nOther: %s", base_time_coord, other_time_coord)
-    if time_coord == "hour":
+    if time_coord in ("hour", "forecast_period"):
         # We directly compare points when comparing coordinates with
         # non-absolute units, such as hour. We can't just check the units are
         # equal as iris automatically converts to datetime objects in the
@@ -675,3 +689,61 @@ def get_shared_times(base: Cube, other: Cube, time_coord: str) -> set[int | date
     if not shared_times:
         raise ValueError("No common time points found!")
     return shared_times
+
+
+def _sort_cube_into_base_and_other(cubes: CubeList) -> tuple[Cube, CubeList]:
+    r"""Sorts cube into base and other models.
+
+    Parameters
+    ----------
+    cubes: iris.cube.CubeList
+        A CubeList of multiple cubes.  One base cube and other model cubes.
+
+    Returns
+    -------
+    base: iris.cube.Cube
+        The cube from the "analysis" or observed cube in the same format as the other model.
+    others: iris.cube.CubeList
+        The cube list of containing the cube(s) from the model in the same format as the base model.
+
+    """
+    base: Cube = cubes.extract_cube(iris.AttributeConstraint(cset_comparison_base=1))
+    others: CubeList = cubes.extract(
+        iris.Constraint(
+            cube_func=lambda cube: "cset_comparison_base" not in cube.attributes
+        )
+    )
+
+    return base, others
+
+
+def split_base_and_other(cubes: CubeList):
+    r"""Split the cube into base and other cubes.
+
+    Split depends on whether there
+    is an observed cube in the cubes.  If there is an observed cube,
+    then 'base' is the observed cube, if not then 'base' is the comparison
+    model cube.
+
+    Parameters
+    ----------
+    cubes: iris.cube.CubeList
+        Cubes to split into base and other cubes.
+
+    Returns
+    -------
+    tuple
+        A tuple containing a base cube, and other cube/cubelist.
+
+    """
+    obs_cube = [cb for cb in cubes if "observed" in (cb.long_name or "")]
+    if obs_cube:
+        if len(obs_cube) > 1:
+            raise ValueError(
+                f"Expected exactly one 'observed' cube, found {len(obs_cube)}"
+            )
+        base = obs_cube[0]
+        others = CubeList(cb for cb in cubes if cb is not base)
+        return base, others
+
+    return _sort_cube_into_base_and_other(cubes)

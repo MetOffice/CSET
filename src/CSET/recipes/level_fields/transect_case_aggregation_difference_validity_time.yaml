@@ -1,4 +1,5 @@
-category: Transect Difference
+category: diagnostics
+plot_type: transect difference
 title: "$VARNAME Transect Difference ($BASE_MODEL - $OTHER_MODEL)\n Aggregation over validity time $SUBAREA_NAME"
 description: |
   Aggregates over validity time, computes the difference between
@@ -27,9 +28,9 @@ steps:
     subarea_type: $SUBAREA_TYPE
     subarea_extent: $SUBAREA_EXTENT
 
-  - operator: aggregate.ensure_aggregatable_across_cases
-
   - operator: misc.extract_common_time_points
+
+  - operator: aggregate.ensure_aggregatable_across_cases
 
   - operator: collapse.collapse_by_validity_time
     method: MEAN

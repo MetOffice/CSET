@@ -38,6 +38,7 @@ from CSET.operators import (
     fluxes,
     humidity,
     imageprocessing,
+    maths,
     mesoscale,
     misc,
     plot,
@@ -48,8 +49,10 @@ from CSET.operators import (
     read,
     regrid,
     scoreswrappers,
+    significance,
     temperature,
     transect,
+    vorticity,
     wind,
     write,
 )
@@ -70,6 +73,7 @@ __all__ = [
     "get_operator",
     "humidity",
     "imageprocessing",
+    "maths",
     "mesoscale",
     "misc",
     "plot",
@@ -80,8 +84,10 @@ __all__ = [
     "read",
     "regrid",
     "scoreswrappers",
+    "significance",
     "temperature",
     "transect",
+    "vorticity",
     "wind",
     "write",
 ]
@@ -125,6 +131,7 @@ def get_operator(name: str):
         operator = CSET.operators
         for section in name_sections:
             operator = getattr(operator, section)
+
         if callable(operator):
             return operator
         else:
