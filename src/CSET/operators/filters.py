@@ -113,6 +113,9 @@ def _match_masks_to_fields(
 
     mask_models = _get_model_names(mask)
     if mask_models is None:
+        logger.warning(
+            "No model names found in the mask cube(s) therefore masks and models may be mismatched."
+        )
         if len(mask) == len(fields):
             return fields, mask
         # this will probably not happen but good to ensure
