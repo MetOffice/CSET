@@ -1399,15 +1399,15 @@ def _fix_no_time_coords_callback(cube: iris.cube.Cube):
             )
         )
 
-    if not cube.coords("forecast_period"):
-        cube.add_aux_coord(
-            iris.coords.AuxCoord(
-                cube.coord("time").points,
-                standard_name="forecast_period",
-                long_name="forecast_period",
-                units="",
+        if not cube.coords("forecast_period"):
+            cube.add_aux_coord(
+                iris.coords.AuxCoord(
+                    cube.coord("time").points,
+                    standard_name="forecast_period",
+                    long_name="forecast_period",
+                    units="",
+                )
             )
-        )
 
     return cube
 

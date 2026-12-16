@@ -165,12 +165,10 @@ def plot_line_series(
         plotting_func = _plot_and_save_line_power_spectrum_series
 
         for model_cube in cubes:
-            try:
-                model_cube.coord(sequence_coordinate)
-            except iris.exceptions.CoordinateNotFoundError as err:
-                raise ValueError(
-                    f"Cube must have a {sequence_coordinate} coordinate."
-                ) from err
+            # check for sequence_coordinate, default to time if only available
+            coord_names = (sequence_coordinate, "time")
+            if not any(model_cube.coords(name) for name in coord_names):
+                raise ValueError(f"Cube must have a {sequence_coordinate} coordinate.")
 
         if num_models == 1:
             # check for ensembles
