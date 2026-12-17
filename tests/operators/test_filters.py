@@ -15,6 +15,7 @@
 """Test filter operators."""
 
 import logging
+import re
 
 import cf_units
 import iris.cube
@@ -333,102 +334,119 @@ def test_apply_mask_cubelist(cube):
         )
 
 
-def test_apply_mask_cubelist_drops_unmasked_model(cube, caplog):
-    """Only fields with a matching mask model_name are masked and returned."""
-    mask = filters.generate_mask(cube, "eq", 276)
-    mask.data[mask.data == 0.0] = np.nan
-    mask.data[~np.isnan(mask.data)] = 1.0
-    mask.attributes["model_name"] = "model-1"
+def test_apply_mask_cubelist_drops_unmasked_model(make_mask, make_field, caplog):
+    """Only fields with a matching mask model_name are returned."""
+    mask = make_mask("model-1")
+    fields = iris.cube.CubeList(
+        [
+            make_field("model-1"),
+            make_field("model-2"),
+        ]
+    )
 
-    model_1_field = cube.copy()
-    model_1_field.attributes["model_name"] = "model-1"
-    model_2_field = cube.copy()
-    model_2_field.attributes["model_name"] = "model-2"
-    expected = model_1_field.copy()
-    expected.data *= mask.data
-
-    input_list = iris.cube.CubeList([model_1_field, model_2_field])
-    mask_list = iris.cube.CubeList([mask])
     with caplog.at_level(logging.WARNING):
-        actual_cube = filters.apply_mask(input_list, mask_list)
+        actual = filters.apply_mask(fields, iris.cube.CubeList([mask]))
 
-    assert isinstance(actual_cube, iris.cube.Cube)
-    assert actual_cube.attributes["model_name"] == "model-1"
-    assert np.allclose(
-        expected.data, actual_cube.data, rtol=1e-06, atol=1e-02, equal_nan=True
+    assert isinstance(actual, iris.cube.Cube)
+    assert actual.attributes["model_name"] == "model-1"
+    np.testing.assert_allclose(
+        actual.data,
+        fields[0].data * mask.data,
+        rtol=1e-6,
+        atol=1e-2,
+        equal_nan=True,
     )
     assert "No mask for models ['model-2']; dropping them." in caplog.text
 
 
-def test_apply_mask_cubelist_three_models_two_masks(cube, caplog):
-    """Fields are filtered to the two models with masks, and each is masked."""
-    mask = filters.generate_mask(cube, "eq", 276)
-    mask.data[mask.data == 0.0] = np.nan
-    mask.data[~np.isnan(mask.data)] = 1.0
-    model_1_mask = mask.copy()
-    model_1_mask.attributes["model_name"] = "model-1"
-    model_2_mask = mask.copy()
-    model_2_mask.attributes["model_name"] = "model-2"
+def test_apply_mask_cubelist_three_models_two_masks(make_mask, make_field, caplog):
+    """Fields without matching masks are dropped."""
+    masks = iris.cube.CubeList(
+        [
+            make_mask("model-1"),
+            make_mask("model-2"),
+        ]
+    )
+    fields = iris.cube.CubeList(
+        [
+            make_field("model-1"),
+            make_field("model-2"),
+            make_field("model-3"),
+        ]
+    )
 
-    model_1_field = cube.copy()
-    model_1_field.attributes["model_name"] = "model-1"
-    model_2_field = cube.copy()
-    model_2_field.attributes["model_name"] = "model-2"
-    model_3_field = cube.copy()
-    model_3_field.attributes["model_name"] = "model-3"
-    expected_list = iris.cube.CubeList([model_1_field.copy(), model_2_field.copy()])
-    for expected in expected_list:
-        expected.data *= mask.data
-
-    input_list = iris.cube.CubeList([model_1_field, model_2_field, model_3_field])
-    mask_list = iris.cube.CubeList([model_1_mask, model_2_mask])
     with caplog.at_level(logging.WARNING):
-        actual_cubelist = filters.apply_mask(input_list, mask_list)
+        actual = filters.apply_mask(fields, masks)
 
-    assert isinstance(actual_cubelist, iris.cube.CubeList)
-    actual_models = [c.attributes["model_name"] for c in actual_cubelist]
-    assert actual_models == ["model-1", "model-2"]
-    for expected_cube, actual_cube in zip(expected_list, actual_cubelist, strict=True):
-        assert np.allclose(
-            expected_cube.data,
+    assert isinstance(actual, iris.cube.CubeList)
+
+    assert len(actual) == len(masks)
+
+    for actual_cube, field, mask in zip(actual, fields[0:2], masks, strict=True):
+        assert actual_cube.attributes["model_name"] == field.attributes["model_name"]
+        np.testing.assert_allclose(
             actual_cube.data,
-            rtol=1e-06,
-            atol=1e-02,
+            field.data * mask.data,
+            rtol=1e-6,
+            atol=1e-2,
             equal_nan=True,
         )
     assert "No mask for models ['model-3']; dropping them." in caplog.text
 
 
-def test_apply_mask_cubelist_two_model_no_model_name_masks(cube, caplog):
-    """Fields are filtered to the two models with masks, and each is masked."""
-    mask = filters.generate_mask(cube, "eq", 276)
-    mask.data[mask.data == 0.0] = np.nan
-    mask.data[~np.isnan(mask.data)] = 1.0
-    model_1_mask = mask.copy()
-    model_2_mask = mask.copy()
+def test_apply_mask_cubelist_bad_mask_model_names(make_mask, make_field):
+    """Raise an error when no mask model names match the fields."""
+    masks = iris.cube.CubeList(
+        [
+            make_mask("model-1-bad"),
+            make_mask("model-2-bad"),
+        ]
+    )
+    fields = iris.cube.CubeList(
+        [
+            make_field("model-1"),
+            make_field("model-2"),
+        ]
+    )
 
-    model_1_field = cube.copy()
-    model_1_field.attributes["model_name"] = "model-1"
-    model_2_field = cube.copy()
-    model_2_field.attributes["model_name"] = "model-2"
-    expected_list = iris.cube.CubeList([model_1_field.copy(), model_2_field.copy()])
-    for expected in expected_list:
-        expected.data *= mask.data
+    expected = (
+        "None of the mask model_names ['model-1-bad', 'model-2-bad'] match the field "
+        "model_names ['model-1', 'model-2']. Check that model_name is set "
+        "consistently on the masks and fields."
+    )
 
-    input_list = iris.cube.CubeList([model_1_field, model_2_field])
-    mask_list = iris.cube.CubeList([model_1_mask, model_2_mask])
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        filters.apply_mask(fields, masks)
+
+
+def test_apply_mask_cubelist_two_model_no_model_name_masks_same_shape(
+    make_mask, make_field, caplog
+):
+    """Unnamed masks are matched by position when counts agree."""
+    masks = iris.cube.CubeList(
+        [
+            make_mask(),
+            make_mask(),
+        ]
+    )
+    fields = iris.cube.CubeList(
+        [
+            make_field("model-1"),
+            make_field("model-2"),
+        ]
+    )
+
     with caplog.at_level(logging.WARNING):
-        actual_cubelist = filters.apply_mask(input_list, mask_list)
+        actual = filters.apply_mask(fields, masks)
 
-    assert isinstance(actual_cubelist, iris.cube.CubeList)
-    actual_models = [c.attributes["model_name"] for c in actual_cubelist]
-    assert actual_models == ["model-1", "model-2"]
-    for expected_cube, actual_cube in zip(expected_list, actual_cubelist, strict=True):
-        assert np.allclose(
-            expected_cube.data,
+    assert isinstance(actual, iris.cube.CubeList)
+    for actual_cube, field, mask in zip(actual, fields, masks, strict=True):
+        assert actual_cube.attributes["model_name"] == field.attributes["model_name"]
+        np.testing.assert_allclose(
             actual_cube.data,
-            rtol=1e-06,
-            atol=1e-02,
+            field.data * mask.data,
+            rtol=1e-6,
+            atol=1e-2,
             equal_nan=True,
         )
     assert (
@@ -437,34 +455,50 @@ def test_apply_mask_cubelist_two_model_no_model_name_masks(cube, caplog):
     )
 
 
-def test_apply_mask_cubelist_masks_matched_by_model_name(cube):
-    """Each field gets the mask with its model_name, whatever the list order."""
-    model_1_mask = filters.generate_mask(cube, "eq", 276)
-    model_1_mask.data[model_1_mask.data == 0.0] = np.nan
-    model_1_mask.data[~np.isnan(model_1_mask.data)] = 1.0
-    model_1_mask.attributes["model_name"] = "model-1"
-    model_2_mask = model_1_mask.copy()
+def test_apply_mask_cubelist_two_model_no_model_name_masks_different_shape(
+    make_mask, make_field
+):
+    """Raise an error when unnamed masks cannot be matched by position."""
+    masks = iris.cube.CubeList([make_mask()])
+    fields = iris.cube.CubeList(
+        [
+            make_field("model-1"),
+            make_field("model-2"),
+        ]
+    )
+
+    expected = (
+        "Got 1 mask fields for 2 models, but the mask "
+        "has no model_name attribute, so it can't be matched to a model."
+    )
+
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        filters.apply_mask(fields, masks)
+
+
+def test_apply_mask_cubelist_masks_matched_by_model_name(make_mask, make_field):
+    """Masks are matched by model_name regardless of list order."""
+    model_1_mask = make_mask("model-1")
+    model_2_mask = make_mask("model-2")
     model_2_mask.data[:] = 1.0
-    model_2_mask.attributes["model_name"] = "model-2"
 
-    model_1_field = cube.copy()
-    model_1_field.attributes["model_name"] = "model-1"
-    model_2_field = cube.copy()
-    model_2_field.attributes["model_name"] = "model-2"
-    expected_list = [model_1_field.copy(), model_2_field.copy()]
-    expected_list[0].data *= model_1_mask.data
-    expected_list[1].data *= model_2_mask.data
+    fields = iris.cube.CubeList(
+        [
+            make_field("model-1"),
+            make_field("model-2"),
+        ]
+    )
+    masks = iris.cube.CubeList([model_1_mask, model_2_mask])
 
-    input_list = iris.cube.CubeList([model_1_field, model_2_field])
-    mask_list = iris.cube.CubeList([model_2_mask, model_1_mask])
-    actual_cubelist = filters.apply_mask(input_list, mask_list)
+    actual = filters.apply_mask(fields, masks)
 
-    for expected_cube, actual_cube in zip(expected_list, actual_cubelist, strict=True):
-        assert np.allclose(
-            expected_cube.data,
+    for actual_cube, field, mask in zip(actual, fields, masks, strict=True):
+        assert actual_cube.attributes["model_name"] == field.attributes["model_name"]
+        np.testing.assert_allclose(
             actual_cube.data,
-            rtol=1e-06,
-            atol=1e-02,
+            field.data * mask.data,
+            rtol=1e-6,
+            atol=1e-2,
             equal_nan=True,
         )
 
