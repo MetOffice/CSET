@@ -92,4 +92,3 @@ output = roebber
 compare_on_plot = fcrs
 fcrs = [600, 1200, 1800, 2400]
 plottheme = split
-

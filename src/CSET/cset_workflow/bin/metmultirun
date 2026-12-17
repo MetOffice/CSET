@@ -33,13 +33,14 @@ The tool and groups can also be specified as environment variables
 iterate over the listed tools and groups.
 """
 
-import logging
-import subprocess
-import shlex
-import os
-import yaml
-from typing import Iterable
 import argparse
+import logging
+import os
+import shlex
+import subprocess
+from collections.abc import Iterable
+
+import yaml
 
 log = logging.getLogger(__name__)
 
