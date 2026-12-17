@@ -43,31 +43,44 @@ import argparse
 
 log = logging.getLogger(__name__)
 
-def list_commands(config: dict, tools: list[str], groups: list[str]) -> Iterable[list[str]]:
-    command = config.get('common','')
+
+def list_commands(
+    config: dict, tools: list[str], groups: list[str]
+) -> Iterable[list[str]]:
+    """
+    List all applicable commands in the configuration.
+
+    Filters the configuration to only the listed tools and groups, then for
+    each command in the config join the applicable parts together and yield it.
+    """
+    command = config.get("common", "")
     for group in groups:
-        common = config[group].get('common','')
+        common = config[group].get("common", "")
 
         for tool in tools:
             for entry in config[group].get(tool, []):
                 full_command = []
-                
+
                 for part in [command, common, entry]:
                     part = os.path.expandvars(part)
                     full_command.extend(shlex.split(part))
 
                 yield full_command
 
+
 def metmultirun(config: dict, tools: list[str], groups: list[str]):
+    """Run each of the commands in the metmultirun config."""
     for cmd in list_commands(config, tools, groups):
         log.info("Running %s", shlex.join(cmd))
         subprocess.run(cmd, check=True)
 
+
 def main():
+    """CLI for metmultirun."""
     parser = argparse.ArgumentParser()
     parser.add_argument("CONFIG")
-    parser.add_argument("--group", action='append', help="group name", required=True)
-    parser.add_argument("--tool", action='append', help="tool name", required=True)
+    parser.add_argument("--group", action="append", help="group name", required=True)
+    parser.add_argument("--tool", action="append", help="tool name", required=True)
 
     args = parser.parse_args()
 
@@ -78,5 +91,6 @@ def main():
 
     metmultirun(config, tools=args.tool, groups=args.group)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()

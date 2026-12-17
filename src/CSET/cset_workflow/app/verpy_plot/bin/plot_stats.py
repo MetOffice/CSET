@@ -38,10 +38,17 @@ def setup_verpy():
     # Additional truth types
     MET_TRUTHS["GPM"] = "GPM"
     MET_TRUTHS["Rainfields3"] = "Rainfields3"
-    TRUTHTYPES.extend([
-        {'type': 'satellite', 'name': 'GPM', 'code': 20050, 'short': 'GPM'},
-        {'type': 'surface', 'name': 'Rainfields3', 'code': 10650, 'short': 'Rainfields3'},
-        ])
+    TRUTHTYPES.extend(
+        [
+            {"type": "satellite", "name": "GPM", "code": 20050, "short": "GPM"},
+            {
+                "type": "surface",
+                "name": "Rainfields3",
+                "code": 10650,
+                "short": "Rainfields3",
+            },
+        ]
+    )
 
 
 def main():

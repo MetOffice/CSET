@@ -12,7 +12,7 @@ param = ["APCP @ 3"]
 # type = cnt
 # stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
 # output = fcrseries
-# 
+#
 # [VerPyPlot_gs_precip_ts]
 # comment = gs_precip_ts
 # jobid = gs_precip_ts
@@ -21,7 +21,7 @@ param = ["APCP @ 3"]
 # stats = ["ME (FcVsObs)", "MSE (FcVsObs)"]
 # output = timeseries
 # aggopts = fcrs
-# 
+#
 # [VerPyPlot_gs_precip_di]
 # comment = gs_precip_di
 # jobid = gs_precip_di
