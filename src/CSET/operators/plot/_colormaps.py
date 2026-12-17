@@ -273,7 +273,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
         # Overwrite cmap, levels and norm for specific variables that
         # require custom colorbar_map as these can not be defined in the
         # JSON file.
-        if "difference" not in cube.long_name:
+        if "difference" not in varnames:
             cmap, levels, norm = custom_colormap_precipitation(cube, cmap, levels, norm)
             cmap, levels, norm = custom_colourmap_nimrod_weights(
                 cube, cmap, levels, norm
