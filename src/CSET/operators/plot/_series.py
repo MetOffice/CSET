@@ -33,6 +33,7 @@ from CSET._common import (
     slugify,
 )
 from CSET.operators._utils import (
+    check_stamp_coordinate,
     get_num_models,
     validate_cube_shape,
     validate_cubes_coords,
@@ -121,9 +122,13 @@ def plot_line_series(
         # forecast_reference_time if they exist.
         ndim = model_cube.ndim
 
-        if model_cube.coords("realization"):
+        # Check if there is a valid stamp coordinate in cube dimensions.
+        if stamp_coordinate == "realization":
+            stamp_coordinate = check_stamp_coordinate(model_cube)
+
+        if model_cube.coords(stamp_coordinate):
             # returns coord dimension
-            realization_dims = model_cube.coord_dims("realization")
+            realization_dims = model_cube.coord_dims(stamp_coordinate)
 
             # Only subtract if realization is a dimension coordinate
             if realization_dims:
@@ -160,12 +165,12 @@ def plot_line_series(
         plotting_func = _plot_and_save_line_power_spectrum_series
 
         for model_cube in cubes:
-            try:
-                model_cube.coord(sequence_coordinate)
-            except iris.exceptions.CoordinateNotFoundError as err:
-                raise ValueError(
-                    f"Cube must have a {sequence_coordinate} coordinate."
-                ) from err
+            # check for sequence_coordinate, default to time if only available
+            coord_names = (sequence_coordinate, "time")
+            if not any(model_cube.coords(name) for name in coord_names):
+                raise ValueError(f"Cube must have a {sequence_coordinate} coordinate.")
+            if not model_cube.coords(sequence_coordinate):
+                sequence_coordinate = "time"
 
         if num_models == 1:
             # check for ensembles
@@ -636,20 +641,20 @@ def _plot_and_save_line_power_spectrum_series(
         xcoord = _select_series_coord(cube, series_coordinate)
         xname = xcoord.points
 
-        yfield = cube.data  # power spectrum
-
-        # If data from power spectra is all np.nans (like T+0h rainfall field which
-        # might be full of zeros), then set yfield to zeros so it doesn't crash the
-        # plotting.
-        if np.all(np.isnan(yfield)):
-            yfield = np.zeros_like(yfield)
-
         label = None
         color = "black"
         if model_colors_map:
             label = cube.attributes.get("model_name")
             color = model_colors_map.get(label)
         for cube_slice in cube.slices_over(ensemble_coord):
+            yfield = cube_slice.data  # power spectrum
+
+            # If data from power spectra is all np.nans (like T+0h rainfall field which
+            # might be full of zeros), then set yfield to zeros so it doesn't crash the
+            # plotting.
+            if np.all(np.isnan(yfield)):
+                yfield = np.zeros_like(yfield)
+
             # Label with (control) if part of an ensemble or not otherwise.
             if cube_slice.coord(ensemble_coord).points == [0]:
                 ax.plot(
