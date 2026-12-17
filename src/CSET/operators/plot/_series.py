@@ -169,6 +169,8 @@ def plot_line_series(
             coord_names = (sequence_coordinate, "time")
             if not any(model_cube.coords(name) for name in coord_names):
                 raise ValueError(f"Cube must have a {sequence_coordinate} coordinate.")
+            if not model_cube.coords(sequence_coordinate):
+                sequence_coordinate = "time"
 
         if num_models == 1:
             # check for ensembles
