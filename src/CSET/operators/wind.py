@@ -268,8 +268,9 @@ def scz(wind_gust, pressure):
     # dugdt = differentiate(wind_gust, "time")
     dpdt = differentiate(pressure, "time")
     dpdt_mask = generate_mask(dpdt, "lt", 0.0)
+    d2pdt2 = differentiate(dpdt, "time")
+    d2pdt2_mask = generate_mask(d2pdt2, "gt", 0.0)
     # Mask by points that are deepening only. The SCZ is expected to occur in developing cyclones.
-    # ug = normalize(wind_gust)
     dugdlat = differentiate(wind_gust, "grid_latitude")
     dugdlat = regrid_onto_cube(dugdlat, dpdt_mask, method="Linear")
     dugdlat = normalize(dugdlat)
@@ -279,6 +280,8 @@ def scz(wind_gust, pressure):
     scz.data[np.isnan(scz.data)] = 0
     scz = spatial_perturbation_field(scz, apply_gaussian_filter=True, filter_scale=40)
     scz = normalize(scz)
+    scz.data *= d2pdt2_mask.data
     scz.rename("SCZ")
-    scz.data[scz.data == 0] = np.nan
+    scz.data[scz.data > -0.5] = np.nan
+    scz.data[scz.data < -1.0] = np.nan
     return scz
