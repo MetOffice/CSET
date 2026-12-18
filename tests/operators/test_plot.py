@@ -1196,7 +1196,12 @@ def test_save_close_figure(tmp_working_dir, caplog):
     with caplog.at_level(logging.INFO):
         _common._save_close_figure(fig, "my test", "test_filename.png")
         for _, _, message in caplog.record_tuples:
-            if message == "Saved my test plot to test_filename.png":
+            if (
+                message
+                == "Saved my test plot to:\n "
+                + str(tmp_working_dir)
+                + "/test_filename.png"
+            ):
                 message_match = True
         assert message_match
     assert (tmp_working_dir / "test_filename.png").is_file()
