@@ -556,6 +556,28 @@ def test_multiple_frt_common_time_coords_one_cube_no_frt(long_forecast_many_cube
         misc.extract_common_time_points(cube_list_all)
 
 
+def test_extract_common_time_points_multiplecubes(make_frt_cube):
+    """Equalise forecast periods when multiple cubes have matching FRTs."""
+    cube1 = make_frt_cube([0, 24], [0, 6, 12])
+    cube2 = make_frt_cube([0, 24], [6, 12, 18])
+
+    common = misc._extract_common_time_points_multiplecubes(CubeList([cube1, cube2]))
+
+    assert common[0].coord("forecast_period").points.tolist() == [6, 12]
+    assert common[1].coord("forecast_period").points.tolist() == [6, 12]
+
+
+def test_extract_common_time_points_multiplecubes_rejects_different_frts(
+    make_frt_cube,
+):
+    """Reject cubes whose forecast-reference-time coordinates differ."""
+    cube1 = make_frt_cube([0, 24], [0, 6, 12])
+    cube2 = make_frt_cube([0, 12], [0, 6, 12])
+
+    with pytest.raises(ValueError, match="do not share the same"):
+        misc._extract_common_time_points_multiplecubes(CubeList([cube1, cube2]))
+
+
 def test_extract_common_time_points_single_cube(cube):
     """Test when single cube is given to extract_common_time_points."""
     cb = cube.copy()
