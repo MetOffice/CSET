@@ -37,7 +37,7 @@ def apply_mask(
     original_field: iris.cube.Cube | iris.cube.CubeList
         The field(s) to be masked.
 
-    masks: iris.cube.Cube | iris.cube.CubeList
+    mask: iris.cube.Cube | iris.cube.CubeList
         The mask(s) being applied to the original field(s).
 
     Returns
@@ -72,7 +72,7 @@ def apply_mask(
         )
         masked_field = F.copy()
         masked_field.data *= M.data
-        masked_field.attributes["mask"] = f"mask_of_{F.name()}"
+        masked_field.attributes["masks"] = f"mask_of_{F.name()}"
         masked_fields.append(masked_field)
     if len(masked_fields) == 1:
         return masked_fields[0]

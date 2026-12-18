@@ -493,6 +493,7 @@ def interpolate_to_point_cube(
             fv_cube.add_dim_coord(
                 fld_point_cube.coord("forecast_period"), original_fp_index
             )
+
             fv_cube.add_dim_coord(
                 fld_point_cube.coord("forecast_reference_time"), original_frt_index
             )

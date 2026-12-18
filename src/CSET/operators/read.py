@@ -237,12 +237,24 @@ def read_cubes(
         for path, name in itertools.zip_longest(paths, model_names, fillvalue=None)
     )
 
-    # Split out first model's cubes and mark it as the base for comparisons.
     cubes = next(model_cubes)
+    # Split out first model's cubes and mark it as the base for comparisons.
+    obs_cubes = iris.cube.CubeList()
+
+    if len(cubes) == 0:
+        raise NoDataError("No cubes loaded, check your constraints!")
+
+    # If the first group is observations, hold it back and use the next model as the base.
+    if cubes[0].attributes.get("model_name", "").upper() == "OBS":
+        obs_cubes = cubes
+        cubes = next(model_cubes)
+
     for cube in cubes:
         # Use 1 to indicate True, as booleans can't be saved in NetCDF attributes.
         cube.attributes["cset_comparison_base"] = 1
-    # Load the rest of the models.
+
+    # Add the obs cubes back, along with the remaining models.
+    cubes.extend(obs_cubes)
     cubes.extend(itertools.chain.from_iterable(model_cubes))
 
     # Enable different point-based observation sources to be concatenated.
@@ -281,8 +293,7 @@ def read_cubes(
                 dim_coord.guess_bounds()
 
     logger.info("Loaded cubes: %s", cubes)
-    if len(cubes) == 0:
-        raise NoDataError("No cubes loaded, check your constraints!")
+
     return cubes
 
 

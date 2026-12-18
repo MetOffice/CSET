@@ -17,7 +17,11 @@
 from CSET.operators.plot._hinton import hinton_plot
 from CSET.operators.plot._histogram import plot_histogram_series
 from CSET.operators.plot._scatter import plot_scatter_series, qq_plot, scatter_plot
-from CSET.operators.plot._series import plot_line_series, plot_vertical_line_series
+from CSET.operators.plot._series import (
+    plot_line_series,
+    plot_line_series_with_error_bars,
+    plot_vertical_line_series,
+)
 from CSET.operators.plot._spatial import (
     spatial_contour_plot,
     spatial_multi_pcolormesh_plot,
@@ -29,6 +33,7 @@ __all__ = [
     "hinton_plot",
     "plot_histogram_series",
     "plot_line_series",
+    "plot_line_series_with_error_bars",
     "plot_scatter_series",
     "plot_vertical_line_series",
     "qq_plot",
