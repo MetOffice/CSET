@@ -266,83 +266,119 @@ def cell_stats(
     # Run tracking on all input data
     for cube in cubes:
         model_name = cube.attributes.get("model_name", None)
-        # Setup config
-        tracker_config = {
-            "FEATURE": {
-                "threshold": threshold,
-                "under_threshold": under_threshold,
-                "min_size": min_size,
-            },
-            "OUTPUT": {
-                "save_data": save_data,
-                "experiment_name": "feature_tracking",
-                "path": f"{os.getcwd()}/{model_name}/cell-stats_data",
-                "skip_tracking": True,
-            },
-        }
-        logger.debug(f"Tracker config: {tracker_config}")
 
-        # Get cube data into a dict to pass to Tracker
-        times = cube.coord("time").points
-        time_units = cube.coord("time").units
-        times_dt = [time_units.num2pydate(t) for t in times]
-        cube_dict = {
-            time: cube_slice.data
-            for time, cube_slice in zip(times_dt, cube.slices_over("time"), strict=True)
-        }
+        # Check for ensemble data
+        is_ensemble = "realization" in [c.name() for c in cube.coords()]
 
-        # Run tracking, returning Timeline object
-        timeline = Tracker(tracker_config).run(cube_dict)
-        logger.debug(f"Tracking completed for {model_name}")
+        # Setup ensemble iteration if required
+        if is_ensemble:
+            logger.debug("Input cube is an ensemble. Iterating over realizations.")
+            cube_iter = cube.slices_over("realization")
+        else:
+            cube_iter = [cube]
 
-        # Get feature data from each frame of data
-        size_data, mean_data, max_data = _get_cell_stats_arrays_from_timeline(
-            timeline=timeline, expected_frame_times=times_dt
-        )
+        # Iterate over realizations or single cube
+        for cube_real_slice in cube_iter:
+            # Add logging
+            if is_ensemble:
+                realization = cube_real_slice.coord("realization").points[0]
+                logger.debug(f"Processing realization {realization} of {model_name}")
+            else:
+                realization = None
+                logger.debug(f"Processing cube {model_name}")
 
-        # Get effective diameter from feature size, using horizontal coordinate of input cube to estimate grid spacing
-        effective_diameter_data, grid_spacing = (
-            _get_effective_diameter_from_feature_size(
-                size_data=size_data, cube_with_hzntl_coord=cube
+            # Setup config
+            tracker_config = {
+                "FEATURE": {
+                    "threshold": threshold,
+                    "under_threshold": under_threshold,
+                    "min_size": min_size,
+                },
+                "OUTPUT": {
+                    "save_data": save_data,
+                    "experiment_name": "feature_tracking",
+                    "path": f"{os.getcwd()}/{model_name}_{realization}/cell-stats_data",
+                    "skip_tracking": True,
+                },
+            }
+            logger.debug(f"Tracker config: {tracker_config}")
+
+            # Process cube to get cell stats cubes
+            cell_stats_cubelist.extend(
+                _process_cell_stats_for_2d_cube(
+                    cube=cube_real_slice,
+                    tracker_config=tracker_config,
+                )
             )
-        )
 
-        # Add grid_spacing as an attribute to the template_cube, so it is copied to
-        # output cubes in following function
-        cube.attributes["grid_spacing"] = grid_spacing
+    # Merge cubes in cubelist to combine realizations into single cubes if possible
+    return cell_stats_cubelist.merge()
 
-        # Set output cube properties
-        cube_properties = {
-            "feature_size": {
-                "data": size_data,
-                "long_name": "feature_size",
-                "units": 1,
-            },
-            "feature_mean": {
-                "data": mean_data,
-                "long_name": "feature_mean",
-                "units": cube.units,
-            },
-            "feature_max": {
-                "data": max_data,
-                "long_name": "feature_max",
-                "units": cube.units,
-            },
-            "feature_effective_diameter": {
-                "data": effective_diameter_data,
-                "long_name": "feature_effective_diameter",
-                "units": "km",
-            },
-        }
 
-        # Create cubes, add to existing cubelist
-        cell_stats_cubelist.extend(
-            _add_cell_stats_data_to_cubes(
-                data_and_metadata_dict=cube_properties, template_cube=cube
-            )
-        )
+def _process_cell_stats_for_2d_cube(
+    cube: iris.cube.Cube,
+    tracker_config: dict,
+) -> iris.cube.CubeList:
+    """Process a single 2D cube to get cell statistics."""
+    model_name = cube.attributes.get("model_name", None)
 
-    return cell_stats_cubelist
+    # Get cube data into a dict to pass to Tracker
+    times = cube.coord("time").points
+    time_units = cube.coord("time").units
+    times_dt = [time_units.num2pydate(t) for t in times]
+    cube_dict = {
+        time: cube_slice.data
+        for time, cube_slice in zip(times_dt, cube.slices_over("time"), strict=True)
+    }
+
+    # Run tracking, returning Timeline object
+    timeline = Tracker(tracker_config).run(cube_dict)
+    logger.debug(f"Tracking completed for {model_name}")
+
+    # Get feature data from each frame of data
+    size_data, mean_data, max_data = _get_cell_stats_arrays_from_timeline(
+        timeline=timeline, expected_frame_times=times_dt
+    )
+
+    # Get effective diameter from feature size, using horizontal
+    # coordinate of input cube to estimate grid spacing
+    effective_diameter_data, grid_spacing = _get_effective_diameter_from_feature_size(
+        size_data=size_data, cube_with_hzntl_coord=cube
+    )
+
+    # Add grid_spacing as an attribute to the template_cube, so it is copied to
+    # output cubes in following function
+    cube.attributes["grid_spacing"] = grid_spacing
+
+    # Set output cube properties
+    cube_properties = {
+        "feature_size": {
+            "data": size_data,
+            "long_name": "feature_size",
+            "units": 1,
+        },
+        "feature_mean": {
+            "data": mean_data,
+            "long_name": "feature_mean",
+            "units": cube.units,
+        },
+        "feature_max": {
+            "data": max_data,
+            "long_name": "feature_max",
+            "units": cube.units,
+        },
+        "feature_effective_diameter": {
+            "data": effective_diameter_data,
+            "long_name": "feature_effective_diameter",
+            "units": "km",
+        },
+    }
+
+    # Create cubes from data and input metadata
+    return _add_cell_stats_data_to_cubes(
+        data_and_metadata_dict=cube_properties,
+        template_cube=cube,
+    )
 
 
 def _check_uniform_grid(cube: iris.cube.Cube) -> bool:
@@ -541,7 +577,9 @@ def _get_effective_diameter_from_feature_size(
 
 
 def _add_cell_stats_data_to_cubes(
-    data_and_metadata_dict: dict, template_cube: iris.cube.Cube
+    data_and_metadata_dict: dict,
+    template_cube: iris.cube.Cube,
+    is_ensemble: bool = False,
 ) -> iris.cube.CubeList:
     """Add data to cubes, using template cube for metadata.
 
@@ -555,6 +593,10 @@ def _add_cell_stats_data_to_cubes(
     template_cube: iris.cube.Cube
         An iris cube to use as a template for the new cubes. The new cubes will
         have the same attributes as the template cube.
+
+    is_ensemble: bool, optional
+        If set to True, the template cube is assumed to be an ensemble cube, and the
+        new cubes will have the same realization coordinate as the template cube.
 
     Returns
     -------
