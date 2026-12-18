@@ -604,14 +604,17 @@ def calc_array_stats(
 ) -> tuple[float, float, float]:
     """Calculate the min, max, and mean of an array.
 
-    NaNs/Masked data is ignored.
+    NaNs/Masked data is ignored. If there is no valid data, all values are NaN.
 
     Returns
     -------
     stats:
         A tuple of (min, max, mean).
     """
+    # If masked array, and non-masked array count is zero, set stats as np.nan
     if np.ma.isMaskedArray(array):
+        if array.count() == 0:
+            return np.nan, np.nan, np.nan
         array_min = array.min()
         array_max = array.max()
         array_mean = array.mean()

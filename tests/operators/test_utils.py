@@ -715,6 +715,13 @@ def test_calc_array_stats_masked_array():
     assert array_mean == 2.0
 
 
+def test_calc_array_stats_fully_masked_array():
+    """Array stats are NaN for a fully masked array."""
+    array = np.ma.masked_all((3, 3))
+    stats = operator_utils.calc_array_stats(array)
+    assert all(np.isnan(stat) for stat in stats)
+
+
 def test_get_shared_times_different_units(make_simple_1d_time_cube):
     """Shared times are found when the cubes' time units differ."""
     base = make_simple_1d_time_cube(
