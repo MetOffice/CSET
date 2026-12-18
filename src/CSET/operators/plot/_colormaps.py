@@ -178,7 +178,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
         try:
             varname_key = varname.removesuffix("_difference")
             var_colorbar = colorbar[varname_key]
-            cmap_key = "cmap_diff" if "_difference" in varname else "cmap"
+            cmap_key = "cmap_diff" if varname.endswith("_difference") else "cmap"
             cmap = plt.get_cmap(colorbar[varname_key][cmap_key], 51)
             break
         except KeyError:
