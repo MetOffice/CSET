@@ -227,8 +227,11 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
             )
 
     # Check for variable or relevant difference min/max from dictionary
-    min_key = "min_diff" if "_difference" in varname else "min"
-    max_key = "max_diff" if "_difference" in varname else "max"
+    min_key = "min_diff" if any("_difference" in name for name in varnames) else "min"
+    max_key = "max_diff" if any("_difference" in name for name in varnames) else "max"
+    lev_key = (
+        "levels_diff" if any("_difference" in name for name in varnames) else "levels"
+    )
 
     # Check for availability of x-axis or y-axis user-specific overrides
     # for setting level bounds for line plot types and return just levels.
@@ -253,7 +256,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
     # Get and use the colorbar levels for this variable if spatial or histogram.
     else:
         try:
-            levels = var_colorbar["levels"]
+            levels = var_colorbar[lev_key]
             # Use discrete bins when levels are specified, rather
             # than a smooth range.
             norm = mpl.colors.BoundaryNorm(levels, ncolors=cmap.N)
@@ -273,7 +276,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
         # Overwrite cmap, levels and norm for specific variables that
         # require custom colorbar_map as these can not be defined in the
         # JSON file.
-        if "difference" not in varnames:
+        if not any("difference" in name for name in varnames):
             cmap, levels, norm = custom_colormap_precipitation(cube, cmap, levels, norm)
             cmap, levels, norm = custom_colourmap_nimrod_weights(
                 cube, cmap, levels, norm
