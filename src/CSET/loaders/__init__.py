@@ -22,6 +22,7 @@ __all__ below.
 from CSET.loaders import (
     ancillary,
     aoa,
+    cardington,
     cellstats,
     gpm,
     histograms,
@@ -41,6 +42,7 @@ from CSET.loaders import (
 __all__ = [
     "ancillary",
     "aoa",
+    "cardington",
     "cellstats",
     "gpm",
     "histograms",
