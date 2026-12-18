@@ -319,6 +319,7 @@ def scz(wind_gust, pressure):
         scz = differentiate(scz, "time")
         scz.data[np.isnan(scz.data)] = 0
         scz = normalize(scz)
+        scz = apply_mask(scz, dpdt_mask)
         scz.rename("SCZ")
         scz_list.append(scz)
 
