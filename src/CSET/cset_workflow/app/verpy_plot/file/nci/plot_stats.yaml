@@ -1,0 +1,11 @@
+common: plot_stats.py --image-meta-tag --start=${START_DATE} --end ${END_DATE} --expids ${EXPIDS}
+surface:
+    common: --outdir=${OUT_DIR}/surface --title "Surface Verification"
+    Point_Stat:
+        - --conf=nci/Point_Stat/surface.rc
+precip:
+    Point_Stat:
+        - --title "Precip Verification (station)" --conf=nci/Point_Stat/precip.rc --outdir=${OUT_DIR}/precip
+    Grid_Stat:
+        - --title "Precip Verification (GPM)" --conf=nci/Grid_Stat/precip.rc --conf=nci/Grid_Stat/gpm.rc --outdir=${OUT_DIR}/precip_gpm
+        - --title "Precip Verification (Rainfields3)" --conf=nci/Grid_Stat/precip.rc --conf=nci/Grid_Stat/rainfields3.rc --outdir=${OUT_DIR}/precip_rf3
