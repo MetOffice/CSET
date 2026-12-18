@@ -1,6 +1,6 @@
 """Module to contain field mappings for UM STASH codes to LFRic long names.
 
-ORIGINAL CODE AT source=svn://fcm1/cma.xm_svn/contrib/trunk/irislib.
+ORIGINAL CODE AT https://code.metoffice.gov.uk/trac/cma/browser/contrib/trunk/irislib/io/lfric_to_stash.py
 Please update the original code source as well as this file if changes required.
 """
 
@@ -29,11 +29,31 @@ STASH_TO_LFRIC = {
     "m01s00i035": ("orographic_gradient_xx_component", "face"),
     "m01s00i036": ("orographic_gradient_xy_component", "face"),
     "m01s00i037": ("orographic_gradient_yy_component", "face"),
+    "m01s00i040": (
+        "volume_fraction_of_condensed_water_in_soil_at_wilting_point",
+        "face",
+    ),
+    "m01s00i041": (
+        "volume_fraction_of_condensed_water_in_soil_at_critical_point",
+        "face",
+    ),
+    "m01s00i043": (
+        "volume_fraction_of_condensed_water_in_soil_at_saturation_point",
+        "face",
+    ),
+    "m01s00i044": ("soil_hydraulic_conductivity_at_saturation", "face"),
+    "m01s00i046": ("soil_thermal_capacity", "face"),
+    "m01s00i047": ("soil_thermal_conductivity", "face"),
+    "m01s00i048": ("soil_suction_at_saturation", "face"),
     "m01s00i096": ("ocean_near_surface_chlorophyll", "face"),
     "m01s00i097": ("bare_soil_momentum_roughness_length", "face"),
     "m01s00i150": ("upward_air_velocity_at_cell_interfaces", "face"),
     "m01s00i207": ("clapp_hornberger_b_coefficient", "face"),
     "m01s00i216": ("fractions_of_surface_types", "face"),
+    "m01s00i220": ("soil_albedo", "face"),
+    "m01s00i223": ("soil_carbon_content", "face"),
+    "m01s00i217": ("leaf_area_index", "face"),
+    "m01s00i218": ("canopy_height", "face"),
     "m01s00i254": ("specific_cloud_liquid_water", "face"),
     "m01s00i265": ("area_cloud_fraction", "face"),
     "m01s00i266": ("bulk_cloud_fraction", "face"),
@@ -82,6 +102,7 @@ STASH_TO_LFRIC = {
         "face",
     ),
     "m01s01i255": ("warm_cloud_top_weight_radiative_timestep", "face"),
+    "m01s02i101": ("skyview_factor", "face"),
     "m01s02i161": ("temperature_increment_from_lw_radiation", "face"),
     "m01s02i201": ("surface_net_longwave_flux_radiative_timestep", "face"),
     "m01s02i204": ("total_column_cloud_fraction_radiative_timestep", "face"),
@@ -127,13 +148,15 @@ STASH_TO_LFRIC = {
     "m01s03i193": ("liquid_cloud_fraction_increment_from_bl_scheme", "face"),
     "m01s03i194": ("frozen_cloud_fraction_increment_from_bl_scheme", "face"),
     "m01s03i208": ("lowest_layer_bulk_richardson_number", "face"),
+    "m01s03i216": ("heat_flux_bl", "face"),
     "m01s03i217": ("grid_surface_upward_sensible_heat_flux", "face"),
     "m01s03i219": ("surface_eastward_wind_stress", "face"),
     "m01s03i220": ("surface_northward_wind_stress", "face"),
     "m01s03i223": ("grid_surface_moisture_flux", "face"),
     "m01s03i225": ("eastward_wind_at_10m", "face"),
     "m01s03i226": ("northward_wind_at_10m", "face"),
-    "m01s03i227": ("wind_speed_at_10m", "face"),
+    "m01s03i227": ("wind_speed_at_10m", "face"),  # B-grid
+    "m01s03i230": ("wind_speed_at_10m", "face"),  # C-grid
     "m01s03i234": ("grid_surface_upward_latent_heat_flux", "face"),
     "m01s03i236": ("temperature_at_screen_level", "face"),
     "m01s03i237": ("specific_humidity_at_screen_level", "face"),
@@ -167,6 +190,7 @@ STASH_TO_LFRIC = {
     "m01s03i366": ("neutral_northward_wind_at_10m", "face"),
     "m01s03i367": ("neutral_wind_speed_at_10m", "face"),
     "m01s03i395": ("land_area_fraction", "face"),
+    "m01s03i476": ("boundary_layer_type", "face"),
     "m01s03i662": ("net_primary_productivity", "face"),
     "m01s04i142": (
         "tendency_of_atmosphere_water_vapor_content_due_to_pc2_checks",
@@ -206,6 +230,7 @@ STASH_TO_LFRIC = {
     "m01s04i202": ("surface_microphysical_snowfall_amount", "face"),
     "m01s04i203": ("surface_microphysical_rainfall_rate", "face"),
     "m01s04i204": ("surface_microphysical_snowfall_rate", "face"),
+    "m01s04i212": ("surface_microphysical_graupel_rate", "face"),
     "m01s05i161": ("temperature_increment_from_convection", "face"),
     "m01s05i162": ("water_vapour_increment_from_convection", "face"),
     "m01s05i163": ("cloud_liquid_water_increment_from_convection", "face"),
@@ -517,6 +542,7 @@ RAL3_LFRic_mods = {
     "m01s03i281": ("visibility_in_air", "face"),  # inc precipitation.
     "m01s03i332": ("toa_upward_longwave_flux", "face"),
     "m01s03i463": ("gust_wind_speed_at_10m", "face"),
+    "m01s04i111": ("maximum_radar_reflectivity_in_column", "face"),
     "m01s04i112": ("radar_reflectivity_at_1km_above_the_surface", "face"),
     "m01s09i203": ("low_type_cloud_area_fraction", "face"),
     "m01s09i204": ("medium_type_cloud_area_fraction", "face"),
@@ -524,6 +550,7 @@ RAL3_LFRic_mods = {
     "m01s09i210": ("cloud_base_altitude", "face"),
     "m01s09i218": ("cloud_fraction_below_1000feet_asl", "face"),
     "m01s09i231": ("combined_cloud_amount", "face"),
+    "m01s09i240": ("cloud_top_2p5_okta", "face"),
     "m01s15i229": ("potential_vorticity_at_pressure_levels", "face"),
     "m01s16i205": ("wet_bulb_potential_temperature_at_pressure_levels", "face"),
     "m01s21i100": ("total_lightning_flash_rate", "face"),
