@@ -56,7 +56,7 @@ def load_colorbar_map(user_colorbar_file: str | None = None) -> dict:
             with open(user_colorbar_file, "rt", encoding="UTF-8") as fp:
                 override_colorbar = json.load(fp)
         except FileNotFoundError:
-            logger.warning("Colorbar file does not exist. Using default values.")
+            logger.debug("Colorbar file does not exist. Using default values.")
 
     # Overwrite values with the user supplied colorbar definition.
     colorbar = combine_dicts(colorbar, override_colorbar)
