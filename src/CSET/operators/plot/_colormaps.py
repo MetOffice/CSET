@@ -227,10 +227,16 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
             )
 
     # Check for variable or relevant difference min/max from dictionary
-    min_key = "min_diff" if any(name.endswith("_difference") for name in varnames) else "min"
-    max_key = "max_diff" if any(name.endswith("_difference") for name in varnames) else "max"
+    min_key = (
+        "min_diff" if any(name.endswith("_difference") for name in varnames) else "min"
+    )
+    max_key = (
+        "max_diff" if any(name.endswith("_difference") for name in varnames) else "max"
+    )
     lev_key = (
-        "levels_diff" if any(name.endswith("_difference") for name in varnames) else "levels"
+        "levels_diff"
+        if any(name.endswith("_difference") for name in varnames)
+        else "levels"
     )
 
     # Check for availability of x-axis or y-axis user-specific overrides
