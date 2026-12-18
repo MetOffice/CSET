@@ -300,7 +300,9 @@ def scz(wind_gust):
     l1 = (trace + det) / 2
     l2 = (trace - det) / 2
 
-    ridge_strength = np.max(-l2, np.zeros(l2.shape()))
+    ridge_strength = -l2
+    ridge_strength[ridge_strength < 0.0] = 0.0
+
     ratio = np.abs(l1) / np.abs(l2) + 1e-10
 
     ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
