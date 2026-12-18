@@ -270,7 +270,7 @@ def scz(wind_gust, pressure):
     # Mask by points that are deepening only. The SCZ is expected to occur in developing cyclones.
     ug = normalize(wind_gust)
     dugdlat = differentiate(ug, "grid_latitude")
-    dugdlat = regrid_onto_cube(dugdlat, pressure, method="Linear")
+    dugdlat = regrid_onto_cube(dugdlat, dpdt_mask, method="Linear")
     ug_mask = apply_mask(dugdlat, dpdt_mask)
     # Comment out to check range of ug_mask - might be can filter > 1 then apply differentiation
     # or could filter after differentitation.
