@@ -268,16 +268,16 @@ def scz(wind_gust, pressure):
     dpdt = differentiate(pressure, "time")
     dpdt_mask = generate_mask(dpdt, "lt", 0.0)
     # Mask by points that are deepening only. The SCZ is expected to occur in developing cyclones.
-    ug = normalize(wind_gust)
-    dugdlat = differentiate(ug, "grid_latitude")
+    # ug = normalize(wind_gust)
+    dugdlat = differentiate(wind_gust, "grid_latitude")
     dugdlat = regrid_onto_cube(dugdlat, dpdt_mask, method="Linear")
+    dugdlat = normalize(dugdlat)
     ug_mask = apply_mask(dugdlat, dpdt_mask)
-    # Comment out to check range of ug_mask - might be can filter > 1 then apply differentiation
-    # or could filter after differentitation.
-    ug_mask2 = generate_mask(ug_mask, "eq", 0.0)
-    ug_mask2.rename("ug_mask")
-    scz = apply_mask(ug_mask, ug_mask2)
-    scz = normalize(scz)
+    # ug_mask2 = generate_mask(ug_mask, "gt", 0.0)
+    # Rename field to reduce name length and not lead to name length error.
+    # ug_mask2.rename("ug_mask")
+    # scz = apply_mask(ug_mask, ug_mask2)
+    scz = normalize(ug_mask)
     scz.rename("Shallow_Convective_Zone")
-    # scz = differentiate(scz, "time")
+    scz = differentiate(scz, "time")
     return scz
