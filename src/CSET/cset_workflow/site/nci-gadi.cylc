@@ -90,6 +90,13 @@
     {% endif %}
 {% endif %}
 
+    {% if GPM_OBS %}
+    [[fetch_gpm]]
+        [[[ environment ]]]
+            GPM_ARCHIVE_DIR = /g/data/dp9/da/verification/satellite/products/gpm/netcdf/imerg/NRTlate/%Y
+            GPM_PRODUCT = NRTlate
+    {% endif %}
+
     [[bake_recipes]]
         platform = gadi_pbs
         execution time limit = PT6H

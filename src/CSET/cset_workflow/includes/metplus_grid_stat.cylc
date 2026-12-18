@@ -7,6 +7,10 @@
             metplus_grid_stat_m{{model["id"]}} => \
             metplus_grid_stat_postproc_m{{model["id"]}} => \
             cycle_complete
+
+            {% if METPLUS_VERIFY_PRECIP and GPM_OBS %}
+            fetch_gpm => metplus_grid_stat_m{{model["id"]}}
+            {% endif %}
         {% endfor %}
     {% endmacro %}
 
