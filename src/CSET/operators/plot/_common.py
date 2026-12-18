@@ -230,7 +230,9 @@ def _setup_spatial_map(
 
         # Add coastlines and borderlines if cube contains x and y map coordinates.
         # Avoid adding lines for specific fixed ancillary spatial plots
-        if any(name in cube.name() for name in ("land_", "orography", "altitude")):
+        if any(
+            name in cube.name() for name in ("land_", "orography", "surface_altitude")
+        ):
             pass
         else:
             if cmap.name in ["viridis", "Greys"]:

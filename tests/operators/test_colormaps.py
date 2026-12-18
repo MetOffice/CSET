@@ -37,6 +37,9 @@ def test_load_colorbar_map():
         "min": 263,
         "ymax": "auto",
         "ymin": "auto",
+        "cmap_diff": "bwr",
+        "max_diff": 10,
+        "min_diff": -10,
     }
 
 
@@ -58,12 +61,9 @@ def test_load_colorbar_map_override(tmp_path):
         "min": 0,
         "ymax": "auto",
         "ymin": "auto",
-    }
-    # Check we can still see unchanged definitions.
-    assert colorbar["temperature_at_screen_level_difference"] == {
-        "cmap": "bwr",
-        "max": 10,
-        "min": -10,
+        "cmap_diff": "bwr",
+        "max_diff": 10,
+        "min_diff": -10,
     }
 
 
@@ -158,6 +158,15 @@ def test_colorbar_map_levels(cube, tmp_working_dir):
     assert norm is None
 
 
+def test_colorbar_map_levels_difference(cube, tmp_working_dir):
+    """Colorbar definition is found for cube with difference definition."""
+    cube.rename("temperature_at_screen_level_difference")
+    cmap, levels, norm = _colormaps.colorbar_map_levels(cube)
+    assert cmap == plt.get_cmap("bwr", 51)
+    assert (levels == np.linspace(-10, 10, 101)).all()
+    assert norm is None
+
+
 def test_colorbar_map_levels_xaxis(cube, tmp_working_dir):
     """Set levels for based on xmin, xmax."""
     cube = iris.cube.Cube(np.arange(10), long_name="zonal_wind_at_pressure_levels")
@@ -169,12 +178,10 @@ def test_colorbar_map_levels_xaxis(cube, tmp_working_dir):
 
 def test_colorbar_map_levels_xaxis_default(cube, tmp_working_dir):
     """Test for variable without xmin, xmax."""
-    cube = iris.cube.Cube(
-        np.arange(10), long_name="zonal_wind_at_pressure_levels_difference"
-    )
+    cube = iris.cube.Cube(np.arange(10), long_name="air_potential_temperature")
     cmap, levels, norm = _colormaps.colorbar_map_levels(cube, axis="x")
     assert cmap is None
-    assert levels == [-20, 20]
+    assert levels == [280, 350]
     assert norm is None
 
 
