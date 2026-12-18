@@ -37,7 +37,7 @@ Example to generate 3-layer full-domain spatial maps of ``temperature_at_screen_
                  --VARNAME_CONTOUR="air_pressure_at_mean_sea_level" \\
                  --MODEL_NAME="my_model_label" \\
                  --METHOD="SEQ" \\
-                 --SUBAREA_TYPE='None' --SUBAREA_EXTENT='None' --SUBAREA_NAME='None'
+                 --SUBAREA_TYPE='None' --SUBAREA_EXTENT='None' --SUBAREA_NAME=''
 
 Similar 2-layer (base, overlay) examples can be generated using recipe ``multi_overlay_spatial_plot_sequence.yaml`` for outputs with only ``VARNAME_BASE`` and ``VARNAME_OVER`` shown.
 
