@@ -275,7 +275,9 @@ def scz(wind_gust, pressure):
     # Comment out to check range of ug_mask - might be can filter > 1 then apply differentiation
     # or could filter after differentitation.
     ug_mask2 = generate_mask(ug_mask, "ne", 0.0)
+    ug_mask2.rename("ug_mask")
     scz = apply_mask(ug_mask, ug_mask2)
     scz = normalize(scz)
+    scz.rename("Shallow_Convective_Zone")
     # scz = differentiate(scz, "time")
     return scz
