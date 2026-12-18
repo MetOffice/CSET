@@ -176,9 +176,10 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
     for varname in varnames:
         # Get the colormap for this variable.
         try:
-            var_colorbar = colorbar[varname]
-            cmap = plt.get_cmap(colorbar[varname]["cmap"], 51)
-            varname_key = varname
+            varname_key = varname.removesuffix("_difference")
+            var_colorbar = colorbar[varname_key]
+            cmap_key = "cmap_diff" if varname.endswith("_difference") else "cmap"
+            cmap = plt.get_cmap(colorbar[varname_key][cmap_key], 51)
             break
         except KeyError:
             logger.debug("Cube name %s has no colorbar definition.", varname)
@@ -225,6 +226,19 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
                 pressure_level,
             )
 
+    # Check for variable or relevant difference min/max from dictionary
+    min_key = (
+        "min_diff" if any(name.endswith("_difference") for name in varnames) else "min"
+    )
+    max_key = (
+        "max_diff" if any(name.endswith("_difference") for name in varnames) else "max"
+    )
+    lev_key = (
+        "levels_diff"
+        if any(name.endswith("_difference") for name in varnames)
+        else "levels"
+    )
+
     # Check for availability of x-axis or y-axis user-specific overrides
     # for setting level bounds for line plot types and return just levels.
     # Line plots do not need a colormap, and just use the data range.
@@ -233,12 +247,12 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
             try:
                 vmin, vmax = var_colorbar["xmin"], var_colorbar["xmax"]
             except KeyError:
-                vmin, vmax = var_colorbar["min"], var_colorbar["max"]
+                vmin, vmax = var_colorbar[min_key], var_colorbar[max_key]
         if axis == "y":
             try:
                 vmin, vmax = var_colorbar["ymin"], var_colorbar["ymax"]
             except KeyError:
-                vmin, vmax = var_colorbar["min"], var_colorbar["max"]
+                vmin, vmax = var_colorbar[min_key], var_colorbar[max_key]
         # Check if user-specified auto-scaling for this variable
         if vmin == "auto" or vmax == "auto":
             levels = None
@@ -248,7 +262,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
     # Get and use the colorbar levels for this variable if spatial or histogram.
     else:
         try:
-            levels = var_colorbar["levels"]
+            levels = var_colorbar[lev_key]
             # Use discrete bins when levels are specified, rather
             # than a smooth range.
             norm = mpl.colors.BoundaryNorm(levels, ncolors=cmap.N)
@@ -256,7 +270,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
             logger.info("Using levels: %s", levels)
         except KeyError:
             # Get the range for this variable.
-            vmin, vmax = var_colorbar["min"], var_colorbar["max"]
+            vmin, vmax = var_colorbar[min_key], var_colorbar[max_key]
             logger.debug("Using min and max for %s colorbar.", varname)
             # Calculate levels from range.
             if vmin == "auto" or vmax == "auto":
@@ -268,10 +282,15 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
         # Overwrite cmap, levels and norm for specific variables that
         # require custom colorbar_map as these can not be defined in the
         # JSON file.
-        cmap, levels, norm = custom_colormap_precipitation(cube, cmap, levels, norm)
-        cmap, levels, norm = custom_colourmap_nimrod_weights(cube, cmap, levels, norm)
-        cmap, levels, norm = custom_colormap_visibility_in_air(cube, cmap, levels, norm)
-        cmap, levels, norm = custom_colormap_celsius(cube, cmap, levels, norm)
+        if not any(name.endswith("_difference") for name in varnames):
+            cmap, levels, norm = custom_colormap_precipitation(cube, cmap, levels, norm)
+            cmap, levels, norm = custom_colourmap_nimrod_weights(
+                cube, cmap, levels, norm
+            )
+            cmap, levels, norm = custom_colormap_visibility_in_air(
+                cube, cmap, levels, norm
+            )
+            cmap, levels, norm = custom_colormap_celsius(cube, cmap, levels, norm)
         return cmap, levels, norm
 
 

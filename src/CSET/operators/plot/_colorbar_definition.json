@@ -37,108 +37,88 @@
     "max": 104000,
     "min": 94000,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "air_pressure_at_mean_sea_level_difference": {
-    "cmap": "bwr",
-    "max": 1000,
-    "min": -1000
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 1000,
+    "min_diff": -1000
   },
   "area_cloud_fraction": {
     "cmap": "viridis",
     "max": 1,
-    "min": 0
-  },
-  "area_cloud_fraction_difference": {
-    "cmap": "viridis",
-    "max": -1,
-    "min": 1
+    "min": 0,
+    "cmap_diff": "viridis",
+    "max_diff": -1,
+    "min_diff": 1
   },
   "atmosphere_boundary_layer_thickness": {
     "cmap": "terrain",
     "max": 5000,
     "min": 0,
     "ymax": 2000,
-    "ymin": 0
-  },
-  "atmosphere_boundary_layer_thickness_difference": {
-    "cmap": "PRGn",
-    "max": 1000.0,
-    "min": -1000.0
+    "ymin": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1000.0,
+    "min_diff": -1000.0
   },
   "atmosphere_mass_content_of_cloud_ice": {
     "cmap": "Blues",
     "max": 5,
-    "min": 0.0
-  },
-  "atmosphere_mass_content_of_cloud_ice_difference": {
-    "cmap": "bwr",
-    "max": 5,
-    "min": -5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 5,
+    "min_diff": -5
   },
   "atmosphere_mass_content_of_cloud_liquid_water": {
     "cmap": "Blues",
     "max": 5,
     "min": 0.0,
     "ymax": 1.0,
-    "ymin": 0.0
-  },
-  "atmosphere_mass_content_of_cloud_liquid_water_difference": {
-    "cmap": "bwr",
-    "max": 5,
-    "min": -5
+    "ymin": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 5,
+    "min_diff": -5
   },
   "atmosphere_mass_content_of_water_vapor": {
     "cmap": "Blues",
     "max": 50,
-    "min": 0
-  },
-  "atmosphere_mass_content_of_water_vapor_difference": {
-    "cmap": "bwr",
-    "max": 50,
-    "min": -50
+    "min": 0,
+    "cmap_diff": "bwr",
+    "max_diff": 50,
+    "min_diff": -50
   },
   "atmosphere_mass_of_air_per_unit_area": {
     "cmap": "Greys",
     "max": 10560,
     "min": 9200,
     "ymax": 10200,
-    "ymin": 10000
-  },
-  "atmosphere_mass_of_air_per_unit_area_difference": {
-    "cmap": "bwr",
-    "max": 500,
-    "min": -500
+    "ymin": 10000,
+    "cmap_diff": "bwr",
+    "max_diff": 500,
+    "min_diff": -500
   },
   "bare_soil_momentum_roughness_length": {
     "cmap": "viridis",
     "max": 0.005,
-    "min": 0.0
-  },
-  "bare_soil_momentum_roughness_length_difference": {
-    "cmap": "bwr",
-    "max": 0.0005,
-    "min": -0.0005
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.0005,
+    "min_diff": -0.0005
   },
   "canopy_height": {
     "cmap": "YlOrRd",
     "max": 30.0,
-    "min": 0.0
-  },
-  "canopy_height_difference": {
-    "cmap": "bwr",
-    "max": 10.0,
-    "min": -10.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 10.0,
+    "min_diff": -10.0
   },
   "ceilometer_filtered_combined_cloud_amount_maximum_random_overlap": {
     "cmap": "viridis",
     "max": 1,
-    "min": 0
-  },
-  "ceilometer_filtered_combined_cloud_amount_maximum_random_overlap_difference": {
-    "cmap": "PRGn",
-    "max": 1,
-    "min": -1
+    "min": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "charnock_coefficient_for_surface_roughness_length_for_momentum_in_air": {
     "cmap": "RdYlBu_r",
@@ -148,32 +128,26 @@
   "clapp_hornberger_b_coefficient": {
     "cmap": "managua_r",
     "max": 12.0,
-    "min": 0.0
-  },
-  "clapp_hornberger_b_coefficient_difference": {
-    "cmap": "bwr",
-    "max": 8.0,
-    "min": -8.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 8.0,
+    "min_diff": -8.0
   },
   "cloud_area_fraction": {
     "cmap": "viridis",
     "max": 1,
-    "min": 0
-  },
-  "cloud_area_fraction_difference": {
-    "cmap": "PRGn",
-    "max": 1,
-    "min": -1
+    "min": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "cloud_base_altitude": {
     "cmap": "terrain",
     "max": 25,
-    "min": 0
-  },
-  "cloud_base_altitude_difference": {
-    "cmap": "PRGn",
-    "max": 20.0,
-    "min": -20.0
+    "min": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 20.0,
+    "min_diff": -20.0
   },
   "cloud_ice_mixing_ratio": {
     "cmap": "GnBu",
@@ -193,12 +167,10 @@
   "combined_cloud_amount_maximum_random_overlap": {
     "cmap": "viridis",
     "max": 1,
-    "min": 0
-  },
-  "combined_cloud_amount_maximum_random_overlap_difference": {
-    "cmap": "PRGn",
-    "max": 1,
-    "min": -1
+    "min": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "depth": {
     "cmap": "ocean_r",
@@ -210,12 +182,10 @@
     "max": 315,
     "min": 263,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "dew_point_temperature_at_screen_level_difference": {
-    "cmap": "bwr",
-    "max": 10,
-    "min": -10
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 10,
+    "min_diff": -10
   },
   "eastward current_northward current_magnitude": {
     "cmap": "GnBu_r",
@@ -252,12 +222,10 @@
     "max": 25.0,
     "min": -25.0,
     "ymax": 8.0,
-    "ymin": -8.0
-  },
-  "eastward_wind_at_10m_difference": {
-    "cmap": "bwr",
-    "max": 5,
-    "min": -5
+    "ymin": -8.0,
+    "cmap_diff": "bwr",
+    "max_diff": 5,
+    "min_diff": -5
   },
   "eastward_wind_northward_wind_magnitude": {
     "cmap": "YlOrRd",
@@ -323,22 +291,18 @@
     "max": 1,
     "min": 0,
     "ymax": 0.5,
-    "ymin": 0.0
-  },
-  "fog_fraction_at_screen_level_difference": {
-    "cmap": "PRGn",
-    "max": 1,
-    "min": -1
+    "ymin": 0.0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "fractions_of_surface_types": {
     "cmap": "managua_r",
     "max": 1.0,
-    "min": 0.0
-  },
-  "fractions_of_surface_types_difference": {
-    "cmap": "PRGn",
-    "max": 0.5,
-    "min": -0.5
+    "min": 0.0,
+    "cmap_diff": "PRGn",
+    "max_diff": 0.5,
+    "min_diff": -0.5
   },
   "geopotential_height_at_pressure_levels": {
     "cmap": "bwr",
@@ -371,102 +335,84 @@
       }
     },
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "geopotential_height_at_pressure_levels_difference": {
-    "cmap": "bwr",
-    "max": 60,
-    "min": -60
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 60,
+    "min_diff": -60
   },
   "grid_surface_snow_amount": {
     "cmap": "cool",
     "max": 1,
     "min": 0,
     "ymax": 0.1,
-    "ymin": 0.0
-  },
-  "grid_surface_snow_amount_difference": {
-    "cmap": "BrBG",
-    "max": 1,
-    "min": -1
+    "ymin": 0.0,
+    "cmap_diff": "BrBG",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "grid_surface_temperature": {
     "cmap": "RdYlBu_r",
     "max": 323,
     "min": 263,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "grid_surface_temperature_difference": {
-    "cmap": "bwr",
-    "max": -10,
-    "min": 10
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": -10,
+    "min_diff": 10
   },
   "grid_surface_upward_latent_heat_flux": {
     "cmap": "RdBu_r",
     "max": 500,
     "min": -500,
     "ymax": 250,
-    "ymin": -50
-  },
-  "grid_surface_upward_latent_heat_flux_difference": {
-    "cmap": "PuOr_r",
-    "max": 80,
-    "min": -80
+    "ymin": -50,
+    "cmap_diff": "PuOr_r",
+    "max_diff": 80,
+    "min_diff": -80
   },
   "grid_surface_upward_sensible_heat_flux": {
     "cmap": "bwr",
     "max": 250.0,
     "min": -250.0,
     "ymax": 250.0,
-    "ymin": -50.0
-  },
-  "grid_surface_upward_sensible_heat_flux_difference": {
-    "cmap": "PuOr",
-    "max": 80.0,
-    "min": -80.0
+    "ymin": -50.0,
+    "cmap_diff": "PuOr",
+    "max_diff": 80.0,
+    "min_diff": -80.0
   },
   "gust_wind_speed_at_10m": {
     "cmap": "jet",
     "max": 40.0,
     "min": 0.0,
     "ymax": "auto",
-    "ymin": 0.0
-  },
-  "gust_wind_speed_at_10m_difference": {
-    "cmap": "bwr",
-    "max": 5.0,
-    "min": -5.0
+    "ymin": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 5.0,
+    "min_diff": -5.0
   },
   "half_peak_to_trough_height_orography": {
     "cmap": "terrain",
     "max": "auto",
-    "min": 0.0
-  },
-  "half_peak_to_trough_height_orography_difference": {
-    "cmap": "PuOr",
-    "max": 150.0,
-    "min": -150.0
+    "min": 0.0,
+    "cmap_diff": "PuOr",
+    "max_diff": 150.0,
+    "min_diff": -150.0
   },
   "high_type_cloud_area_fraction": {
     "cmap": "viridis",
     "max": 1,
-    "min": 0
-  },
-  "high_type_cloud_area_fraction_difference": {
-    "cmap": "PRGn",
-    "max": 1,
-    "min": -1
+    "min": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "land_area_fraction": {
     "cmap": "ocean_r",
     "max": 1,
-    "min": 0
-  },
-  "land_area_fraction_difference": {
-    "cmap": "bwr",
-    "max": 1,
-    "min": -1
+    "min": 0,
+    "cmap_diff": "bwr",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "land_binary_mask": {
     "cmap": "ocean_r",
@@ -476,132 +422,106 @@
       1
     ],
     "max": 1,
-    "min": 0
-  },
-  "land_binary_mask_difference": {
-    "cmap": "bwr",
-    "max": 1.0,
-    "min": -1.0
+    "min": 0,
+    "cmap_diff": "bwr",
+    "max_diff": 1.0,
+    "min_diff": -1.0
   },
   "leaf_area_index": {
     "cmap": "YlGn",
     "max": 10.0,
-    "min": 0.0
-  },
-  "leaf_area_index_difference": {
-    "cmap": "bwr",
-    "max": 5.0,
-    "min": -5.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 5.0,
+    "min_diff": -5.0
   },
   "low_type_cloud_area_fraction": {
     "cmap": "viridis",
     "max": 1,
-    "min": 0
-  },
-  "low_type_cloud_area_fraction_difference": {
-    "cmap": "PRGn",
-    "max": 1,
-    "min": -1
+    "min": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "mass_content_of_water_in_soil_layer": {
     "cmap": "ocean_r",
     "max": 500,
-    "min": -10
-  },
-  "mass_content_of_water_in_soil_layer_difference": {
-    "cmap": "ocean_r",
-    "max": 10,
-    "min": -10
+    "min": -10,
+    "cmap_diff": "ocean_r",
+    "max_diff": 10,
+    "min_diff": -10
   },
   "mass_fraction_of_soil_particles_in_ukmo_division1": {
     "cmap": "viridis",
     "max": 0.2,
-    "min": 0.0
-  },
-  "mass_fraction_of_soil_particles_in_ukmo_division1_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "mass_fraction_of_soil_particles_in_ukmo_division2": {
     "cmap": "viridis",
     "max": 0.2,
-    "min": 0.0
-  },
-  "mass_fraction_of_soil_particles_in_ukmo_division2_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "mass_fraction_of_soil_particles_in_ukmo_division3": {
     "cmap": "viridis",
     "max": 0.2,
-    "min": 0.0
-  },
-  "mass_fraction_of_soil_particles_in_ukmo_division3_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "mass_fraction_of_soil_particles_in_ukmo_division4": {
     "cmap": "viridis",
     "max": 0.2,
-    "min": 0.0
-  },
-  "mass_fraction_of_soil_particles_in_ukmo_division4_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "mass_fraction_of_soil_particles_in_ukmo_division5": {
     "cmap": "viridis",
     "max": 0.2,
-    "min": 0.0
-  },
-  "mass_fraction_of_soil_particles_in_ukmo_division5_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "mass_fraction_of_soil_particles_in_ukmo_division6": {
     "cmap": "viridis",
     "max": 0.2,
-    "min": 0.0
-  },
-  "mass_fraction_of_soil_particles_in_ukmo_division6_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "maximum_combined_cloud_amount_below_111m_asl": {
     "cmap": "viridis",
     "max": 1.0,
-    "min": 0.0
-  },
-  "maximum_combined_cloud_amount_below_111m_asl_difference": {
-    "cmap": "PRGn",
-    "max": 1.0,
-    "min": -1.0
+    "min": 0.0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1.0,
+    "min_diff": -1.0
   },
   "mean_topographic_index": {
     "cmap": "viridis",
     "max": 12.0,
-    "min": 0.0
-  },
-  "mean_topographic_index_difference": {
-    "cmap": "bwr",
-    "max": 2.0,
-    "min": -2.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 2.0,
+    "min_diff": -2.0
   },
   "medium_type_cloud_area_fraction": {
     "cmap": "viridis",
     "max": 1,
-    "min": 0
-  },
-  "medium_type_cloud_area_fraction_difference": {
-    "cmap": "PRGn",
-    "max": 1,
-    "min": -1
+    "min": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "meridional_wind_at_pressure_levels": {
     "cmap": "RdBu_r",
@@ -682,12 +602,10 @@
       }
     },
     "xmax": 20,
-    "xmin": -20
-  },
-  "meridional_wind_at_pressure_levels_difference": {
-    "cmap": "bwr",
-    "max": 20,
-    "min": -20
+    "xmin": -20,
+    "cmap_diff": "bwr",
+    "max_diff": 20,
+    "min_diff": -20
   },
   "northward friction velocity": {
     "cmap": "RdYlBu_r",
@@ -719,12 +637,10 @@
     "max": 25.0,
     "min": -25.0,
     "ymax": 8.0,
-    "ymin": -8.0
-  },
-  "northward_wind_at_10m_difference": {
-    "cmap": "bwr",
-    "max": 5.0,
-    "min": -5.0
+    "ymin": -8.0,
+    "cmap_diff": "bwr",
+    "max_diff": 5.0,
+    "min_diff": -5.0
   },
   "northward_wind_at_cell_centres": {
     "cmap": "RdBu_r",
@@ -736,114 +652,92 @@
     "max": 5,
     "min": 1,
     "ymax": 0.5,
-    "ymin": 0
-  },
-  "number_of_lightning_flashes_in_column_difference": {
-    "cmap": "RdGy_r",
-    "max": 5,
-    "min": -5
+    "ymin": 0,
+    "cmap_diff": "RdGy_r",
+    "max_diff": 5,
+    "min_diff": -5
   },
   "ocean_near_surface_chlorophyll": {
     "cmap": "viridis",
     "max": 1.5e-06,
-    "min": 0.0
-  },
-  "ocean_near_surface_chlorophyll_difference": {
-    "cmap": "bwr",
-    "max": 1e-06,
-    "min": -1e-06
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 1e-06,
+    "min_diff": -1e-06
   },
   "orographic_gradient_x_component": {
     "cmap": "seismic",
     "max": 0.25,
-    "min": -0.25
-  },
-  "orographic_gradient_x_component_difference": {
-    "cmap": "bwr",
-    "max": 0.25,
-    "min": -0.25
+    "min": -0.25,
+    "cmap_diff": "bwr",
+    "max_diff": 0.25,
+    "min_diff": -0.25
   },
   "orographic_gradient_xx_component": {
     "cmap": "hot_r",
     "max": 0.0025,
-    "min": 0.0
-  },
-  "orographic_gradient_xx_component_difference": {
-    "cmap": "bwr",
-    "max": 0.0025,
-    "min": -0.0025
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.0025,
+    "min_diff": -0.0025
   },
   "orographic_gradient_xy_component": {
     "cmap": "seismic",
     "max": 0.0025,
-    "min": -0.0025
-  },
-  "orographic_gradient_xy_component_difference": {
-    "cmap": "bwr",
-    "max": 0.0025,
-    "min": -0.0025
+    "min": -0.0025,
+    "cmap_diff": "bwr",
+    "max_diff": 0.0025,
+    "min_diff": -0.0025
   },
   "orographic_gradient_y_component": {
     "cmap": "seismic",
     "max": 0.25,
-    "min": -0.25
-  },
-  "orographic_gradient_y_component_difference": {
-    "cmap": "bwr",
-    "max": 0.25,
-    "min": -0.25
+    "min": -0.25,
+    "cmap_diff": "bwr",
+    "max_diff": 0.25,
+    "min_diff": -0.25
   },
   "orographic_gradient_yy_component": {
     "cmap": "hot_r",
     "max": 0.0025,
-    "min": 0.0
-  },
-  "orographic_gradient_yy_component_difference": {
-    "cmap": "bwr",
-    "max": 0.0025,
-    "min": -0.0025
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.0025,
+    "min_diff": -0.0025
   },
   "orographic_subgrid_anisotropy": {
     "cmap": "seismic",
     "max": 1.5,
-    "min": -1.5
-  },
-  "orographic_subgrid_anisotropy_difference": {
-    "cmap": "bwr",
-    "max": 1.5,
-    "min": -1.5
+    "min": -1.5,
+    "cmap_diff": "bwr",
+    "max_diff": 1.5,
+    "min_diff": -1.5
   },
   "orographic_subgrid_orientation": {
     "cmap": "Greys",
     "max": 0.1,
-    "min": 0.0
-  },
-  "orographic_subgrid_orientation_difference": {
-    "cmap": "bwr",
-    "max": 1.5,
-    "min": -1.5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 1.5,
+    "min_diff": -1.5
   },
   "orographic_subgrid_slope": {
     "cmap": "hot",
     "max": 1.0,
-    "min": 0.0
-  },
-  "orographic_subgrid_slope_difference": {
-    "cmap": "bwr",
-    "max": 1.5,
-    "min": -1.5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 1.5,
+    "min_diff": -1.5
   },
   "potential_vorticity_at_pressure_levels": {
     "cmap": "RdBu_r",
     "max": 1.8e-05,
     "min": -1.8e-05,
     "ymax": 5e-06,
-    "ymin": -5e-06
-  },
-  "potential_vorticity_at_pressure_levels_difference": {
-    "cmap": "bwr",
-    "max": 1e-05,
-    "min": -1e-05
+    "ymin": -5e-06,
+    "cmap_diff": "bwr",
+    "max_diff": 1e-05,
+    "min_diff": -1e-05
   },
   "precipitation_flux": {
     "cmap": "cividis",
@@ -868,32 +762,26 @@
   "radar_reflectivity_at_1km_above_the_surface": {
     "cmap": "cubehelix_r",
     "max": 70.0,
-    "min": -35.0
-  },
-  "radar_reflectivity_at_1km_above_the_surface_difference": {
-    "cmap": "BrBG",
-    "max": 100.0,
-    "min": -100.0
+    "min": -35.0,
+    "cmap_diff": "BrBG",
+    "max_diff": 100.0,
+    "min_diff": -100.0
   },
   "relative_humidity_at_screen_level": {
     "cmap": "Blues",
     "max": 110,
-    "min": 0
-  },
-  "relative_humidity_at_screen_level_difference": {
-    "cmap": "BrBG",
-    "max": 30,
-    "min": -30
+    "min": 0,
+    "cmap_diff": "BrBG",
+    "max_diff": 30,
+    "min_diff": -30
   },
   "relative_humidity_wrt_ice_at_pressure_levels": {
     "cmap": "Blues",
     "max": 110,
-    "min": 0
-  },
-  "relative_humidity_wrt_ice_at_pressure_levels_difference": {
-    "cmap": "BrBG",
-    "max": 50,
-    "min": -50
+    "min": 0,
+    "cmap_diff": "BrBG",
+    "max_diff": 50,
+    "min_diff": -50
   },
   "sea_surface_height_above_mean_sea_level": {
     "cmap": "RdBu_r",
@@ -933,124 +821,100 @@
   "silhouette_orographic_roughness": {
     "cmap": "hot_r",
     "max": 0.05,
-    "min": 0.0
-  },
-  "silhouette_orographic_roughness_difference": {
-    "cmap": "bwr",
-    "max": 0.05,
-    "min": -0.05
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.05,
+    "min_diff": -0.05
   },
   "soil_albedo": {
     "cmap": "managua_r",
     "max": 0.5,
-    "min": 0.0
-  },
-  "soil_albedo_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "soil_bulk_density": {
     "cmap": "cividis_r",
     "max": 1600.0,
-    "min": 0.0
-  },
-  "soil_bulk_density_difference": {
-    "cmap": "bwr",
-    "max": 1000.0,
-    "min": -1000.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 1000.0,
+    "min_diff": -1000.0
   },
   "soil_carbon_content": {
     "cmap": "managua_r",
     "max": 35.0,
-    "min": 0.0
-  },
-  "soil_carbon_content_difference": {
-    "cmap": "bwr",
-    "max": 15.0,
-    "min": -15.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 15.0,
+    "min_diff": -15.0
   },
   "soil_hydraulic_conductivity_at_saturation": {
     "cmap": "nipy_spectral_r",
     "max": 0.025,
-    "min": 0.0
-  },
-  "soil_hydraulic_conductivity_at_saturation_difference": {
-    "cmap": "bwr",
-    "max": 0.0025,
-    "min": -0.0025
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.0025,
+    "min_diff": -0.0025
   },
   "soil_porosity": {
     "cmap": "nipy_spectral_r",
     "max": 0.5,
-    "min": 0.0
-  },
-  "soil_porosity_difference": {
-    "cmap": "bwr",
-    "max": 0.05,
-    "min": -0.05
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.05,
+    "min_diff": -0.05
   },
   "soil_suction_at_saturation": {
     "cmap": "nipy_spectral_r",
     "max": 0.5,
-    "min": 0.0
-  },
-  "soil_suction_at_saturation_difference": {
-    "cmap": "bwr",
-    "max": 0.5,
-    "min": -0.5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.5,
+    "min_diff": -0.5
   },
   "soil_temperature": {
     "cmap": "RdYlBu_r",
     "max": 323,
     "min": 263,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "soil_temperature_difference": {
-    "cmap": "bwr",
-    "max": 0.5,
-    "min": -0.5
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 0.5,
+    "min_diff": -0.5
   },
   "soil_thermal_capacity": {
     "cmap": "nipy_spectral_r",
     "max": 1500000.0,
-    "min": 1000000.0
-  },
-  "soil_thermal_capacity_difference": {
-    "cmap": "bwr",
-    "max": 100000.0,
-    "min": -100000.0
+    "min": 1000000.0,
+    "cmap_diff": "bwr",
+    "max_diff": 100000.0,
+    "min_diff": -100000.0
   },
   "soil_thermal_conductivity": {
     "cmap": "nipy_spectral_r",
     "max": 0.5,
-    "min": 0.0
-  },
-  "soil_thermal_conductivity_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "standard_deviation_orography": {
     "cmap": "pink_r",
     "max": 35.0,
-    "min": 0.0
-  },
-  "standard_deviation_orography_difference": {
-    "cmap": "bwr",
-    "max": 5.0,
-    "min": -5.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 5.0,
+    "min_diff": -5.0
   },
   "standard_deviation_topographic_index": {
     "cmap": "viridis",
     "max": 6.0,
-    "min": 0.0
-  },
-  "standard_deviation_topographic_index_difference": {
-    "cmap": "bwr",
-    "max": 2.0,
-    "min": -2.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 2.0,
+    "min_diff": -2.0
   },
   "structural_similarity": {
     "cmap": "afmhot",
@@ -1062,74 +926,60 @@
     "max": 104000,
     "min": 94000,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "surface_air_pressure_difference": {
-    "cmap": "bwr",
-    "max": 1000,
-    "min": -1000
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 1000,
+    "min_diff": -1000
   },
   "surface_altitude": {
     "cmap": "terrain",
     "max": "auto",
-    "min": 0
-  },
-  "surface_altitude_difference": {
-    "cmap": "PuOr",
-    "max": 25.0,
-    "min": -25.0
+    "min": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 25.0,
+    "min_diff": -25.0
   },
   "surface_diffuse_albedo_assuming_no_snow": {
     "cmap": "viridis",
     "max": 0.4,
-    "min": 0.0
-  },
-  "surface_diffuse_albedo_assuming_no_snow_difference": {
-    "cmap": "bwr",
-    "max": 0.2,
-    "min": -0.2
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.2,
+    "min_diff": -0.2
   },
   "surface_diffuse_albedo_of_near_infra_red_radiation_assuming_no_snow": {
     "cmap": "viridis",
     "max": 0.4,
-    "min": 0.0
-  },
-  "surface_diffuse_albedo_of_near_infra_red_radiation_assuming_no_snow_difference": {
-    "cmap": "bwr",
-    "max": 0.2,
-    "min": -0.2
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.2,
+    "min_diff": -0.2
   },
   "surface_diffuse_albedo_of_photosynthetically_active_radiation_assuming_no_snow": {
     "cmap": "viridis",
     "max": 0.1,
-    "min": 0.0
-  },
-  "surface_diffuse_albedo_of_photosynthetically_active_radiation_assuming_no_snow_difference": {
-    "cmap": "bwr",
-    "max": 0.1,
-    "min": -0.1
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.1,
+    "min_diff": -0.1
   },
   "surface_direct_shortwave_flux_radiative_timestep": {
     "cmap": "Greys",
     "max": 1400,
     "min": 0,
     "ymax": 800,
-    "ymin": 0
-  },
-  "surface_direct_shortwave_flux_radiative_timestep_difference": {
-    "cmap": "PuOr",
-    "max": 1400,
-    "min": -1400
+    "ymin": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 1400,
+    "min_diff": -1400
   },
   "surface_downward_clear_longwave_flux_radiative_timestep": {
     "cmap": "Greys_r",
     "max": 500,
-    "min": 0
-  },
-  "surface_downward_clear_longwave_flux_radiative_timestep_difference": {
-    "cmap": "PuOr",
-    "max": 500,
-    "min": -500
+    "min": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 500,
+    "min_diff": -500
   },
   "surface_downward_eastward_stress": {
     "cmap": "RdBu_r",
@@ -1139,12 +989,10 @@
   "surface_downward_longwave_flux": {
     "cmap": "Greys_r",
     "max": 500,
-    "min": 0
-  },
-  "surface_downward_longwave_flux_difference": {
-    "cmap": "PuOr",
-    "max": 500,
-    "min": -500
+    "min": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 500,
+    "min_diff": -500
   },
   "surface_downward_northward_stress": {
     "cmap": "RdBu_r",
@@ -1156,24 +1004,20 @@
     "max": 1400,
     "min": 0,
     "ymax": 800,
-    "ymin": 0
-  },
-  "surface_downward_shortwave_flux_difference": {
-    "cmap": "PuOr",
-    "max": 1400,
-    "min": -1400
+    "ymin": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 1400,
+    "min_diff": -1400
   },
   "surface_microphysical_rainfall_amount": {
     "cmap": "cividis",
     "max": 256,
     "min": 0,
     "ymax": 1.0,
-    "ymin": 0.0
-  },
-  "surface_microphysical_rainfall_amount_difference": {
-    "cmap": "BrBG",
-    "max": 16.0,
-    "min": -16.0
+    "ymin": 0.0,
+    "cmap_diff": "BrBG",
+    "max_diff": 16.0,
+    "min_diff": -16.0
   },
   "surface_microphysical_rainfall_rate": {
     "cmap": "cividis",
@@ -1193,24 +1037,20 @@
       256
     ],
     "ymax": 1.0,
-    "ymin": 0.0
-  },
-  "surface_microphysical_rainfall_rate_difference": {
-    "cmap": "BrBG",
-    "max": 32.0,
-    "min": -32.0
+    "ymin": 0.0,
+    "cmap_diff": "BrBG",
+    "max_diff": 32.0,
+    "min_diff": -32.0
   },
   "surface_microphysical_snowfall_amount": {
     "cmap": "cividis",
     "max": 256,
     "min": 0,
     "ymax": 1.0,
-    "ymin": 0.0
-  },
-  "surface_microphysical_snowfall_amount_difference": {
-    "cmap": "BrBG",
-    "max": 4.0,
-    "min": -4.0
+    "ymin": 0.0,
+    "cmap_diff": "BrBG",
+    "max_diff": 4.0,
+    "min_diff": -4.0
   },
   "surface_microphysical_snowfall_rate": {
     "cmap": "cool",
@@ -1230,48 +1070,40 @@
       256
     ],
     "ymax": 1.0,
-    "ymin": 0.0
-  },
-  "surface_microphysical_snowfall_rate_difference": {
-    "cmap": "BrBG",
-    "max": 8.0,
-    "min": -8.0
+    "ymin": 0.0,
+    "cmap_diff": "BrBG",
+    "max_diff": 8.0,
+    "min_diff": -8.0
   },
   "surface_net_longwave_flux_radiative_timestep": {
     "cmap": "bwr",
     "max": 250,
     "min": -250,
     "ymax": 0,
-    "ymin": -150
-  },
-  "surface_net_longwave_flux_radiative_timestep_difference": {
-    "cmap": "PuOr",
-    "max": 80,
-    "min": -80
+    "ymin": -150,
+    "cmap_diff": "PuOr",
+    "max_diff": 80,
+    "min_diff": -80
   },
   "surface_net_shortwave_flux": {
     "cmap": "bwr",
     "max": 1400,
     "min": -1400,
     "ymax": 850,
-    "ymin": 0
-  },
-  "surface_net_shortwave_flux_difference": {
-    "cmap": "PuOr",
-    "max": 80,
-    "min": -80
+    "ymin": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 80,
+    "min_diff": -80
   },
   "surface_net_shortwave_flux_radiative_timestep": {
     "cmap": "bwr",
     "max": 1400,
     "min": -1400,
     "ymax": 850,
-    "ymin": 0
-  },
-  "surface_net_shortwave_flux_radiative_timestep_difference": {
-    "cmap": "PuOr",
-    "max": 80,
-    "min": -80
+    "ymin": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 80,
+    "min_diff": -80
   },
   "temperature_at_pressure_levels": {
     "cmap": "RdYlBu_r",
@@ -1336,128 +1168,104 @@
       }
     },
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "temperature_at_pressure_levels_difference": {
-    "cmap": "bwr",
-    "max": 10,
-    "min": -10
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 10,
+    "min_diff": -10
   },
   "temperature_at_screen_level": {
     "cmap": "RdYlBu_r",
     "max": 323,
     "min": 263,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "temperature_at_screen_level_difference": {
-    "cmap": "bwr",
-    "max": 10,
-    "min": -10
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 10,
+    "min_diff": -10
   },
   "toa_direct_shortwave_flux": {
     "cmap": "Greys",
     "max": 1400.0,
-    "min": 0.0
-  },
-  "toa_direct_shortwave_flux_difference": {
-    "cmap": "PuOr",
-    "max": 2.0,
-    "min": -2.0
+    "min": 0.0,
+    "cmap_diff": "PuOr",
+    "max_diff": 2.0,
+    "min_diff": -2.0
   },
   "toa_upward_clear_shortwave_flux_radiative_timestep": {
     "cmap": "Greys",
     "max": 500.0,
-    "min": 0.0
-  },
-  "toa_upward_clear_shortwave_flux_radiative_timestep_difference": {
-    "cmap": "PuOr",
-    "max": 100,
-    "min": -100
+    "min": 0.0,
+    "cmap_diff": "PuOr",
+    "max_diff": 100,
+    "min_diff": -100
   },
   "toa_upward_longwave_flux_radiative_timestep": {
     "cmap": "Greys",
     "max": 350.0,
     "min": 0.0,
     "ymax": 350.0,
-    "ymin": 150.0
-  },
-  "toa_upward_longwave_flux_radiative_timestep_difference": {
-    "cmap": "PuOr",
-    "max": 100.0,
-    "min": -100.0
+    "ymin": 150.0,
+    "cmap_diff": "PuOr",
+    "max_diff": 100.0,
+    "min_diff": -100.0
   },
   "toa_upward_shortwave_flux": {
     "cmap": "Greys",
     "max": 500.0,
-    "min": 0.0
-  },
-  "toa_upward_shortwave_flux_difference": {
-    "cmap": "PuOr",
-    "max": 100,
-    "min": -100
+    "min": 0.0,
+    "cmap_diff": "PuOr",
+    "max_diff": 100,
+    "min_diff": -100
   },
   "toa_upward_shortwave_flux_radiative_timestep": {
     "cmap": "Greys",
     "max": 500.0,
-    "min": 0.0
-  },
-  "toa_upward_shortwave_flux_radiative_timestep_difference": {
-    "cmap": "PuOr",
-    "max": 100,
-    "min": -100
+    "min": 0.0,
+    "cmap_diff": "PuOr",
+    "max_diff": 100,
+    "min_diff": -100
   },
   "turbulent_mixing_height": {
     "cmap": "terrain",
     "max": 5000,
     "min": 0,
     "ymax": 2000,
-    "ymin": 0
-  },
-  "turbulent_mixing_height_difference": {
-    "cmap": "PRGn",
-    "max": 5000,
-    "min": -5000
+    "ymin": 0,
+    "cmap_diff": "PRGn",
+    "max_diff": 5000,
+    "min_diff": -5000
   },
   "unfiltered_orography": {
     "cmap": "terrain",
     "max": "auto",
-    "min": 0
-  },
-  "unfiltered_orography_difference": {
-    "cmap": "PuOr",
-    "max": 25.0,
-    "min": -25.0
+    "min": 0,
+    "cmap_diff": "PuOr",
+    "max_diff": 25.0,
+    "min_diff": -25.0
   },
   "urban_building_height": {
     "cmap": "gist_earth_r",
     "max": 10.0,
-    "min": 0.0
-  },
-  "urban_building_height_difference": {
-    "cmap": "bwr",
-    "max": 10.0,
-    "min": -10.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 10.0,
+    "min_diff": -10.0
   },
   "urban_height_to_width_ratio": {
     "cmap": "managua_r",
     "max": 0.5,
-    "min": 0.0
-  },
-  "urban_height_to_width_ratio_difference": {
-    "cmap": "bwr",
-    "max": 0.5,
-    "min": -0.5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.5,
+    "min_diff": -0.5
   },
   "urban_width_ratio": {
     "cmap": "managua_r",
     "max": 1.0,
-    "min": 0.0
-  },
-  "urban_width_ratio_difference": {
-    "cmap": "bwr",
-    "max": 0.5,
-    "min": -0.5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.5,
+    "min_diff": -0.5
   },
   "vapour_specific_humidity_at_pressure_levels_for_climate_averaging": {
     "cmap": "Blues",
@@ -1522,12 +1330,10 @@
     "xmax": 0.015,
     "xmin": 0.0,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "vapour_specific_humidity_at_pressure_levels_for_climate_averaging_difference": {
-    "cmap": "BrBG",
-    "max": 0.001,
-    "min": -0.001
+    "ymin": "auto",
+    "cmap_diff": "BrBG",
+    "max_diff": 0.001,
+    "min_diff": -0.001
   },
   "vertical_wind_at_pressure_levels": {
     "cmap": "RdBu_r",
@@ -1536,72 +1342,58 @@
     "xmax": 0.08,
     "xmin": -0.08,
     "ymax": 0.1,
-    "ymin": -0.1
-  },
-  "vertical_wind_at_pressure_levels_difference": {
-    "cmap": "bwr",
-    "max": 1,
-    "min": -1
+    "ymin": -0.1,
+    "cmap_diff": "bwr",
+    "max_diff": 1,
+    "min_diff": -1
   },
   "visibility_in_air": {
     "cmap": "viridis",
     "max": 30.0,
-    "min": 0.0
-  },
-  "visibility_in_air_difference": {
-    "cmap": "PRGn",
-    "max": 5.0,
-    "min": -5.0
+    "min": 0.0,
+    "cmap_diff": "PRGn",
+    "max_diff": 5.0,
+    "min_diff": -5.0
   },
   "volume_fraction_of_clay_in_soil": {
     "cmap": "managua_r",
     "max": 1.0,
-    "min": 0.0
-  },
-  "volume_fraction_of_clay_in_soil_difference": {
-    "cmap": "bwr",
-    "max": 1.0,
-    "min": -1.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 1.0,
+    "min_diff": -1.0
   },
   "volume_fraction_of_condensed_water_in_soil_at_critical_point": {
     "cmap": "nipy_spectral_r",
     "max": 0.5,
-    "min": 0.0
-  },
-  "volume_fraction_of_condensed_water_in_soil_at_critical_point_difference": {
-    "cmap": "bwr",
-    "max": 0.5,
-    "min": -0.5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.5,
+    "min_diff": -0.5
   },
   "volume_fraction_of_condensed_water_in_soil_at_wilting_point": {
     "cmap": "nipy_spectral_r",
     "max": 0.5,
-    "min": 0.0
-  },
-  "volume_fraction_of_condensed_water_in_soil_at_wilting_point_difference": {
-    "cmap": "bwr",
-    "max": 0.5,
-    "min": -0.5
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 0.5,
+    "min_diff": -0.5
   },
   "volume_fraction_of_sand_in_soil": {
     "cmap": "managua_r",
     "max": 1.0,
-    "min": 0.0
-  },
-  "volume_fraction_of_sand_in_soil_difference": {
-    "cmap": "bwr",
-    "max": 1.0,
-    "min": -1.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 1.0,
+    "min_diff": -1.0
   },
   "volume_fraction_of_silt_in_soil": {
     "cmap": "managua_r",
     "max": 1.0,
-    "min": 0.0
-  },
-  "volume_fraction_of_silt_in_soil_difference": {
-    "cmap": "bwr",
-    "max": 1.0,
-    "min": -1.0
+    "min": 0.0,
+    "cmap_diff": "bwr",
+    "max_diff": 1.0,
+    "min_diff": -1.0
   },
   "wave peak frequency": {
     "cmap": "RdYlBu_r",
@@ -1623,24 +1415,20 @@
     "max": 340,
     "min": 260,
     "ymax": "auto",
-    "ymin": "auto"
-  },
-  "wet_bulb_potential_temperature_at_pressure_levels_difference": {
-    "cmap": "bwr",
-    "max": 5,
-    "min": -5
+    "ymin": "auto",
+    "cmap_diff": "bwr",
+    "max_diff": 5,
+    "min_diff": -5
   },
   "wind_speed_at_10m": {
     "cmap": "RdBu_r",
     "max": 25,
     "min": 0,
     "ymax": "auto",
-    "ymin": 0
-  },
-  "wind_speed_at_10m_difference": {
-    "cmap": "bwr",
-    "max": 5,
-    "min": -5
+    "ymin": 0,
+    "cmap_diff": "bwr",
+    "max_diff": 5,
+    "min_diff": -5
   },
   "wind_speed_of_gust": {
     "cmap": "jet",
@@ -1726,11 +1514,9 @@
       }
     },
     "xmax": 25,
-    "xmin": -25
-  },
-  "zonal_wind_at_pressure_levels_difference": {
-    "cmap": "bwr",
-    "max": 20,
-    "min": -20
+    "xmin": -25,
+    "cmap_diff": "bwr",
+    "max_diff": 20,
+    "min_diff": -20
   }
 }
