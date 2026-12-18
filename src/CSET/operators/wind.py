@@ -25,7 +25,6 @@ from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
 from CSET.operators.filters import apply_mask, generate_mask
 from CSET.operators.maths import differentiate, normalize
-from CSET.operators.mesoscale import spatial_perturbation_field
 from CSET.operators.regrid import regrid_onto_cube
 
 logger = logging.getLogger(__name__)
@@ -276,7 +275,6 @@ def scz(wind_gust, pressure):
     scz = differentiate(ug_mask, "time")
     scz.data[scz.data <= 0] = np.nan
     scz.data[np.isnan(scz.data)] = 0
-    scz = spatial_perturbation_field(scz, apply_gaussian_filter=True, filter_scale=40)
     scz = normalize(scz)
     scz.rename("SCZ")
     scz.data[scz.data > -0.5] = np.nan
