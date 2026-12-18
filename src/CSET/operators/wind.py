@@ -20,6 +20,7 @@ import logging
 
 import iris
 import numpy as np
+from scipy.ndimage import gaussian_filter
 
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
@@ -261,7 +262,7 @@ def convert_to_beaufort_scale(
         return winds
 
 
-def scz(wind_gust, pressure):
+def scz2(wind_gust, pressure):
     """Diagnose the Shallow Convective Zone (SCZ)."""
     # Differentiate with respect to time.
     # dugdt = differentiate(wind_gust, "time")
@@ -276,5 +277,27 @@ def scz(wind_gust, pressure):
     scz.data[scz.data <= 0] = np.nan
     scz.data[np.isnan(scz.data)] = 0
     scz = normalize(scz)
+    scz.rename("SCZ")
+    return scz
+
+
+def scz(wind_gust):
+    """Diagnose the SCZ."""
+    Uxx = gaussian_filter(wind_gust.data, 3, order=(0, 2)) * 9
+    Uyy = gaussian_filter(wind_gust.data, 3, order=(2, 0)) * 9
+    Uxy = gaussian_filter(wind_gust.data, 3, order=(1, 1)) * 9
+
+    trace = Uxx + Uyy
+    det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
+
+    l1 = (trace + det) / 2
+    l2 = (trace - det) / 2
+
+    ridge_strength = np.max(-l2, np.zeros(l2.shape()))
+    ratio = np.abs(l1) / np.abs(l2) + 1e-10
+
+    ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
+
+    scz = wind_gust.copy(data=ridge_strength)
     scz.rename("SCZ")
     return scz
