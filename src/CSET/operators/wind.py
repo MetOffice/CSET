@@ -284,7 +284,7 @@ def scz2(wind_gust, pressure):
 def scz(wind_gust, pressure):
     """Diagnose the SCZ."""
     scz_list = iris.cube.CubeList([])
-    for ug in iter_maybe(wind_gust):
+    for ug, p in zip(iter_maybe(wind_gust), iter_maybe(pressure), strict=True):
         coords = [coord.name() for coord in ug.coords()]
 
         axes = (
@@ -310,8 +310,14 @@ def scz(wind_gust, pressure):
         ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
 
         scz = ug.copy(data=ridge_strength)
+        dpdt = differentiate(p, "time")
+        dpdt_mask = generate_mask(dpdt, "lt", 0.0)
+
+        scz = regrid_onto_cube(scz, dpdt_mask, method="Linear")
+        scz = apply_mask(scz, dpdt_mask)
         scz.rename("SCZ")
         scz_list.append(scz)
+
     if len(scz_list) == 1:
         return scz_list[0]
     else:
