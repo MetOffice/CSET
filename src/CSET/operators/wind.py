@@ -273,9 +273,7 @@ def scz(wind_gust, pressure):
     dugdlat = regrid_onto_cube(dugdlat, dpdt_mask, method="Linear")
     dugdlat = normalize(dugdlat)
     ug_mask = apply_mask(dugdlat, dpdt_mask)
-    # ug_mask2 = generate_mask(ug_mask, "gt", 0.0)
-    # Rename field to reduce name length and not lead to name length error.
-    # ug_mask2.rename("ug_mask")
-    # scz = apply_mask(ug_mask, ug_mask2)
     scz = differentiate(ug_mask, "time")
+    scz.data[scz.data <= 0] = np.nan
+    scz.rename("SCZ")
     return scz
