@@ -283,30 +283,36 @@ def scz2(wind_gust, pressure):
 
 def scz(wind_gust, pressure):
     """Diagnose the SCZ."""
-    coords = [coord.name() for coord in wind_gust.coords()]
+    scz_list = iris.cube.CubeList([])
+    for ug in iter_maybe(wind_gust):
+        coords = [coord.name() for coord in ug.coords()]
 
-    axes = (
-        coords.index(get_cube_yxcoordname(wind_gust)[0]),
-        coords.index(get_cube_yxcoordname(wind_gust)[1]),
-    )
+        axes = (
+            coords.index(get_cube_yxcoordname(ug)[0]),
+            coords.index(get_cube_yxcoordname(ug)[1]),
+        )
 
-    Uxx = gaussian_filter(wind_gust.data, 3, axes=axes, order=(0, 2)) * 9
-    Uyy = gaussian_filter(wind_gust.data, 3, axes=axes, order=(2, 0)) * 9
-    Uxy = gaussian_filter(wind_gust.data, 3, axes=axes, order=(1, 1)) * 9
+        Uxx = gaussian_filter(ug.data, 3, axes=axes, order=(0, 2)) * 9
+        Uyy = gaussian_filter(ug.data, 3, axes=axes, order=(2, 0)) * 9
+        Uxy = gaussian_filter(ug.data, 3, axes=axes, order=(1, 1)) * 9
 
-    trace = Uxx + Uyy
-    det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
+        trace = Uxx + Uyy
+        det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
 
-    l1 = (trace + det) / 2
-    l2 = (trace - det) / 2
+        l1 = (trace + det) / 2
+        l2 = (trace - det) / 2
 
-    ridge_strength = -l2
-    ridge_strength[ridge_strength < 0.0] = 0.0
+        ridge_strength = -l2
+        ridge_strength[ridge_strength < 0.0] = 0.0
 
-    ratio = np.abs(l1) / np.abs(l2) + 1e-10
+        ratio = np.abs(l1) / np.abs(l2) + 1e-10
 
-    ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
+        ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
 
-    scz = wind_gust.copy(data=ridge_strength)
-    scz.rename("SCZ")
-    return scz
+        scz = ug.copy(data=ridge_strength)
+        scz.rename("SCZ")
+        scz_list.append(scz)
+    if len(scz_list) == 1:
+        return scz_list[0]
+    else:
+        return scz_list
