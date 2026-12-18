@@ -276,6 +276,7 @@ def scz(wind_gust, pressure):
     ug_mask = apply_mask(dugdlat, dpdt_mask)
     scz = differentiate(ug_mask, "time")
     scz.data[scz.data <= 0] = np.nan
+    scz.data[np.isnan(scz.data)] = 0
     scz = spatial_perturbation_field(scz, apply_gaussian_filter=True, filter_scale=40)
     scz.rename("SCZ")
     return scz
