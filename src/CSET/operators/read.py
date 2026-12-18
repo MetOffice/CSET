@@ -737,7 +737,7 @@ def _um_normalise_callback(cube: iris.cube.Cube):
             # Don't change cubes with unknown stash codes.
             _log_once(
                 f"Unknown STASH code: {stash}. Please check file stash_to_lfric.py to update.",
-                level=logging.WARNING,
+                level=logging.DEBUG,
             )
 
 
@@ -1319,7 +1319,7 @@ def _lfric_time_callback(cube: iris.cube.Cube):
         try:
             tcoord.convert_units("hours since 1970-01-01 00:00:00")
         except ValueError:
-            logger.warning("Unrecognised base time unit: %s", tcoord.units)
+            logger.debug("Unrecognised base time unit: %s", tcoord.units)
 
         if not cube.coords("forecast_reference_time"):
             try:
@@ -1335,7 +1335,7 @@ def _lfric_time_callback(cube: iris.cube.Cube):
                 )
                 cube.add_aux_coord(frt_coord)
             except KeyError:
-                logger.warning(
+                logger.debug(
                     "Cannot find forecast_reference_time, but no `time_origin` attribute to construct it from."
                 )
 
@@ -1370,11 +1370,11 @@ def _lfric_time_callback(cube: iris.cube.Cube):
                 # Associate lead time coordinate with time dimension.
                 cube.add_aux_coord(lead_time_coord, cube.coord_dims("time"))
             except iris.exceptions.CoordinateNotFoundError:
-                logger.warning(
+                logger.debug(
                     "Cube does not have both time and forecast_reference_time coordinate, so cannot construct forecast_period"
                 )
     except iris.exceptions.CoordinateNotFoundError:
-        logger.warning("No time coordinate on cube.")
+        logger.debug("No time coordinate on cube.")
 
 
 def _lfric_forecast_period_callback(cube: iris.cube.Cube):

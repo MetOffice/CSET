@@ -343,9 +343,10 @@ def test_um_normalise_callback_rename_stash(cube):
 def test_um_normalise_callback_missing_entry(cube, caplog):
     """Warning when STASH dictionary doesn't contain stash."""
     cube.attributes["STASH"] = "m00s00i000"
-    read._um_normalise_callback(cube)
+    with caplog.at_level(logging.DEBUG):
+        read._um_normalise_callback(cube)
     _, level, message = caplog.record_tuples[0]
-    assert level == logging.WARNING
+    assert level == logging.DEBUG
 
 
 def test_lfric_normalise_callback_sort_stash(cube):
