@@ -310,6 +310,7 @@ def scz(wind_gust, pressure):
         ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
 
         scz = ug.copy(data=ridge_strength)
+        scz = normalize(scz)
         dpdt = differentiate(p, "time")
         dpdt_mask = generate_mask(dpdt, "lt", 0.0)
 
