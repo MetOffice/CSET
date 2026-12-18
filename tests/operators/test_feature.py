@@ -83,6 +83,35 @@ def feature_cube() -> iris.cube.Cube:
 
 
 @pytest.fixture(scope="session")
+def ensemble_feature_cube(feature_cube) -> iris.cube.Cube:
+    """Set up three ensemble members of repeated data and place into cube."""
+    # Copy data from feature cube into a new dimension three times
+    ens_data_arr = np.stack([feature_cube.data] * 3, axis=0)
+
+    real_coord = iris.coords.DimCoord(
+        points=[0, 1, 2], standard_name="realization", units="1"
+    )
+
+    coords = (
+        real_coord,
+        feature_cube.coord("time"),
+        feature_cube.coord("projection_y_coordinate"),
+        feature_cube.coord("projection_x_coordinate"),
+    )
+    fcst_ref_coord = feature_cube.coord("forecast_reference_time")
+    dim_coords_and_dims = [(coord, dim) for dim, coord in enumerate(coords)]
+    attributes = {"title": "Precipitation test"}
+    ens_cube = iris.cube.Cube(
+        data=ens_data_arr,
+        dim_coords_and_dims=dim_coords_and_dims,
+        long_name="Precipitation test",
+        attributes=attributes,
+        aux_coords_and_dims=[(fcst_ref_coord, None)],
+    )
+    return ens_cube
+
+
+@pytest.fixture(scope="session")
 def cell_stats_timeline(feature_cube) -> Timeline:
     """Run feature tracking on feature_cube and return Timeline object."""
     # Setup config
@@ -215,6 +244,23 @@ def test_cell_stats_operator(feature_cube, tmp_working_dir):
     # Check expected csv file is created in output directory
     expected_file = output_directory / "frame_20100101_0000.csv"
     assert expected_file.is_file()
+
+
+def test_cell_stats_operator_with_ensemble(ensemble_feature_cube):
+    """Test the cell_stats operator returns expected cubes with ensemble input."""
+    threshold = 0.5
+    min_size = 1
+    cell_stats_cubelist = feature.cell_stats(
+        cubes=ensemble_feature_cube,
+        threshold=threshold,
+        min_size=min_size,
+        save_data=False,
+    )
+
+    if not len(cell_stats_cubelist) == 4:
+        raise AssertionError(
+            f"Expected 4 cubes in cubelist, got {len(cell_stats_cubelist)}"
+        )
 
 
 def test_cell_stats_invalid_threshold_list(feature_cube):
