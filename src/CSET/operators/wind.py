@@ -283,9 +283,16 @@ def scz2(wind_gust, pressure):
 
 def scz(wind_gust):
     """Diagnose the SCZ."""
-    Uxx = gaussian_filter(wind_gust.data, 3, order=(0, 2)) * 9
-    Uyy = gaussian_filter(wind_gust.data, 3, order=(2, 0)) * 9
-    Uxy = gaussian_filter(wind_gust.data, 3, order=(1, 1)) * 9
+    coords = [coord.name() for coord in wind_gust.coords()]
+
+    axes = (
+        coords.index(get_cube_yxcoordname(wind_gust)[0]),
+        coords.index(get_cube_yxcoordname(wind_gust)[1]),
+    )
+
+    Uxx = gaussian_filter(wind_gust.data, 3, axes=axes, order=(0, 2)) * 9
+    Uyy = gaussian_filter(wind_gust.data, 3, axes=axes, order=(2, 0)) * 9
+    Uxy = gaussian_filter(wind_gust.data, 3, axes=axes, order=(1, 1)) * 9
 
     trace = Uxx + Uyy
     det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
