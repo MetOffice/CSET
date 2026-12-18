@@ -1,0 +1,98 @@
+category: Time series at single point
+title: "Time series of $OBS_HEIGHT m $PLOT_VARNAME at Cardington [52.10438N, -0.42286E]"
+description: |
+      Plots a time series of $PLOT_VARNAME at the gridpoint nearest to Cardington,
+      from the model and the Cardington Belfort sensor. The Cardington CS125 sensor
+      is also plotted when it is present in the observation files.
+
+steps:
+  - operator: read.read_cubes
+    mask_qc_flags: [7, 8]
+    remove_duplicates: true
+    file_paths: $INPUT_PATHS
+    model_names:
+      - $OBS_NAME
+      - $MODEL_NAME
+    constraint:
+      - $OBS_VARNAME
+      - $CS125_VARNAME
+      - $VARNAME
+    preserve_attributes: [height]
+
+  - operator: filters.apply_mask
+    mask:
+      operator: filters.generate_mask
+      condition: 'lt'
+      value: 1.0e+10
+
+  # A constraint matching no cube (the optional second sensor) is not an error.
+  - operator: filters.filter_multiple_cubes
+    obs_primary:
+      operator: constraints.combine_constraints
+      varname_constraint:
+        operator: constraints.generate_var_constraint
+        varname: $OBS_VARNAME
+      cell_methods_constraint:
+        operator: constraints.generate_cell_methods_constraint
+        cell_methods: []
+        varname: $OBS_VARNAME
+      height_constraint:
+        operator: constraints.generate_attribute_constraint
+        attribute: height
+        value: $OBS_HEIGHT
+
+    obs_secondary:
+      operator: constraints.combine_constraints
+      varname_constraint:
+        operator: constraints.generate_var_constraint
+        varname: $CS125_VARNAME
+      cell_methods_constraint:
+        operator: constraints.generate_cell_methods_constraint
+        cell_methods: []
+        varname: $CS125_VARNAME
+      height_constraint:
+        operator: constraints.generate_attribute_constraint
+        attribute: height
+        value: $OBS_HEIGHT
+
+    $MODEL_NAME:
+      operator: constraints.combine_constraints
+      varname_constraint:
+        operator: constraints.generate_var_constraint
+        varname: $VARNAME
+      cell_methods_constraint:
+        operator: constraints.generate_cell_methods_constraint
+        cell_methods: []
+        varname: $VARNAME
+      pressure_level_constraint:
+        operator: constraints.generate_level_constraint
+        levels: []
+        coordinate: pressure
+      model_constraint:
+        operator: constraints.generate_attribute_constraint
+        attribute: model_name
+        value: $MODEL_NAME
+
+  # Each sensor needs its own model_name to be drawn as a separate line.
+  - operator: misc.set_model_name
+    varname: $OBS_VARNAME
+    model_name: $BELFORT_LABEL
+
+  - operator: misc.set_model_name
+    varname: $CS125_VARNAME
+    model_name: $CS125_LABEL
+
+  - operator: misc.convert_units
+    units: $UNITS
+
+  - operator: regrid.regrid_to_single_point
+    lat_pt: 52.10438
+    lon_pt: -0.42286
+    latlon_in_type: realworld
+    method: Nearest
+    boundary_margin: 0
+
+  - operator: write.write_cube_to_nc
+    overwrite: True
+
+  - operator: plot.plot_line_series
