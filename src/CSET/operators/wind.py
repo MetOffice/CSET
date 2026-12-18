@@ -281,7 +281,7 @@ def scz2(wind_gust, pressure):
     return scz
 
 
-def scz(wind_gust):
+def scz(wind_gust, pressure):
     """Diagnose the SCZ."""
     coords = [coord.name() for coord in wind_gust.coords()]
 
