@@ -277,5 +277,4 @@ def scz(wind_gust, pressure):
     scz.data[np.isnan(scz.data)] = 0
     scz = normalize(scz)
     scz.rename("SCZ")
-    scz.data[scz.data > -0.5] = np.nan
     return scz
