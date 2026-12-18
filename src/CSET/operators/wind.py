@@ -278,5 +278,7 @@ def scz(wind_gust, pressure):
     scz.data[scz.data <= 0] = np.nan
     scz.data[np.isnan(scz.data)] = 0
     scz = spatial_perturbation_field(scz, apply_gaussian_filter=True, filter_scale=40)
+    scz = normalize(scz)
     scz.rename("SCZ")
+    scz.data[scz.data == 0] = np.nan
     return scz
