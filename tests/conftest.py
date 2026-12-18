@@ -1773,3 +1773,32 @@ def wwind_read_only() -> iris.cube.Cube:
 def wwind(wwind_read_only) -> iris.cube.Cube:
     """Get regridded wwind to run tests on. It is safe to modify."""
     return wwind_read_only.copy()
+
+
+@pytest.fixture
+def make_mask(cube):
+    """Create masks with optional model names."""
+
+    def _make_mask(model_name=None):
+        mask = filters.generate_mask(cube, "eq", 276)
+        mask.data[mask.data == 0.0] = np.nan
+        mask.data[~np.isnan(mask.data)] = 1.0
+
+        if model_name is not None:
+            mask.attributes["model_name"] = model_name
+
+        return mask
+
+    return _make_mask
+
+
+@pytest.fixture
+def make_field(cube):
+    """Create fields with model names."""
+
+    def _make_field(model_name):
+        field = cube.copy()
+        field.attributes["model_name"] = model_name
+        return field
+
+    return _make_field
