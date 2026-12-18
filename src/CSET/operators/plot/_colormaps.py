@@ -176,7 +176,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
     for varname in varnames:
         # Get the colormap for this variable.
         try:
-            varname_key = varname.replace("_difference", "")
+            varname_key = varname.removesuffix("_difference")
             var_colorbar = colorbar[varname_key]
             cmap_key = "cmap_diff" if "_difference" in varname else "cmap"
             cmap = plt.get_cmap(colorbar[varname_key][cmap_key], 51)
@@ -227,10 +227,10 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
             )
 
     # Check for variable or relevant difference min/max from dictionary
-    min_key = "min_diff" if any("_difference" in name for name in varnames) else "min"
-    max_key = "max_diff" if any("_difference" in name for name in varnames) else "max"
+    min_key = "min_diff" if any(name.endswith("_difference") for name in varnames) else "min"
+    max_key = "max_diff" if any(name.endswith("_difference") for name in varnames) else "max"
     lev_key = (
-        "levels_diff" if any("_difference" in name for name in varnames) else "levels"
+        "levels_diff" if any(name.endswith("_difference") for name in varnames) else "levels"
     )
 
     # Check for availability of x-axis or y-axis user-specific overrides
@@ -276,7 +276,7 @@ def colorbar_map_levels(cube: iris.cube.Cube, axis: Literal["x", "y"] | None = N
         # Overwrite cmap, levels and norm for specific variables that
         # require custom colorbar_map as these can not be defined in the
         # JSON file.
-        if not any("difference" in name for name in varnames):
+        if not any(name.endswith("_difference") for name in varnames):
             cmap, levels, norm = custom_colormap_precipitation(cube, cmap, levels, norm)
             cmap, levels, norm = custom_colourmap_nimrod_weights(
                 cube, cmap, levels, norm
