@@ -17,6 +17,7 @@
 import itertools
 import logging
 import math
+from typing import Literal
 
 import iris
 import iris.coords
@@ -485,40 +486,40 @@ def plot_vertical_line_series(
 
 
 def plot_line_series_with_error_bars(
-    cubes=tuple[CubeList, CubeList, CubeList, CubeList],
+    cubes: tuple[CubeList, CubeList, CubeList, CubeList],
     filename: str | None = None,
     series_coordinate: str = "time",
     **kwargs,
-) -> tuple[CubeList, CubeList, CubeList, CubeList]:
-    # TODO FIX THIS DOC STRING
-    """Plot a line plot for the specified coordinate.
+) -> CubeList:
+    """Plot a line series of the mean with error bars from an interval.
 
-    The Cube or CubeList must be 1D.
+    Plots one line per model against ``series_coordinate``, using the mean
+    cubes, with error bars spanning the lower to upper interval values.
 
     Parameters
     ----------
-    iris.cube | iris.cube.CubeList
-        Cube or CubeList of the data to plot. The individual cubes should have a single dimension.
-        The cubes should cover the same phenomenon i.e. all cubes contain temperature data.
-        We do not support different data such as temperature and humidity in the same CubeList for plotting.
+    cubes: tuple[iris.cube.CubeList, iris.cube.CubeList, iris.cube.CubeList, iris.cube.CubeList]
+        Four CubeLists, in the order ``(significance, lower interval, upper
+        interval, mean)``, each with one cube per model. The significance cubes
+        are not plotted here.
     filename: str, optional
         Name of the plot to write, used as a prefix for plot sequences. Defaults
         to the recipe name.
     series_coordinate: str, optional
-        Coordinate about which to make a series. Defaults to ``"time"``. This
-        coordinate must exist in the cube.
+        Coordinate to plot along the x-axis. Defaults to ``"time"``. This
+        coordinate must exist in every mean cube.
 
     Returns
     -------
-    iris.cube.Cube | iris.cube.CubeList
-        The original Cube or CubeList (so further operations can be applied).
+    iris.cube.CubeList
+        The mean cubes (so further operations can be applied).
 
     Raises
     ------
     ValueError
-        If the cubes don't have the right dimensions.
-    TypeError
-        If the cube isn't a Cube or CubeList.
+        If a mean cube doesn't have ``series_coordinate``, has more than 2
+        dimensions, or if the number of cubes in the mean, lower or upper
+        interval CubeList doesn't match the number of models
     """
     sig_cubes, lowerint_cubes, upperint_cubes, mean_cubes = cubes
     # Ensure we have a name for the plot file.
@@ -576,6 +577,7 @@ def _plot_and_save_line_series(
     ensemble_coord: str | None,
     filename: str,
     title: str,
+    err_style: Literal["band", "errorbar"] = "errorbar",
     **kwargs,
 ):
     """Plot and save a 1D line series.
@@ -612,16 +614,14 @@ def _plot_and_save_line_series(
             color = model_colors_map.get(label)
 
         if not cube.coords(ensemble_coord):
-            # No ensemble coordinate — plot the cube directly as a single line.
-            iplt.plot(coord, cube, color=color, marker="o", ls="-", lw=3, label=label)
-            if int_cubes:
-                lower_cubes, upper_cubes = int_cubes
-                constraint = iris.AttributeConstraint(
-                    model_name=cube.attributes.get("model_name")
-                )
-                lower = lower_cubes.extract_cube(constraint).data
-                upper = upper_cubes.extract_cube(constraint).data
+            lower_cubes, upper_cubes = int_cubes
+            constraint = iris.AttributeConstraint(
+                model_name=cube.attributes.get("model_name")
+            )
+            lower = lower_cubes.extract_cube(constraint).data
+            upper = upper_cubes.extract_cube(constraint).data
 
+            if err_style == "band":
                 plt.fill_between(
                     coord.points,
                     lower,
@@ -629,6 +629,23 @@ def _plot_and_save_line_series(
                     color=color,
                     alpha=0.2,
                     lw=0,
+                )
+            elif err_style == "errorbar":
+                central = cube.data
+                yerr = np.ma.vstack([central - lower, upper - central])
+                plt.errorbar(
+                    coord.points,
+                    central,
+                    yerr=yerr,
+                    fmt="none",  # don't redraw the line/markers
+                    ecolor=color,
+                    elinewidth=1,
+                    capsize=3,
+                    alpha=0.7,
+                )
+            else:
+                raise ValueError(
+                    f"ci_style must be 'band' or 'errorbar', got {err_style!r}"
                 )
         else:
             for cube_slice in cube.slices_over(ensemble_coord):
