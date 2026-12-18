@@ -207,7 +207,8 @@ def test_cell_stats_operator(feature_cube, tmp_working_dir):
     np.testing.assert_array_almost_equal(
         effective_diameter_data, expected_diameter_data
     )
-    output_directory = tmp_working_dir / "None/cell-stats_data"
+    # None_None is model_name + "_" + ensemble member
+    output_directory = tmp_working_dir / "None_None/cell-stats_data"
     expected_file = output_directory / "lifetime_20100101_0000.field"
     assert expected_file.is_file()
 
