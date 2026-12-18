@@ -277,7 +277,5 @@ def scz(wind_gust, pressure):
     # Rename field to reduce name length and not lead to name length error.
     # ug_mask2.rename("ug_mask")
     # scz = apply_mask(ug_mask, ug_mask2)
-    scz = normalize(ug_mask)
-    scz.rename("Shallow_Convective_Zone")
-    scz = differentiate(scz, "time")
+    scz = differentiate(ug_mask, "time")
     return scz
