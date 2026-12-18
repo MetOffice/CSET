@@ -807,6 +807,40 @@ def test_plot_vertical_line_series(vertical_profile_cube, tmp_working_dir):
     assert Path("air_temperature_20240116090000.png").is_file()
 
 
+def test_plot_vertical_line_series_all_nan_data(vertical_profile_cube, tmp_working_dir):
+    """Save an empty vertical profile plot when all data is NaN."""
+    vertical_profile_cube.rename("RMSE_vertical_profile")
+    vertical_profile_cube.data[:] = np.nan
+
+    plot.plot_vertical_line_series(
+        vertical_profile_cube,
+        filename="rmse_non_finite",
+        series_coordinate="pressure",
+        sequence_coordinate="time",
+    )
+
+    assert Path("rmse_non_finite_20240116060000.png").is_file()
+    assert Path("rmse_non_finite_20240116090000.png").is_file()
+
+
+def test_plot_vertical_line_series_all_infinite_data(
+    vertical_profile_cube, tmp_working_dir
+):
+    """Save an empty vertical profile plot when all data is infinite."""
+    vertical_profile_cube.rename("RMSE_vertical_profile")
+    vertical_profile_cube.data[:] = np.inf
+
+    plot.plot_vertical_line_series(
+        vertical_profile_cube,
+        filename="rmse_infinite",
+        series_coordinate="pressure",
+        sequence_coordinate="time",
+    )
+
+    assert Path("rmse_infinite_20240116060000.png").is_file()
+    assert Path("rmse_infinite_20240116090000.png").is_file()
+
+
 def test_plot_vertical_line_series_with_filename(
     vertical_profile_cube, tmp_working_dir
 ):
