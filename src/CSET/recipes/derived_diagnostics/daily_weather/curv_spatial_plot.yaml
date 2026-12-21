@@ -3,9 +3,21 @@ title: $MODEL_NAME CURV spatial plot from $CURV_POINTS points and radius of $CUR
 description: |
   Generates the curvature (CURV) from MSLP and creates a spatial plot.
   It uses $CURV_POINTS points and a radius of $CURV_RADIUS km and a
-  tolerance of $CURV_TOLERANCE Pa.
+  tolerance of $CURV_TOLERANCE Pa. It is calculated on a nearest neighbour
+  approach.
+
   +$CURV_POINTS is a full anticyclone and -$CURV_POINTS is a full cyclone.
-  The CURV here is calculated based on a nearest neighbour approach.
+  Values around 0 indicate straight flow or cols.
+
+  The same interpretation is applied to both Northern and Southern Hemispheres:
+  there is no change in sign convention. The values are consistent
+  irrespective of wind shear.
+
+  It is applicable across multiple scales and depending on the radius
+  it will indicate different aspects. For example smaller scales in the
+  tropics could indicate curvature associated with African Easterly Waves,
+  largers in the polar regions will identify the overall cyclonic curvature
+  at the poles.
 steps:
   - operator: read.read_cubes
     file_paths: $INPUT_PATHS
