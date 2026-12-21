@@ -14,11 +14,13 @@
 
 """Test curvature operators."""
 
+import cf_units
 import iris
 import numpy as np
 import pytest
 
 from CSET.operators import curvature
+from CSET.operators._atmospheric_constants import Ra
 
 
 def test_global_curv_negative_radius(cube):
@@ -62,6 +64,7 @@ def test_global_curv_defaults(ERA5_pressure, CURV_default):
     test_data = curvature.global_curv(ERA5_pressure, radius=2000)
     assert np.allclose(test_data.data, CURV_default.data, rtol=1e-6, atol=1e-2)
     assert test_data.name() == "CURV_calculated_from_16_radial_points"
+    assert cf_units.Unit("1") == test_data.units
 
 
 def test_global_curv_8points(ERA5_pressure, CURV_eight_points):
@@ -87,3 +90,31 @@ def test_global_curv_cubelist(ERA5_pressure, CURV_default):
 
     for cube_a, cube_b in zip(expected_list, actual_list, strict=True):
         assert np.allclose(cube_a.data, cube_b.data, rtol=1e-6, atol=1e-2)
+
+
+def test_lat_lon_finder():
+    """Test latitude longitude calculation."""
+    test_lat = 10
+    test_lon = 0
+    distance = 100
+    bearing = [0, 45, 90, 270]
+    test_lat_radians = np.radians(test_lat)
+    test_lon_radians = np.radians(test_lon)
+    test_bearing = np.radians(bearing)
+    expected_lat = np.arcsin(
+        np.sin(test_lat_radians) * np.cos(distance / Ra)
+        + np.cos(test_lat_radians) * np.sin(distance / Ra) * np.cos(test_bearing)
+    )
+    expected_lon = test_lon_radians + np.arctan2(
+        np.sin(test_bearing) * np.sin(distance / Ra) * np.cos(test_lat_radians),
+        np.cos(distance / Ra) - np.sin(test_lat_radians) * np.sin(expected_lat),
+    )
+
+    expected_lat = np.degrees(expected_lat)
+    expected_lon = np.degrees(expected_lon)
+    expected_lon = np.where(expected_lon > 180.0, expected_lon - 360.0, expected_lon)
+    actual_lat, actual_lon = curvature._lat_lon_identifier(
+        test_lat, test_lon, distance, bearing
+    )
+    assert np.allclose(expected_lat, actual_lat, rtol=1e-6, atol=1e-2)
+    assert np.allclose(expected_lon, actual_lon, rtol=1e-6, atol=1e-2)
