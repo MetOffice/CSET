@@ -14,6 +14,8 @@
 
 """Test curvature operators."""
 
+import iris
+import numpy as np
 import pytest
 
 from CSET.operators import curvature
@@ -53,3 +55,35 @@ def test_global_curv_negative_tolerance(cube):
         match="Tolerance should be greater than or equal to 0. You have provided -200.",
     ):
         curvature.global_curv(cube, radius=1000, num_radial_points=8, tol=-200)
+
+
+def test_global_curv_defaults(ERA5_pressure, CURV_default):
+    """Test calculation of global curv against KGOs."""
+    test_data = curvature.global_curv(ERA5_pressure, radius=2000)
+    assert np.allclose(test_data.data, CURV_default.data, rtol=1e-6, atol=1e-2)
+    assert test_data.name() == "CURV_calculated_from_16_radial_points"
+
+
+def test_global_curv_8points(ERA5_pressure, CURV_eight_points):
+    """Test calculation of global curv with 8 points against KGOs."""
+    test_data = curvature.global_curv(ERA5_pressure, radius=2000, num_radial_points=8)
+    assert np.allclose(test_data.data, CURV_eight_points.data, rtol=1e-6, atol=1e-2)
+    assert test_data.name() == "CURV_calculated_from_8_radial_points"
+
+
+def test_global_curv_400tol(ERA5_pressure, CURV_tol):
+    """Test calculation of global curv with tolerance of 400 hPa against KGOs."""
+    test_data = curvature.global_curv(
+        ERA5_pressure, radius=1000, num_radial_points=16, tol=400
+    )
+    assert np.allclose(test_data.data, CURV_tol.data, rtol=1e-6, atol=1e-2)
+
+
+def test_global_curv_cubelist(ERA5_pressure, CURV_default):
+    """Test global curv for calculation with a cubelist."""
+    input_list = iris.cube.CubeList([ERA5_pressure, ERA5_pressure])
+    expected_list = iris.cube.CubeList([CURV_default, CURV_default])
+    actual_list = curvature.global_curv(input_list, radius=2000)
+
+    for cube_a, cube_b in zip(expected_list, actual_list, strict=True):
+        assert np.allclose(cube_a.data, cube_b.data, rtol=1e-6, atol=1e-2)
