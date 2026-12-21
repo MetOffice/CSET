@@ -12,11 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A module containing different implementations of CURV.
-
-The diagnostics here are separate implementations of CURV for both
-global models and limited-area models.
-"""
+"""A module containing different implementations of CURV."""
 
 import logging
 
@@ -29,8 +25,30 @@ from CSET.operators._atmospheric_constants import Ra
 logger = logging.getLogger(__name__)
 
 
-def _lat_lon_identifier(original_lat, original_lon, distance, bearing):
-    """Find the latitude and longitude of new points based on great circle distance."""
+def _lat_lon_identifier(
+    original_lat: float | np.ndarray,
+    original_lon: float | np.ndarray,
+    distance: float | np.ndarray,
+    bearing: float | np.ndarray,
+):
+    """Find the latitude and longitude of a set distance based on the great circle calculation.
+
+    Parameters
+    ----------
+    original_lat: float | np.ndarray
+        The latitude of the point to calculate the new point from.
+    original_lon: float | np.ndarray
+        The longitude of the point to calculate the new point from.
+    distance: float | np.ndarray
+        The distance between points.
+    bearing: float | np.ndarray
+        The direction in degrees of where the new point is located.
+
+    Returns
+    -------
+    new_lat, new_lon: float | np.ndarray
+        The new locations along the great circle distance.
+    """
     # Convert latitude, longtiude, and bearings to radians.
     lat_rad = np.radians(original_lat)
     lon_rad = np.radians(original_lon)
@@ -92,7 +110,42 @@ def global_curv(
 
     Notes
     -----
-    TBD
+    The Curvature Using Radial Variance (CURV) is a measure of how anticyclonically or
+    cyclonically curved a meteorological field is. It was proposed by [Robertsetal2026]_,
+    where further details can be found.
+
+    The CURV of a field is calculated by considering the difference between a central
+    point and its surroundings. The surroundings consist of 8 or 16 points a specified
+    distance from the central point. The scale of the distance will depend upon what
+    phenomena the user is interested in. It is recommended, when considering synoptic scales,
+    to use a value of 2000 km. In reality, a scale of 5(dx), for gridlength dx, is considered
+    to be a sensible minimum distance. The points are located based on a nearest neighbour approach.
+    The CURV is then calculated as the binary sum of whether the surrounding points have larger
+    values (or smaller values) than the control point being assigned either negative or positive one,
+    respectively. So for a cyclonic situation the surroundings will have a larger value than the
+    central point and will all be assigned -1, the sum thus results in a value of -8 or -16 depending
+    on how many radial points were considered. The reverse is true for an anticyclonic situation.
+    Straight flows or cols will be represented with a score of zero.
+
+    To reduce artefacts where small changes in pressure are negligible, but could impact the
+    calculation, a tolerance can be introduced. In this instance if the surroundings - central point
+    is larger than the positive of the tolerance, or smaller than the negative of the tolerance, a
+    value binary value will be prescribed, otherwise a value of zero is assigned in the binary sum.
+    If a tolerance is introduced the values of CURV will have increments of one between the maxima
+    and minima; if a tolerance is not used (tol = 0) the values will have increments of two. A recommended
+    tolerance is half the standard contour interval for that diagnostic (e.g. 2 hPa for pressure, and 3 dam
+    for geopotenital height).
+
+    The values of CURV are the same irrespective of hemisphere as it focuses purely on the magnitude
+    of the field. It is calculated irrespective of wind shear or the direction of the flow.
+
+    Furthermore, CURV is applicable across the whole globe. Values in the tropics can be used to
+    infer curvature related to Tropical Cyclones or convection. Values in the extra-tropics and poles
+    can be used to infer synoptic-scale circulation patterns.
+
+    This diagnostic can also be applied for conditional evaluation and verification. For example,
+    CURV can be used to identify model performance in anticyclonic situations compared to cyclonic
+    situations.
     """
     if radius <= 0:
         raise ValueError(
