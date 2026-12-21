@@ -140,3 +140,9 @@ Bibliography
     "Mesoscale Predictability of the 'Surprise' Snowstorm of 24-25 January
     2000." Monthly Weather Review, vol. 130, 1617-1632,
     doi: 10.1175/1520-0493(2002)130<1617:MPOTSS>2.0.CO;2
+
+.. [Robertsetal2026] Roberts, N., Hewson, T., Brookshaw, A., and Chevallier, M.
+   (2026) "A New Scale-Selective Measure of Curvature for Meteorological Fields"
+   Quarterly Journal of the Royal Meteorological Society, vol. 152, e70289,
+   doi: 10.002/qj70289
+   "
