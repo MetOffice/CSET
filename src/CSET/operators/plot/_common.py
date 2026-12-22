@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import sys
+from pathlib import Path
 
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
@@ -122,7 +123,7 @@ def _save_close_figure(figure, plot_type: str, filename: str):
     """
     if not in_sphinx_gallery():
         figure.savefig(filename, bbox_inches="tight", dpi=_get_plot_resolution())
-        logger.info("Saved %s plot to %s", plot_type, filename)
+        logger.info("Saved %s plot to:\n %s", plot_type, Path.cwd() / filename)
         plt.close(figure)
 
 
