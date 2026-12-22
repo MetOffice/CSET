@@ -320,7 +320,7 @@ def scz(wind_gust, pressure, temperature):
         dpdt_mask = generate_mask(dpdt, "lt", 0.0)
 
         scz = regrid_onto_cube(scz, dpdt_mask, method="Linear")
-        scz = apply_mask(scz, dpdt_mask)
+        # scz = apply_mask(scz, dpdt_mask)
         scz = differentiate(scz, "time")
         scz.data[np.isnan(scz.data)] = 0
         scz = normalize(scz)
