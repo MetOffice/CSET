@@ -1441,8 +1441,7 @@ def test_hinton_plot_raises_when_models_have_different_variable_counts(
     ):
         plot.hinton_plot(
             cubes,
-            base_name="UM",
-            other_name="LF",
+            models=["OBS", "UM", "LF"],
         )
 
 
@@ -1452,8 +1451,7 @@ def test_hinton_plot_runs(tmp_working_dir, make_hinton_test_cubes):
 
     plot.hinton_plot(
         cubes,
-        base_name="UM",
-        other_name="LF",
+        models=["OBS", "UM", "LF"],
         magnitude=True,
     )
 
@@ -1466,14 +1464,13 @@ def test_hinton_plot_without_significance_cube(tmp_working_dir, make_hinton_test
         [
             cube
             for cube in make_hinton_test_cubes.copy()
-            if not cube.long_name.startswith("significance_")
+            if not cube.long_name.startswith("bootstrap_significance_")
         ]
     )
 
     plot.hinton_plot(
         cubes,
-        base_name="UM",
-        other_name="LF",
+        models=["OBS", "UM", "LF"],
     )
 
 
@@ -1495,8 +1492,7 @@ def test_hinton_plot_different_forecast_lengths(
 
     plot.hinton_plot(
         new_cubes,
-        base_name="UM",
-        other_name="LF",
+        models=["OBS", "UM", "LF"],
     )
 
 
@@ -1512,8 +1508,7 @@ def test_hinton_plot_single_variable(tmp_working_dir, make_hinton_test_cubes):
 
     plot.hinton_plot(
         cubes,
-        base_name="UM",
-        other_name="LF",
+        models=["OBS", "UM", "LF"],
     )
 
 
@@ -1530,8 +1525,7 @@ def test_hinton_plot_with_nan_values(tmp_working_dir, make_hinton_test_cubes):
 
     plot.hinton_plot(
         cubes,
-        base_name="UM",
-        other_name="LF",
+        models=["OBS", "UM", "LF"],
     )
 
 
@@ -1545,8 +1539,7 @@ def test_hinton_plot_constant_difference(tmp_working_dir, make_hinton_test_cubes
 
     plot.hinton_plot(
         cubes,
-        base_name="UM",
-        other_name="LF",
+        models=["OBS", "UM", "LF"],
     )
 
 
@@ -1586,8 +1579,7 @@ def test_hinton_plot_raises_for_multiple_dimension_coords(
     ):
         plot.hinton_plot(
             cubes,
-            base_name="UM",
-            other_name="LF",
+            models=["OBS", "UM", "LF"],
         )
 
 
@@ -1618,8 +1610,7 @@ def test_hinton_plot_raises_for_wrong_dimension_name(
     ):
         plot.hinton_plot(
             cubes,
-            base_name="UM",
-            other_name="LF",
+            models=["OBS", "UM", "LF"],
         )
 
 

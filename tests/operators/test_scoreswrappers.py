@@ -1296,3 +1296,119 @@ def test_correlation_pearsonr_multiple_forecasts_preserve_lat_lon(
         input_cubelist, preserved_coordinates=["latitude", "longitude"]
     )
     assert np.allclose(corr_scores.data, calculate_corr, atol=1e-2, rtol=1e-6)
+
+
+@pytest.fixture
+def hira_crps_test_cubes():
+    """Create matching observations and model neighbourhoods for CRPS tests."""
+    forecast_reference_times = [0, 24]
+    forecast_periods = [6, 12]
+    station_points = [0]
+    observed_data = np.array([[[1.0], [2.0]], [[3.0], [4.0]]])
+
+    def dim_coords():
+        return [
+            (
+                iris.coords.DimCoord(
+                    forecast_reference_times,
+                    standard_name="forecast_reference_time",
+                    units="hours since 2020-01-01",
+                ),
+                0,
+            ),
+            (
+                iris.coords.DimCoord(
+                    forecast_periods,
+                    standard_name="forecast_period",
+                    units="hours",
+                ),
+                1,
+            ),
+            (
+                iris.coords.DimCoord(station_points, long_name="station"),
+                2,
+            ),
+        ]
+
+    observed = Cube(
+        observed_data,
+        long_name="observed_air_temperature",
+        units="K",
+        dim_coords_and_dims=dim_coords(),
+    )
+    neighbourhood_data = np.broadcast_to(
+        observed_data[..., None, None],
+        (2, 2, 1, 3, 3),
+    ).copy()
+
+    def model_cube(data, model_name, is_base=False):
+        coords = dim_coords()
+        coords.extend(
+            [
+                (
+                    iris.coords.DimCoord(
+                        np.arange(3),
+                        long_name="neighbourhood_y",
+                    ),
+                    3,
+                ),
+                (
+                    iris.coords.DimCoord(
+                        np.arange(3),
+                        long_name="neighbourhood_x",
+                    ),
+                    4,
+                ),
+            ]
+        )
+        attributes = {"model_name": model_name}
+        if is_base:
+            attributes["cset_comparison_base"] = 1
+        cube = Cube(
+            data,
+            long_name="air_temperature",
+            units="K",
+            attributes=attributes,
+            dim_coords_and_dims=coords,
+        )
+        cube.add_aux_coord(
+            iris.coords.AuxCoord(["station-1"], long_name="Station_Name"),
+            (2,),
+        )
+        cube.add_aux_coord(
+            iris.coords.AuxCoord(
+                [50.0],
+                standard_name="latitude",
+                units="degrees",
+            ),
+            (2,),
+        )
+        cube.add_aux_coord(
+            iris.coords.AuxCoord(
+                [-1.0],
+                standard_name="longitude",
+                units="degrees",
+            ),
+            (2,),
+        )
+        return cube
+
+    return CubeList(
+        [
+            observed,
+            model_cube(neighbourhood_data, "base", is_base=True),
+            model_cube(neighbourhood_data + 1.0, "test"),
+        ]
+    )
+
+
+def test_scores_crps_model_obs(hira_crps_test_cubes):
+    """Score neighbourhoods as ensembles and return bootstrap significance."""
+    output = scoreswrappers.scores_crps_model_obs(hira_crps_test_cubes)
+
+    assert isinstance(output, CubeList)
+    assert len(output) == 3
+    assert np.allclose(output[0].data, 0.0)
+    assert np.allclose(output[1].data, 1.0)
+    assert output[2].data.dtype == np.bool_
+    assert output[2].data.all()

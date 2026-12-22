@@ -1609,7 +1609,7 @@ def make_hinton_test_cubes() -> iris.cube.CubeList:
         ],
         [
             [1, 0, 0, 0, 1, 1, 1, 0],
-            "significance_relative_humidity_at_screen_level",
+            "bootstrap_significance_relative_humidity_at_screen_level_LF_minus_UM",
             "None",
         ],
     ]:

@@ -612,3 +612,129 @@ def test_vertical_interpolation_cubelist(model_level_cube):
             == cube_b.coord("model_level_number").points
         ).all()
         assert np.allclose(cube_a.data, cube_b.data, rtol=1e-06, atol=1e-02)
+
+
+@pytest.fixture
+def neighbourhood_test_cubes():
+    """Create a small rotated-grid field and two station locations."""
+    pole_latitude = 37.5
+    pole_longitude = 177.5
+    grid_system = iris.coord_systems.RotatedGeogCS(
+        grid_north_pole_latitude=pole_latitude,
+        grid_north_pole_longitude=pole_longitude,
+    )
+    grid_points = np.arange(-2, 3, dtype=float)
+    forecast_reference_time = iris.coords.DimCoord(
+        [0, 24],
+        standard_name="forecast_reference_time",
+        units="hours since 2020-01-01",
+    )
+    forecast_period = iris.coords.DimCoord(
+        [6, 12],
+        standard_name="forecast_period",
+        units="hours",
+    )
+    model = iris.cube.Cube(
+        np.broadcast_to(np.arange(25).reshape(1, 1, 5, 5), (2, 2, 5, 5)).copy(),
+        long_name="air_temperature",
+        units="K",
+        dim_coords_and_dims=[
+            (forecast_reference_time, 0),
+            (forecast_period, 1),
+            (
+                iris.coords.DimCoord(
+                    grid_points,
+                    standard_name="grid_latitude",
+                    units="degrees",
+                    coord_system=grid_system,
+                ),
+                2,
+            ),
+            (
+                iris.coords.DimCoord(
+                    grid_points,
+                    standard_name="grid_longitude",
+                    units="degrees",
+                    coord_system=grid_system,
+                ),
+                3,
+            ),
+        ],
+    )
+
+    station_lons, station_lats = iris.analysis.cartography.unrotate_pole(
+        np.array([0.0, -2.0]),
+        np.array([0.0, -2.0]),
+        pole_lon=pole_longitude,
+        pole_lat=pole_latitude,
+    )
+    point_cube = iris.cube.Cube(
+        np.zeros(2),
+        long_name="observations",
+        dim_coords_and_dims=[(iris.coords.DimCoord([0, 1], long_name="station"), 0)],
+    )
+    point_cube.add_aux_coord(
+        iris.coords.AuxCoord(
+            np.array(["centre", "edge"]),
+            long_name="Station_Name",
+        ),
+        (0,),
+    )
+    point_cube.add_aux_coord(
+        iris.coords.AuxCoord(
+            station_lats,
+            standard_name="latitude",
+            units="degrees",
+        ),
+        (0,),
+    )
+    point_cube.add_aux_coord(
+        iris.coords.AuxCoord(
+            station_lons,
+            standard_name="longitude",
+            units="degrees",
+        ),
+        (0,),
+    )
+    return model, point_cube
+
+
+def test_interpolate_neighbourhood_to_point_cube(neighbourhood_test_cubes):
+    """Extract full windows around rotated-grid station locations."""
+    model, point_cube = neighbourhood_test_cubes
+
+    output = regrid.interpolate_neighbourhood_to_point_cube(
+        model,
+        point_cube,
+        npoints=3,
+    )
+
+    grid_data = np.arange(25).reshape(5, 5)
+    assert output.shape == (2, 2, 2, 3, 3)
+    assert np.array_equal(output.data[0, 0, 0], grid_data[1:4, 1:4])
+    assert np.array_equal(output.data[0, 0, 1], grid_data[:3, :3])
+    assert output.coord("Station_Name").points.tolist() == ["centre", "edge"]
+    assert output.coord("latitude").points.shape == (2,)
+
+    outputs = regrid.interpolate_neighbourhood_to_point_cube(
+        iris.cube.CubeList([model, model.copy()]),
+        point_cube,
+        npoints=3,
+    )
+    assert isinstance(outputs, iris.cube.CubeList)
+    assert len(outputs) == 2
+    assert np.array_equal(outputs[1].data, output.data)
+
+
+def test_interpolate_neighbourhood_to_point_cube_requires_odd_width(
+    neighbourhood_test_cubes,
+):
+    """Reject even-sized neighbourhoods."""
+    model, point_cube = neighbourhood_test_cubes
+
+    with pytest.raises(ValueError, match="npoints must be odd"):
+        regrid.interpolate_neighbourhood_to_point_cube(
+            model,
+            point_cube,
+            npoints=2,
+        )
