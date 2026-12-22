@@ -281,10 +281,15 @@ def scz2(wind_gust, pressure):
     return scz
 
 
-def scz(wind_gust, pressure):
+def scz(wind_gust, pressure, temperature):
     """Diagnose the SCZ."""
     scz_list = iris.cube.CubeList([])
-    for ug, p in zip(iter_maybe(wind_gust), iter_maybe(pressure), strict=True):
+    for ug, p, t in zip(
+        iter_maybe(wind_gust),
+        iter_maybe(pressure),
+        iter_maybe(temperature),
+        strict=True,
+    ):
         coords = [coord.name() for coord in ug.coords()]
 
         axes = (
@@ -323,6 +328,8 @@ def scz(wind_gust, pressure):
         scz.rename("SCZ")
         scz_list.append(scz)
 
+        tdiff = differentiate(t, "grid_longitude")
+        scz = tdiff
     if len(scz_list) == 1:
         return scz_list[0]
     else:
