@@ -24,7 +24,6 @@ from scipy.ndimage import gaussian_filter
 
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
-from CSET.operators.collapse import collapse
 from CSET.operators.filters import apply_mask, generate_mask
 from CSET.operators.maths import differentiate, normalize
 from CSET.operators.regrid import regrid_onto_cube
@@ -315,26 +314,52 @@ def scz(wind_gust, pressure, temperature):
 
         ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
 
-        scz = t.copy(data=ridge_strength)
-        scz = normalize(scz)
+        scz_t = t.copy(data=ridge_strength)
+        scz_t = normalize(scz_t)
         dpdt = differentiate(p, "time")
         dpdt_mask = generate_mask(dpdt, "lt", 0.0)
 
-        scz = regrid_onto_cube(scz, dpdt_mask, method="Linear")
-        # scz = apply_mask(scz, dpdt_mask)
-        scz = differentiate(scz, "time")
-        scz.data[np.isnan(scz.data)] = 0
-        scz = normalize(scz)
-        test = collapse(
-            scz,
-            coordinate=["grid_latitude", "grid_longitude"],
-            method="PERCENTILE",
-            additional_percent=95,
+        scz_t = regrid_onto_cube(scz_t, dpdt_mask, method="Linear")
+        scz_t = differentiate(scz_t, "time")
+        scz_t.data[np.isnan(scz_t.data)] = 0
+        scz_t = normalize(scz_t)
+        scz_t.data[scz_t.data <= 0.0] = np.nan
+
+        coords = [coord.name() for coord in t.coords()]
+
+        axes = (
+            coords.index(get_cube_yxcoordname(t)[0]),
+            coords.index(get_cube_yxcoordname(t)[1]),
         )
-        scz.data[scz.data <= test.data] = np.nan
-        _i = ug
+
+        Uxx = gaussian_filter(ug.data, 3, axes=axes, order=(0, 2)) * 9
+        Uyy = gaussian_filter(ug.data, 3, axes=axes, order=(2, 0)) * 9
+        Uxy = gaussian_filter(ug.data, 3, axes=axes, order=(1, 1)) * 9
+
+        trace = Uxx + Uyy
+        det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
+
+        l1 = (trace + det) / 2
+        l2 = (trace - det) / 2
+
+        ridge_strength = -l2
+        ridge_strength[ridge_strength < 0.0] = 0.0
+
+        ratio = np.abs(l1) / np.abs(l2) + 1e-10
+
+        ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
+
+        scz_u = ug.copy(data=ridge_strength)
+        scz_u = normalize(scz_u)
+        scz_u = regrid_onto_cube(scz_u, dpdt_mask, method="Linear")
+        scz_u = apply_mask(scz_u, dpdt_mask)
+        scz_u = differentiate(scz_u, "time")
+        scz_u.data[np.isnan(scz_u.data)] = 0
+        scz_u = normalize(scz_u)
+        scz_u.data[scz_u.data <= 0.0] = np.nan
         # tdiff = differentiate(t, "grid_longitude")
         # scz = tdiff
+        scz = scz_u * scz_t
         scz.rename("SCZ")
         scz_list.append(scz)
     if len(scz_list) == 1:
