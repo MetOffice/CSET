@@ -24,6 +24,7 @@ from scipy.ndimage import gaussian_filter
 
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
+from CSET.operators.collapse import collapse
 from CSET.operators.filters import apply_mask, generate_mask
 from CSET.operators.maths import differentiate, normalize
 from CSET.operators.regrid import regrid_onto_cube
@@ -324,8 +325,11 @@ def scz(wind_gust, pressure, temperature):
         scz = differentiate(scz, "time")
         scz.data[np.isnan(scz.data)] = 0
         scz = normalize(scz)
-        test = scz.collapsed(
-            ["grid_latitdue,grid_longitude"], iris.analysis.PERCENTILE, 95
+        test = collapse(
+            scz,
+            coordinate=["grid_latitdue,grid_longitude"],
+            method="PERCENTILE",
+            additional_percent=95,
         )
         scz.data[scz.data <= test] = np.nan
         _i = ug
