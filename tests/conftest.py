@@ -1802,3 +1802,51 @@ def make_field(cube):
         return field
 
     return _make_field
+
+
+@pytest.fixture()
+def ERA5_pressure_read_only() -> iris.cube.Cube:
+    """Get ERA5 pressure to run tests on. It is NOT safe to modify."""
+    return read.read_cube("tests/test_data/curv/ERA5_pressure_for_CURV_calculation.nc")
+
+
+@pytest.fixture()
+def ERA5_pressure(ERA5_pressure_read_only) -> iris.cube.Cube:
+    """Get ERA5 pressure to run tests on. It is safe to modify."""
+    return ERA5_pressure_read_only.copy()
+
+
+@pytest.fixture()
+def CURV_default_read_only() -> iris.cube.Cube:
+    """Get CURV KGO to run tests on. It is NOT safe to modify."""
+    return read.read_cube("tests/test_data/curv/CURV_radius2000_defaults.nc")
+
+
+@pytest.fixture()
+def CURV_default(CURV_default_read_only) -> iris.cube.Cube:
+    """Get CURV KGO to run tests on. It is safe to modify."""
+    return CURV_default_read_only.copy()
+
+
+@pytest.fixture()
+def CURV_eight_points_read_only() -> iris.cube.Cube:
+    """Get CURV 8 point KGO to run tests on. It is NOT safe to modify."""
+    return read.read_cube("tests/test_data/curv/CURV_radius2000_points_toldefault.nc")
+
+
+@pytest.fixture()
+def CURV_eight_points(CURV_eight_points_read_only) -> iris.cube.Cube:
+    """Get CURV 8 point KGO to run tests on. It is safe to modify."""
+    return CURV_eight_points_read_only.copy()
+
+
+@pytest.fixture()
+def CURV_tol_read_only() -> iris.cube.Cube:
+    """Get CURV tolerance KGO to run tests on. It is NOT safe to modify."""
+    return read.read_cube("tests/test_data/curv/CURV_radius1000_points16_tol400.nc")
+
+
+@pytest.fixture()
+def CURV_tol(CURV_tol_read_only) -> iris.cube.Cube:
+    """Get CURV tolerance KGO to run tests on. It is safe to modify."""
+    return CURV_tol_read_only.copy()

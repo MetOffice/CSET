@@ -443,7 +443,7 @@ def test_colorbar_map_probabilities_axis(cube, tmp_working_dir):
 
 
 def test_colorbar_map_probabilities(cube, tmp_working_dir):
-    """Test to ensure colorbar picks up correct maap for cube of probabilities."""
+    """Test to ensure colorbar picks up correct map for cube of probabilities."""
     cube.rename("probability_of_temperature_>_276")
     cmap, levels, norm = _colormaps.colorbar_map_levels(cube)
     assert cmap == mpl.colors.ListedColormap(
@@ -561,4 +561,48 @@ def test_colorbar_feature_tracking_init_cube(cube):
     assert cmap.name == "Blues"
     assert cmap.get_under() is not None
     assert (levels == expected_levels).all()
+    assert (norm.boundaries == levels).all()
+
+
+def test_colorbar_map_curv_16points(cube, tmp_working_dir):
+    """Colorbar definition is found for a curv cube calculated with 16 points."""
+    cube.rename("CURV_calculated_from_16_radial_points")
+    cmap, levels, norm = _colormaps.colorbar_map_levels(cube)
+    assert cmap == mpl.colors.ListedColormap(
+        [
+            "dodgerblue",
+            "deepskyblue",
+            "skyblue",
+            "powderblue",
+            "white",
+            "peachpuff",
+            "lightsalmon",
+            "coral",
+            "red",
+        ]
+    )
+    assert levels == [-17, -15, -11, -7, -3, 3, 7, 11, 15, 17]
+    assert isinstance(norm, mpl.colors.BoundaryNorm)
+    assert (norm.boundaries == levels).all()
+
+
+def test_colorbar_map_curv_8points(cube, tmp_working_dir):
+    """Colorbar definition is found for a curv cube calculated with 8 points."""
+    cube.rename("CURV_calculated_from_8_radial_points")
+    cmap, levels, norm = _colormaps.colorbar_map_levels(cube)
+    assert cmap == mpl.colors.ListedColormap(
+        [
+            "dodgerblue",
+            "deepskyblue",
+            "skyblue",
+            "powderblue",
+            "white",
+            "peachpuff",
+            "lightsalmon",
+            "coral",
+            "red",
+        ]
+    )
+    assert levels == [-9, -7, -5, -3, -1, 1, 3, 5, 7, 9]
+    assert isinstance(norm, mpl.colors.BoundaryNorm)
     assert (norm.boundaries == levels).all()
