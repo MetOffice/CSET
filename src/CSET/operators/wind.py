@@ -290,16 +290,16 @@ def scz(wind_gust, pressure, temperature):
         iter_maybe(temperature),
         strict=True,
     ):
-        coords = [coord.name() for coord in ug.coords()]
+        coords = [coord.name() for coord in t.coords()]
 
         axes = (
-            coords.index(get_cube_yxcoordname(ug)[0]),
-            coords.index(get_cube_yxcoordname(ug)[1]),
+            coords.index(get_cube_yxcoordname(t)[0]),
+            coords.index(get_cube_yxcoordname(t)[1]),
         )
 
-        Uxx = gaussian_filter(ug.data, 3, axes=axes, order=(0, 2)) * 9
-        Uyy = gaussian_filter(ug.data, 3, axes=axes, order=(2, 0)) * 9
-        Uxy = gaussian_filter(ug.data, 3, axes=axes, order=(1, 1)) * 9
+        Uxx = gaussian_filter(t.data, 3, axes=axes, order=(0, 2)) * 9
+        Uyy = gaussian_filter(t.data, 3, axes=axes, order=(2, 0)) * 9
+        Uxy = gaussian_filter(t.data, 3, axes=axes, order=(1, 1)) * 9
 
         trace = Uxx + Uyy
         det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
@@ -314,7 +314,7 @@ def scz(wind_gust, pressure, temperature):
 
         ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
 
-        scz = ug.copy(data=ridge_strength)
+        scz = t.copy(data=ridge_strength)
         scz = normalize(scz)
         dpdt = differentiate(p, "time")
         dpdt_mask = generate_mask(dpdt, "lt", 0.0)
@@ -325,9 +325,9 @@ def scz(wind_gust, pressure, temperature):
         scz.data[np.isnan(scz.data)] = 0
         scz = normalize(scz)
         scz.data[scz.data <= 0.0] = np.nan
-
-        tdiff = differentiate(t, "grid_longitude")
-        scz = tdiff
+        _i = ug
+        # tdiff = differentiate(t, "grid_longitude")
+        # scz = tdiff
         scz.rename("SCZ")
         scz_list.append(scz)
     if len(scz_list) == 1:
