@@ -327,7 +327,7 @@ def scz(wind_gust, pressure, temperature):
         scz = normalize(scz)
         test = collapse(
             scz,
-            coordinate=["grid_latitdue,grid_longitude"],
+            coordinate=["grid_latitude,grid_longitude"],
             method="PERCENTILE",
             additional_percent=95,
         )
