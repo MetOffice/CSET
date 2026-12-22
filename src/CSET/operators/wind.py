@@ -331,7 +331,7 @@ def scz(wind_gust, pressure, temperature):
             method="PERCENTILE",
             additional_percent=95,
         )
-        scz.data[scz.data <= test] = np.nan
+        scz.data[scz.data <= test.data] = np.nan
         _i = ug
         # tdiff = differentiate(t, "grid_longitude")
         # scz = tdiff
