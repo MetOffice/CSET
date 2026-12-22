@@ -9,7 +9,6 @@ URL = https://metoffice.github.io/CSET
 # Load a list a model detail dictionaries.
 {% set models = get_models(ROSE_SUITE_VARIABLES) %}
 
-
 [scheduling]
 # Allow many concurrent cycles to maximise workflow parallelism.
 runahead limit = P100
