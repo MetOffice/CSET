@@ -324,7 +324,7 @@ def scz(wind_gust, pressure, temperature):
         scz = differentiate(scz, "time")
         scz.data[np.isnan(scz.data)] = 0
         scz = normalize(scz)
-        test = scz.collapse(
+        test = scz.collapsed(
             ["grid_latitdue,grid_longitude"], iris.analysis.PERCENTILE, 95
         )
         scz.data[scz.data <= test] = np.nan
