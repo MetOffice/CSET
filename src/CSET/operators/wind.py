@@ -325,11 +325,11 @@ def scz(wind_gust, pressure, temperature):
         scz.data[np.isnan(scz.data)] = 0
         scz = normalize(scz)
         scz.data[scz.data <= 0.0] = np.nan
-        scz.rename("SCZ")
-        scz_list.append(scz)
 
         tdiff = differentiate(t, "grid_longitude")
         scz = tdiff
+        scz.rename("SCZ")
+        scz_list.append(scz)
     if len(scz_list) == 1:
         return scz_list[0]
     else:
