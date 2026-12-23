@@ -14,7 +14,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Retrieve Global Precipitation Measurement (GPM) observations. Specific to the Met Office."""
+"""
+Retrieve Global Precipitation Measurement (GPM) observations.
+
+Configure using environment variables:
+    $SITE - Current site, used to select local archive path
+    $GPM_ARCHIVE_PATH - Override archive path
+    $GPM_PRODUCT - production, NRTlate, NRTearly
+    $CYLC_TASK_CYCLE_POINT - Current task cycle
+    $ANALYSIS_LENGTH - Duration to extract
+    $SUBAREA_TYPE, $SUBAREA_EXTENT - Subarea to extract
+    $PRESET_GPM_DOMAIN - Enable preset domains
+    $PRESET_GPM_DOMAIN_NAME - Name of preset domain
+    $ROSE_DATAC - Output base directory
+"""
 
 import ast
 import json
@@ -41,27 +54,35 @@ logger = logging.getLogger(__name__)
 iris.FUTURE.save_split_attrs = True
 iris.FUTURE.date_microseconds = True
 
-"""The local archive can be found at /data/users/gpm_imerg
+SITE = os.environ.get("SITE")
 
-There are two production versions of the data in the archive,
-V06 and V07. The link current_version points to the V07 data.
+if SITE == "metoffice":
+    # The local archive can be found at /data/users/gpm_imerg
 
-As of November 2026 the archive holds GPM V07 data
-from 1998-01-01 to 2025-09-30 inclusive.
-"""
+    # There are two production versions of the data in the archive,
+    # V06 and V07. The link current_version points to the V07 data.
 
-GPM_PATH_MET_OFFICE = (
-    Path(__file__).parent.parent / "file" / "restricted_gpm_met_office.json"
-)
+    # As of November 2026 the archive holds GPM V07 data
+    # from 1998-01-01 to 2025-09-30 inclusive.
 
-GPM_FILE_NAME_TEMPLATE = "gpm_imerg_production_V07B_%Y%m%d.nc"
-with open(GPM_PATH_MET_OFFICE, "rt") as file:
-    GPM_ARCHIVE_DIR = json.load(file)["GPM_ARCHIVE_DIR"]
+    GPM_PATH_MET_OFFICE = (
+        Path(__file__).parent.parent / "file" / "restricted_gpm_met_office.json"
+    )
+    with open(GPM_PATH_MET_OFFICE, "rt") as file:
+        GPM_ARCHIVE_DIR = json.load(file)["GPM_ARCHIVE_DIR"]
+
+if "GPM_ARCHIVE_DIR" in os.environ:
+    GPM_ARCHIVE_DIR = os.environ["GPM_ARCHIVE_DIR"]
+
+GPM_PRODUCT = os.environ.get("GPM_PRODUCT", "production")
+
+GPM_FILE_NAME_TEMPLATE = f"gpm_imerg_{GPM_PRODUCT}_V07B_%Y%m%d.nc"
 
 GPM_ARCHIVE_PATH = Path(GPM_ARCHIVE_DIR) / GPM_FILE_NAME_TEMPLATE
 GPM_DATA_PERIOD = isodate.parse_duration("PT24H")
 GPM_PRESET_DOMAINS: dict[str, list[float]] = {
     "ukv": [49.129, 59.395, -14.398, 3.659],
+    "access-a": [-46.8, -8.001, 109.504, 157.011],
 }
 
 
@@ -101,7 +122,7 @@ def fetch_gpm():
     )
     logger.info("Retrieving paths:\n%s", "\n".join(paths))
 
-    if eval(v["preset_gpm_domain"]):
+    if ast.literal_eval(v["preset_gpm_domain"]):
         subarea_type = "realworld"
         subarea_extent = _get_preset_gpm_domain(v["preset_gpm_domain_name"])
     else:
@@ -127,7 +148,7 @@ def fetch_gpm():
     daily_gpm_files = sorted(Path(cycle_data_dir).glob("*.nc"))
     gpm_var = "precipitation_flux"
 
-    cubes = iris.load(f"{cycle_data_dir}/gpm_imerg_production*.nc", gpm_var)
+    cubes = iris.load(f"{cycle_data_dir}/gpm_imerg_{GPM_PRODUCT}*.nc", gpm_var)
     merge_gpm_cube = _combine_gpm_cubes(cubes, start)
     merge_gpm_cube.var_name = f"gpm_{gpm_var}"
     merge_gpm_cube.long_name = f"gpm_{gpm_var}"
