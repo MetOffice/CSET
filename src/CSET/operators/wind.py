@@ -20,7 +20,7 @@ import logging
 
 import iris
 import numpy as np
-from scipy.ndimage import gaussian_filter
+from skimage.filters import hessian
 
 from CSET._common import iter_maybe
 from CSET.operators._utils import get_cube_yxcoordname
@@ -290,76 +290,26 @@ def scz(wind_gust, pressure, temperature):
         iter_maybe(temperature),
         strict=True,
     ):
-        coords = [coord.name() for coord in t.coords()]
+        _ft = differentiate(t, "time")
 
-        axes = (
-            coords.index(get_cube_yxcoordname(t)[0]),
-            coords.index(get_cube_yxcoordname(t)[1]),
-        )
-
-        Uxx = gaussian_filter(t.data, 3, axes=axes, order=(0, 2)) * 9
-        Uyy = gaussian_filter(t.data, 3, axes=axes, order=(2, 0)) * 9
-        Uxy = gaussian_filter(t.data, 3, axes=axes, order=(1, 1)) * 9
-
-        trace = Uxx + Uyy
-        det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
-
-        l1 = (trace + det) / 2
-        l2 = (trace - det) / 2
-
-        ridge_strength = -l2
-        ridge_strength[ridge_strength < 0.0] = 0.0
-
-        ratio = np.abs(l1) / np.abs(l2) + 1e-10
-
-        ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
-
-        scz_t = t.copy(data=ridge_strength)
-        scz_t = normalize(scz_t)
         dpdt = differentiate(p, "time")
         dpdt_mask = generate_mask(dpdt, "lt", 0.0)
 
-        scz_t = regrid_onto_cube(scz_t, dpdt_mask, method="Linear")
-        scz_t = differentiate(scz_t, "time")
-        scz_t.data[np.isnan(scz_t.data)] = 0
-        scz_t = normalize(scz_t)
-        scz_t.data[scz_t.data <= 0.0] = np.nan
-
         coords = [coord.name() for coord in t.coords()]
 
-        axes = (
+        _axes = (
             coords.index(get_cube_yxcoordname(t)[0]),
             coords.index(get_cube_yxcoordname(t)[1]),
         )
-
-        Uxx = gaussian_filter(ug.data, 3, axes=axes, order=(0, 2)) * 9
-        Uyy = gaussian_filter(ug.data, 3, axes=axes, order=(2, 0)) * 9
-        Uxy = gaussian_filter(ug.data, 3, axes=axes, order=(1, 1)) * 9
-
-        trace = Uxx + Uyy
-        det = np.sqrt((Uxx - Uyy) ** 2 + 4 * Uxy**2)
-
-        l1 = (trace + det) / 2
-        l2 = (trace - det) / 2
-
-        ridge_strength = -l2
-        ridge_strength[ridge_strength < 0.0] = 0.0
-
-        ratio = np.abs(l1) / np.abs(l2) + 1e-10
-
-        ridge_strength *= np.exp(-(ratio**2) / (2 * 0.5**2))
-
-        scz_u = ug.copy(data=ridge_strength)
-        scz_u = normalize(scz_u)
-        scz_u = regrid_onto_cube(scz_u, dpdt_mask, method="Linear")
+        nug = normalize(ug)
+        scz_u = regrid_onto_cube(nug, dpdt_mask, method="Linear")
         scz_u = apply_mask(scz_u, dpdt_mask)
         scz_u = differentiate(scz_u, "time")
-        scz_u.data[np.isnan(scz_u.data)] = 0
-        scz_u = normalize(scz_u)
-        scz_u.data[scz_u.data <= 0.0] = np.nan
-        # tdiff = differentiate(t, "grid_longitude")
-        # scz = tdiff
-        scz = scz_u * scz_t
+
+        scz = scz_u.copy()
+        for i, t in enumerate(scz_u.slices_over("time")):
+            scz.data[i, :] = hessian(t.data, sigmas=range(2, 3))
+        scz.data[scz.data == 0] = np.nan
         scz.rename("SCZ")
         scz_list.append(scz)
     if len(scz_list) == 1:
