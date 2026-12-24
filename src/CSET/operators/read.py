@@ -1298,6 +1298,18 @@ def _proleptic_gregorian_fix(cube: iris.cube.Cube):
         pass
 
 
+def _parse_time_origin(time_origin: str) -> datetime.datetime:
+    """Parse a time_origin attribute, raising a ValueError if not recognised.
+
+    LFRic uses ISO 8601, while the UM uses DD-MMM-YYYY:HH:MM:SS, for example
+    17-JUL-2025:00:00:00.
+    """
+    try:
+        return datetime.datetime.fromisoformat(time_origin)
+    except ValueError:
+        return datetime.datetime.strptime(time_origin, "%d-%b-%Y:%H:%M:%S")
+
+
 def _lfric_time_callback(cube: iris.cube.Cube):
     """Fix time coordinate metadata if missing dimensions.
 
@@ -1323,9 +1335,17 @@ def _lfric_time_callback(cube: iris.cube.Cube):
 
         if not cube.coords("forecast_reference_time"):
             try:
-                init_time = datetime.datetime.fromisoformat(
-                    tcoord.attributes["time_origin"]
+                init_time = _parse_time_origin(tcoord.attributes["time_origin"])
+            except KeyError:
+                logger.debug(
+                    "Cannot find forecast_reference_time, but no `time_origin` attribute to construct it from."
                 )
+            except ValueError:
+                _log_once(
+                    f"Cannot construct forecast_reference_time from unrecognised `time_origin`: {tcoord.attributes['time_origin']}",
+                    level=logging.WARNING,
+                )
+            else:
                 frt_point = tcoord.units.date2num(init_time)
                 frt_coord = iris.coords.AuxCoord(
                     frt_point,
@@ -1334,10 +1354,6 @@ def _lfric_time_callback(cube: iris.cube.Cube):
                     long_name="forecast_reference_time",
                 )
                 cube.add_aux_coord(frt_coord)
-            except KeyError:
-                logger.debug(
-                    "Cannot find forecast_reference_time, but no `time_origin` attribute to construct it from."
-                )
 
         # Construct forecast_period axis (forecast lead time) if it doesn't exist.
         if not cube.coords("forecast_period"):
