@@ -796,6 +796,39 @@ def test_lfric_time_callback_forecast_reference_time(slammed_lfric_cube):
     assert all(ref_time_coord.points == [455832])
 
 
+@pytest.mark.parametrize("time_origin", ["2022-01-01T00:00:00", "01-JAN-2022:00:00:00"])
+def test_lfric_time_callback_time_origin_formats(slammed_lfric_cube, time_origin):
+    """Check that LFRic and UM time_origin formats give the same coordinates."""
+    slammed_lfric_cube.remove_coord("forecast_reference_time")
+    slammed_lfric_cube.remove_coord("forecast_period")
+    slammed_lfric_cube.coord("time").attributes["time_origin"] = time_origin
+
+    read._lfric_time_callback(slammed_lfric_cube)
+
+    assert slammed_lfric_cube.coord("forecast_reference_time").points == [455832]
+    assert all(slammed_lfric_cube.coord("forecast_period").points == [1, 2, 3, 4, 5, 6])
+
+
+def test_lfric_time_callback_unrecognised_time_origin(slammed_lfric_cube, caplog):
+    """Check that an unrecognised time_origin warns rather than stopping the read."""
+    slammed_lfric_cube.remove_coord("forecast_reference_time")
+    slammed_lfric_cube.remove_coord("forecast_period")
+    slammed_lfric_cube.coord("time").attributes["time_origin"] = "not a time"
+    # Ensure the message hasn't already been logged by another test.
+    read._log_once.cache_clear()
+
+    read._lfric_time_callback(slammed_lfric_cube)
+
+    assert not slammed_lfric_cube.coords("forecast_reference_time")
+    assert not slammed_lfric_cube.coords("forecast_period")
+    _, level, message = caplog.record_tuples[0]
+    assert level == logging.WARNING
+    assert (
+        message
+        == "Cannot construct forecast_reference_time from unrecognised `time_origin`: not a time"
+    )
+
+
 def test_lfric_time_callback_forecast_period(slammed_lfric_cube):
     """Check that read callback creates an appropriate forecast_period dimension."""
     slammed_lfric_cube.remove_coord("forecast_period")
