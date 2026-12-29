@@ -149,7 +149,7 @@ class RawRecipe:
         model_ids: int | str | list[int | str],
         variables: dict[str, Any],
         aggregation: bool,
-        ancillary: bool,
+        ancillary: bool = False,
     ) -> None:
         self.recipe = recipe
         self.model_ids = model_ids if isinstance(model_ids, list) else [model_ids]
