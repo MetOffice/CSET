@@ -86,7 +86,7 @@ def run():
         input=body,
         text=True,
         check=True,
-        shell=True,
+        shell=False,
     )
 
 
