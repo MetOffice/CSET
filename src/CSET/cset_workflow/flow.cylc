@@ -5,10 +5,11 @@ description = Workflow for running CSET.
 URL = https://metoffice.github.io/CSET
 
 # Import all of our Jinja utilities for use in the workflow.
-{% from "jinja_utils" import b64json, get_models %}
+{% from "jinja_utils" import get_models, expand_fields %}
+{% set SURFACE_FIELDS = expand_fields(SURFACE_FIELDS) %}
+{% set _ = ROSE_SUITE_VARIABLES.update({"SURFACE_FIELDS": SURFACE_FIELDS}) %}
 # Load a list a model detail dictionaries.
 {% set models = get_models(ROSE_SUITE_VARIABLES) %}
-
 
 [scheduling]
 # Allow many concurrent cycles to maximise workflow parallelism.
