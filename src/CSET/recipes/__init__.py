@@ -131,6 +131,9 @@ class RawRecipe:
         Recipe variables to be inserted into $VAR placeholders in the recipe.
     aggregation: bool
         Whether this is an aggregation recipe or just a single case.
+    ancillary: bool = False
+        Whether this is an ancillary recipe or not.
+
 
     Returns
     -------
