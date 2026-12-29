@@ -1,0 +1,2289 @@
+################################################################################
+# Diagnostics
+################################################################################
+
+[Diagnostics]
+ns=Diagnostics
+sort-key=sec-c
+title=Diagnostics
+
+################################################################################
+# Spatial (2D map) fields
+################################################################################
+
+[Diagnostics/Fields]
+ns=Diagnostics/Fields
+sort-key=sec-c1
+title=Surface (2D) fields
+
+# Surface fields.
+[template variables=SURFACE_FIELDS]
+ns=Diagnostics/Fields
+title=Surface (2D) fields
+description=Surface (2D) diagnostic variables for analysis.
+help=Quoted variable names for surface (2D) variables. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be be used instead.
+compulsory=true
+type=python_list
+widget[rose-config-edit]=rose.config_editor.valuewidget.choice.ChoicesValueWidget
+    --format=python
+    --editable
+    {% for f in SURFACE_FIELD_NAMES %}
+    {{ f }}
+    {% endfor %}
+sort-key=c1surface1
+
+[template variables=SPATIAL_SURFACE_FIELD]
+ns=Diagnostics/Fields
+description=Create spatially mapped plots for the specified surface fields.
+type=python_boolean
+compulsory=true
+sort-key=c1surface2
+
+[template variables=SPATIAL_SURFACE_FIELD_METHOD]
+ns=Diagnostics/Fields
+description=Select analysis method(s) for output mapped plots. Add all options required.
+            Leave blank or set to "SEQ" (sequence) for plots each diagnostic output time.
+            For time-collapsed outputs over each analysis period, set to "MEAN", "MAX", "MIN", "STD_DEV" etc.
+help=Quoted analysis methods. Settings should be based on available iris.analysis methods for collapsing cube dimensions.
+type=python_list
+compulsory=true
+sort-key=c1surface2a
+
+[template variables=SPATIAL_SURFACE_FIELD_AGGREGATION]
+ns=Diagnostics/Fields
+description=Create case aggregated spatial plots for the specified surface fields.
+            Select all options required.
+       Option1: Aggregate mean by lead time.
+       Option2: Aggregate mean by hour of day.
+       Option3: Aggregate mean by validity time.
+       Option4: All cases aggregated to single mean spatial plot.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c1surface2b
+
+[template variables=SPATIAL_DIFFERENCE_SURFACE_FIELD]
+ns=Diagnostics/Fields
+description=Create spatially mapped difference plots for the specified surface fields.
+            The analysis method(s) set in SPATIAL_SURFACE_FIELD_METHOD will be used.
+type=python_boolean
+compulsory=true
+sort-key=c1surface3
+
+[template variables=SPATIAL_DIFFERENCE_SURFACE_FIELD_AGGREGATION]
+ns=Diagnostics/Fields
+description=Create case aggregated spatial difference plots for the specified surface fields.
+            Select all options required.
+       Option1: Aggregate mean by lead time.
+       Option2: Aggregate mean by hour of day.
+       Option3: Aggregate mean by validity time.
+       Option4: All cases aggregated to single mean spatial plot.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c1surface3b
+
+[template variables=TIMESERIES_SURFACE_FIELD]
+ns=Diagnostics/Fields
+description=Create time series plots of specified surface fields.
+            Calculated as domain (or sub-area) mean.
+type=python_boolean
+compulsory=true
+sort-key=c1surface4
+
+[template variables=TIMESERIES_SURFACE_FIELD_AGGREGATION]
+ns=Diagnostics/Fields
+description=Create case aggregated time series plots of specified surface fields.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time (requires overlapping times).
+       Option4: All cases aggregated to single timeseries (assumes no overlapping times).
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c1surface4b
+
+[template variables=TIMESERIES_SURFACE_FIELD_SEA_ONLY]
+ns=Diagnostics/Fields
+description=Create time series plots for specific surface fields filtered
+            with a land mask so only sea area remains. Calculated as domain (or sub-area) mean.
+            Variables must be on the same grid as the land-sea mask.
+            Requires: land_binary_mask.
+type=python_boolean
+compulsory=true
+sort-key=c1surface4c
+
+[template variables=TIMESERIES_SURFACE_FIELD_LAND_ONLY]
+ns=Diagnostics/Fields
+description=Create time series plots for specific surface fields filtered
+            with a sea mask so only land area remains. Calculated as domain (or sub-area) mean.
+            Variables must be on the same grid as the land-sea mask.
+            Requires: land_binary_mask.
+type=python_boolean
+compulsory=true
+sort-key=c1surface4d
+
+
+[template variables=HISTOGRAM_SURFACE_FIELD]
+ns=Diagnostics/Fields
+description=Create histogram plots of specified surface fields.
+            Use HISTOGRAM_SURFACE_FIELD_SEQUENCE to set plotting mode.
+type=python_boolean
+compulsory=true
+sort-key=c1surface5
+
+[template variables=HISTOGRAM_SURFACE_FIELD_SEQUENCE]
+ns=Diagnostics/Fields
+description=Select analysis method for output surface field histograms.
+            Set to True for histogram at each model output time.
+            Set to False for single histogram of all times in output.
+type=python_boolean
+compulsory=true
+sort-key=c1surface5a
+
+[template variables=HISTOGRAM_SURFACE_FIELD_AGGREGATION]
+ns=Diagnostics/Fields
+description=Create case aggregated histogram plots of specified surface fields.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time
+       Option4: All cases aggregated to single histogram
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c1surface5b
+
+[template variables=SURFACE_SINGLE_POINT_TIME_SERIES]
+ns=Diagnostics/Fields
+description=Plot a time series at a single specified location in a surface field.
+help=Include values of desired longitude and latitude.
+type=python_boolean
+compulsory=true
+trigger=template variables=LATITUDE_POINT: True;
+        template variables=LONGITUDE_POINT: True;
+        template variables=LATLON_IN_TYPE: True;
+        template variables=SINGLE_POINT_METHOD: True;
+sort-key=c1surface6
+
+[template variables=LATITUDE_POINT]
+ns=Diagnostics/Fields
+description=Latitude of selected point.
+help=The latitude must exist within the domain. Value should be a float: for example, -1.5.
+type=real
+compulsory=true
+sort-key=c1surface6b
+
+[template variables=LONGITUDE_POINT]
+ns=Diagnostics/Fields
+description=Longitude of selected point.
+help=The longitude must exist within the domain. Value should be a float: for example, 0.8.
+type=real
+compulsory=true
+sort-key=c1surface6c
+
+[template variables=LATLON_IN_TYPE]
+ns=Diagnostics/Fields
+description=Method used to map model data onto selected gridpoints.
+help=This switch indicates whether the selected latitude longitude coordinates are on the real world grid or
+    the rotated grid specified by the input data.
+values="realworld", "rotated"
+compulsory=true
+sort-key=c1surface6a
+
+[template variables=SINGLE_POINT_METHOD]
+ns=Diagnostics/Fields
+description=Method used to map model data onto selected gridpoints.
+help=Method used to map model data onto selected gridpoints. These are regrid methods available in Iris.
+values="Nearest", "Linear"
+compulsory=true
+sort-key=c1surface6d
+
+[template variables=SPATIAL_STRUCTURAL_SIMILARITY_SURFACE_FIELD]
+ns=Diagnostics/Fields
+description=Create spatially mapped structural similarity plots for
+            the specified surface fields. The analysis method(s) set
+            in SPATIAL_SURFACE_FIELD_METHOD will be used.
+help=Requires a field with a time coordinate of "time" or "hour".
+type=python_boolean
+compulsory=true
+sort-key=c1surface7
+
+[template variables=MEAN_STRUCTURAL_SIMILARITY_SURFACE_FIELD]
+ns=Diagnostics/Fields
+description=Create time series plots of the mean structural similarity
+            for specified surface fields.
+            Calculated as domain (or sub-area) mean.
+help=Requires a field with a time coordinate of "time" or "hour".
+type=python_boolean
+compulsory=true
+sort-key=c1surface7b
+
+[template variables=SPECTRUM_SURFACE_FIELD]
+ns=Diagnostics/Fields
+description=Create power spectra plots of specified surface fields.
+            Use SPECTRUM_SURFACE_FIELD_SEQUENCE to set plotting mode.
+type=python_boolean
+compulsory=true
+sort-key=c1surface8
+
+[template variables=SPECTRUM_SURFACE_FIELD_SEQUENCE]
+ns=Diagnostics/Fields
+description=Select analysis method for output surface field spectra.
+            Set to True for spectrum at each model output time.
+            Set to False for a spectrum of each ensemble member.
+type=python_boolean
+compulsory=true
+sort-key=c1surface8a
+
+[template variables=SPECTRUM_SURFACE_FIELD_AGGREGATION]
+ns=Diagnostics/Fields
+description=Create aggregated power spectrum plots for surface.
+            Select all options required.
+       Option1: One plot per case date. Each plot shows the mean power spectrum
+                over all times within that case.
+       Option2: A single plot. It shows the mean power spectrum over all times
+                from all cases combined.
+type=python_boolean,python_boolean
+compulsory=true
+sort-key=c1surface8b
+
+
+#######################################################################
+# Pressure level fields.
+[Diagnostics/Pressure]
+ns=Diagnostics/Pressure
+sort-key=sec-c2
+title=Pressure level fields
+
+[template variables=PRESSURE_LEVEL_FIELDS]
+[template variables=PRESSURE_LEVEL_FIELDS]
+ns=Diagnostics/Pressure
+title=Pressure level fields
+description=Pressure level diagnostic variables for analysis.
+help=Variable names for pressure level variables. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be used instead. Pick from the list or type your own.
+compulsory=true
+type=python_list
+widget[rose-config-edit]=rose.config_editor.valuewidget.choice.ChoicesValueWidget
+    --editable --format=python
+    zonal_wind_at_pressure_levels,
+    meridional_wind_at_pressure_levels,
+    vertical_wind_at_pressure_levels,
+    temperature_at_pressure_levels,
+    wet_bulb_potential_temperature_at_pressure_levels,
+    potential_vorticity_at_pressure_levels,
+    geopotential_height_at_pressure_levels,
+    relative_humidity_wrt_ice_at_pressure_levels,
+    vapour_specific_humidity_at_pressure_levels_for_climate_averaging
+sort-key=c2pressure1
+
+[template variables=PRESSURE_LEVELS]
+ns=Diagnostics/Pressure
+description=List of pressure levels to generate plots for.
+help=A list of integer pressure levels in hPa in python list format. E.g: [850, 1000]
+type=python_list
+compulsory=true
+sort-key=c2pressure2
+
+[template variables=SPATIAL_PLEVEL_FIELD]
+ns=Diagnostics/Pressure
+description=Create spatially mapped plots for the specified pressure level fields.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure3
+
+[template variables=SPATIAL_PLEVEL_FIELD_METHOD]
+ns=Diagnostics/Pressure
+description=Select analysis method(s) for output mapped plots. Add all options required.
+            Leave blank or set to "SEQ" (sequence) for plots each diagnostic output time.
+            For time-collapsed outputs over each analysis period, set to "MEAN", "MAX", "MIN", "STD" etc.
+help=Quoted analysis methods. Settings should be based on available iris.analysis methods for collapsing cube dimensions.
+type=python_list
+compulsory=true
+sort-key=c2pressure3a
+
+[template variables=SPATIAL_PLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/Pressure
+description=Create case aggregated spatial plots for the specified pressure level fields.
+            Select all options required.
+       Option1: Aggregate mean by lead time.
+       Option2: Aggregate mean by hour of day.
+       Option3: Aggregate mean by validity time.
+       Option4: All cases aggregated to single mean spatial plot.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure3b
+
+[template variables=SPATIAL_DIFFERENCE_PLEVEL_FIELD]
+ns=Diagnostics/Pressure
+description=Create spatially mapped difference plots for the specified pressure level fields.
+            The analysis method(s) set in SPATIAL_PLEVEL_FIELD_METHOD will be used.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure4
+
+[template variables=SPATIAL_DIFFERENCE_PLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/Pressure
+description=Create case aggregated spatial difference plots for the specified pressure level fields.
+            Select all options required.
+       Option1: Aggregate mean by lead time.
+       Option2: Aggregate mean by hour of day.
+       Option3: Aggregate mean by validity time.
+       Option4: All cases aggregated to single mean spatial plot
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure4b
+
+[template variables=TIMESERIES_PLEVEL_FIELD]
+ns=Diagnostics/Pressure
+description=Create time series plots for the specified pressure level fields.
+            Calculated as domain (or sub-area) mean.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure5
+
+[template variables=TIMESERIES_PLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/Pressure
+description=Create case aggregated time series plots for the specified pressure level fields.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time (requires overlapping times).
+       Option4: All cases aggregated to single timeseries (assumes no overlapping times).
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure5b
+
+[template variables=HISTOGRAM_PLEVEL_FIELD]
+ns=Diagnostics/Pressure
+description=Create histogram plots of specified pressure level fields.
+            Use HISTOGRAM_PLEVEL_FIELD_SEQUENCE to set plotting mode.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure6
+
+[template variables=HISTOGRAM_PLEVEL_FIELD_SEQUENCE]
+ns=Diagnostics/Pressure
+description=Select analysis method for output pressure level histograms.
+            Set to True for histogram at each model output time.
+            Set to False for single histogram of all times in output.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure6a
+
+[template variables=HISTOGRAM_PLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/Pressure
+description=Create case aggregated histogram plots for specified pressure levels.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time.
+       Option4: All cases aggregated to single histogram.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure6b
+
+[template variables=PROFILE_PLEVEL]
+ns=Diagnostics/Pressure
+description=Domain averaged vertical profile on pressure levels.
+            The analysis method(s) set in SPATIAL_PLEVEL_FIELD_METHOD will be used.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure7
+
+[template variables=PROFILE_PLEVEL_AGGREGATION]
+ns=Diagnostics/Pressure
+description=Aggregate domain averaged vertical profile on pressure levels for each time.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time.
+       Option4: All cases aggregated to single profile.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure7b
+
+[template variables=EXTRACT_PLEVEL_TRANSECT]
+ns=Diagnostics/Pressure
+description=Plot a cross section of a variable using pressure level data.
+help=This functionality extracts a column along each point of the transect for
+     a given variable. The number of points along the transect is determined
+     by calculating the length of the transect in degrees, and dividing this
+     by the minimum grid spacing within the domain. Additional dimensions
+     (time, ensemble) are accepted and returned as a cross section. This allows
+     the user to compute slices through features of meteorological interest,
+     such as transects through valleys, or through frontal systems/cyclones.
+type=python_boolean
+trigger=template variables=PLEVEL_TRANSECT_STARTCOORDS: True;
+        template variables=PLEVEL_TRANSECT_FINISHCOORDS: True;
+        template variables=PLEVEL_TRANSECT_AGGREGATION: True;
+        template variables=PLEVEL_TRANSECT_DIFFERENCE: True;
+        template variables=PLEVEL_TRANSECT_AGGREGATION_DIFFERENCE: True;
+compulsory=true
+sort-key=c2pressure8
+
+[template variables=PLEVEL_TRANSECT_STARTCOORDS]
+ns=Diagnostics/Pressure
+description=Start latitude, longitude of the cross section.
+help=The latitude, longitude coordinate in the model coordinate system where the
+     cross section will start i.e. the furthest left hand point of the plot,
+     where the x axis is distance along transect, and y axis is pressure level.
+type=real,real
+compulsory=true
+sort-key=c2pressure8a
+
+[template variables=PLEVEL_TRANSECT_FINISHCOORDS]
+ns=Diagnostics/Pressure
+description=Finish latitude, longitude of the cross section.
+help=The latitude, longitude coordinate in the model coordinate system where the
+     cross section will finish i.e. the furthest right hand point of the plot,
+     where the x axis is distance along transect, and y axis is pressure level.
+type=real,real
+compulsory=true
+sort-key=c2pressure8b
+
+[template variables=PLEVEL_TRANSECT_AGGREGATION]
+ns=Diagnostics/Pressure
+description=Aggregate transects for each time.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time.
+       Option4: All cases aggregated to single profile.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure8c
+
+[template variables=PLEVEL_TRANSECT_DIFFERENCE]
+ns=Diagnostics/Pressure
+description=Compute transect differences between two models.
+type=python_boolean
+trigger=template variables=PLEVEL_TRANSECT_AGGREGATION_DIFFERENCE: True;
+compulsory=true
+sort-key=c2pressure8d
+
+[template variables=PLEVEL_TRANSECT_AGGREGATION_DIFFERENCE]
+ns=Diagnostics/Pressure
+description=Aggregate transects for each time, and compute difference between
+            two models.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time.
+       Option4: All cases aggregated to single profile.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure8e
+
+[template variables=SPECTRUM_PLEVEL_FIELD]
+ns=Diagnostics/Pressure
+description=Create spectrum of specified pressure level fields.
+            Use SPECTRUM_PLEVEL_FIELD_SEQUENCE to set plotting mode.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure9
+
+[template variables=SPECTRUM_PLEVEL_FIELD_SEQUENCE]
+ns=Diagnostics/Pressure
+description=Select analysis method for output pressure level spectra.
+            Set to True for spectrum at each model output time.
+            Set to False for a spectrum of each ensemble member.
+type=python_boolean
+compulsory=true
+sort-key=c2pressure9a
+
+[template variables=SPECTRUM_PLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/Pressure
+description=Create aggregated power spectrum plots for specified pressure levels.
+            Select all options required.
+       Option1: One plot per case date. Each plot shows the mean power spectrum
+                over all times within that case.
+       Option2: A single plot. It shows the mean power spectrum over all times
+                from all cases combined.
+type=python_boolean,python_boolean
+compulsory=true
+sort-key=c2pressure9b
+
+[template variables=SPATIAL_STRUCTURAL_SIMILARITY_PLEVEL_FIELD]
+ns=Diagnostics/Pressure
+description=Create spatially mapped structural similarity plots for
+            the specified pressure level fields and levels. The
+            analysis method(s) set in SPATIAL_PLEVEL_FIELD_METHOD
+            will be used.
+help=Requires a field with a time coordinate of "time" or "hour".
+type=python_boolean
+compulsory=true
+sort-key=c2pressure9e
+
+[template variables=MEAN_STRUCTURAL_SIMILARITY_PLEVEL_FIELD]
+ns=Diagnostics/Pressure
+description=Create time series plots of the mean structural similarity
+            for specified pressure level fields and levels.
+            Calculated as domain (or sub-area) mean.
+help=Requires a field with a time coordinate of "time" or "hour".
+type=python_boolean
+compulsory=true
+sort-key=c2pressure9f
+
+
+########################################################################
+# Model-level fields.
+[Diagnostics/ModelLevel]
+ns=Diagnostics/ModelLevel
+sort-key=sec-c3
+title=Model level fields
+
+[template variables=MODEL_LEVEL_FIELDS]
+ns=Diagnostics/ModelLevel
+title=Model level fields
+description=Model level diagnostic variables for analysis.
+help=Quoted variable names for model level variables. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be be used instead.
+compulsory=true
+type=python_list
+sort-key=c3modellevel1
+
+[template variables=MODEL_LEVELS]
+ns=Diagnostics/ModelLevel
+description=List of model levels to generate plots for.
+help=Include an integer list of model levels in python list format, e.g: [1, 2, 3, 4]
+type=python_list
+compulsory=true
+sort-key=c3modellevel2
+
+[template variables=SPATIAL_MLEVEL_FIELD]
+ns=Diagnostics/ModelLevel
+description=Create spatially mapped plots for the specified model level fields.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel3
+
+[template variables=SPATIAL_MLEVEL_FIELD_METHOD]
+ns=Diagnostics/ModelLevel
+description=Select analysis method(s) for output mapped plots. Add all options required.
+            Leave blank or set to "SEQ" (sequence) for plots each diagnostic output time.
+            For time-collapsed outputs over each analysis period, set to "MEAN", "MAX", "MIN", "STD" etc.
+help=Quoted analysis methods. Settings should be based on available iris.analysis methods for collapsing cube dimensions.
+type=python_list
+compulsory=true
+sort-key=c3modellevel3a
+
+[template variables=SPATIAL_MLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/ModelLevel
+description=Create aggregated spatial plots for specified model level fields.
+            Select all options required.
+       Option1: Aggregate mean by lead time.
+       Option2: Aggregate mean by hour of day.
+       Option3: Aggregate mean by validity time.
+       Option4: All cases aggregated to single mean spatial plot.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c3modellevel3b
+
+[template variables=SPATIAL_DIFFERENCE_MLEVEL_FIELD]
+ns=Diagnostics/ModelLevel
+description=Create spatially mapped difference plots for the specified model level fields.
+            The analysis method(s) set in SPATIAL_MLEVEL_FIELD_METHOD will be used.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel4
+
+[template variables=SPATIAL_DIFFERENCE_MLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/ModelLevel
+description=Create case aggregated spatial difference plots for the specified model level fields.
+            Select all options required.
+       Option1: Aggregate mean by lead time.
+       Option2: Aggregate mean by hour of day.
+       Option3: Aggregate mean by validity time.
+       Option4: All cases aggregated to single mean spatial plot.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c3modellevel4b
+
+[template variables=TIMESERIES_MLEVEL_FIELD]
+ns=Diagnostics/ModelLevel
+description=Create time series plots for the specified model level fields.
+            Calculated as domain (or sub-area) mean.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel5
+
+[template variables=TIMESERIES_MLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/ModelLevel
+description=Create case aggregated time series plots for the specified model level fields.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time (requires overlapping times).
+       Option4: All cases aggregated to single timeseries (assumes no overlapping times).
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c3modellevel5b
+
+[template variables=HISTOGRAM_MLEVEL_FIELD]
+ns=Diagnostics/ModelLevel
+description=Create histogram plots of specified model level fields.
+            Use HISTOGRAM_MLEVEL_FIELD_SEQUENCE to set plotting mode.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel6
+
+[template variables=HISTOGRAM_MLEVEL_FIELD_SEQUENCE]
+ns=Diagnostics/ModelLevel
+description=Select analysis method for output model level histograms.
+            Set to True for histogram at each model output time.
+            Set to False for single histogram for all times in output.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel6a
+
+[template variables=HISTOGRAM_MLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/ModelLevel
+description=Create case aggregated histogram plots for specified model level fields.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time
+       Option4: All cases aggregated to single histogram
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c3modellevel6b
+
+[template variables=PROFILE_MLEVEL]
+ns=Diagnostics/ModelLevel
+description=Domain averaged vertical profile on model levels.
+            The analysis method(s) set in SPATIAL_SURFACE_FIELD_METHOD will be used.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel7
+
+[template variables=PROFILE_MLEVEL_AGGREGATION]
+ns=Diagnostics/ModelLevel
+description=Aggregate domain averaged vertical profile on model levels for each time.
+            Select all options required.
+       Option1: Aggregate by lead time.
+       Option2: Aggregate by hour of day.
+       Option3: Aggregate by validity time.
+       Option4: All cases aggregated to single profile.
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=c3modellevel7b
+
+[template variables=EXTRACT_MLEVEL_TRANSECT]
+ns=Diagnostics/ModelLevel
+description=Plot a cross section of model_level_number for variables.
+help=This functionality extracts data for each variable and extracts a column
+     along each point of the transect. The number of points along the transect
+     is determined by calculating the length of the transect in degrees, and
+     dividing this by the minimum grid spacing within the domain. Additional
+     dimensions (time, ensemble) are accepted and returned as a cross section.
+     This allows the user to compute slices through features of meteorological
+     interest, such as transects through valleys, or through a front as it
+     passes through.
+type=python_boolean
+trigger=template variables=MLEVEL_TRANSECT_STARTCOORDS: True;
+        template variables=MLEVEL_TRANSECT_FINISHCOORDS: True;
+compulsory=true
+sort-key=c3modellevel8
+
+[template variables=MLEVEL_TRANSECT_STARTCOORDS]
+ns=Diagnostics/ModelLevel
+description=Start latitude, longitude of the cross section.
+help=The latitude, longitude coordinate in the model coordinate system where the
+     cross section will start i.e. the furthest left hand point of the plot,
+     where the x axis is distance along transect, and y axis is pressure level).
+type=real,real
+compulsory=true
+sort-key=c3modellevel8b
+
+[template variables=MLEVEL_TRANSECT_FINISHCOORDS]
+ns=Diagnostics/ModelLevel
+description=Finish latitude, longitude of the cross section.
+help=The latitude, longitude coordinate in the model coordinate system where the
+     cross section will finish i.e. the furthest right hand point of the plot,
+     where the x axis is distance along transect, and y axis is pressure level.
+type=real,real
+compulsory=true
+sort-key=c3modellevel8c
+
+[template variables=SPECTRUM_MLEVEL_FIELD]
+ns=Diagnostics/ModelLevel
+description=Create spectrum of specified model level fields.
+            Use SPECTRUM_MLEVEL_FIELD_SEQUENCE to set plotting mode.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel9
+
+[template variables=SPECTRUM_MLEVEL_FIELD_SEQUENCE]
+ns=Diagnostics/ModelLevel
+description=Select analysis method for output model level spectrum.
+            Set to True for spectrum at each model output time.
+            Set to False for a spectrum of each ensemble member.
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel9a
+
+[template variables=SPECTRUM_MLEVEL_FIELD_AGGREGATION]
+ns=Diagnostics/ModelLevel
+description=Create aggregated power spectrum plots for specified model levels.
+            Select all options required.
+       Option1: Mean over all times in single case.
+       Option2: Mean over all times in multiple cases.
+type=python_boolean,python_boolean
+compulsory=true
+sort-key=c3modellevel9b
+
+[template variables=SPATIAL_STRUCTURAL_SIMILARITY_MLEVEL]
+ns=Diagnostics/ModelLevel
+description=Create spatially mapped structural similarity plots for
+            the specified model level fields and levels. The analysis method(s) set
+            in SPATIAL_MLEVEL_FIELD_METHOD will be used.
+help=Requires a field with a time coordinate of "time" or "hour".
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel9e
+
+[template variables=MEAN_STRUCTURAL_SIMILARITY_MLEVEL]
+ns=Diagnostics/ModelLevel
+description=Create time series plots of the mean structural similarity
+            for specified model level fields and levels.
+            Calculated as domain (or sub-area) mean.
+help=Requires a field with a time coordinate of "time" or "hour".
+type=python_boolean
+compulsory=true
+sort-key=c3modellevel9f
+
+
+################################################################################
+# Ancillary fields
+################################################################################
+
+[Diagnostics/Ancils]
+ns=Diagnostics/Ancils
+sort-key=sec-c4
+title=Ancillary fields
+
+# Ancillary fields.
+[template variables=ANCILLARY_FIELDS]
+ns=Diagnostics/Ancils
+title=Ancillary fields
+description=Ancillary variables for analysis.
+help=Quoted variable names for surface (2D) variables. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be be used instead.
+compulsory=true
+type=python_list
+sort-key=c4ancil1
+
+[template variables=SPATIAL_ANCILLARY_FIELD]
+ns=Diagnostics/Ancils
+description=Create spatially mapped plots for the specified ancillary fields.
+type=python_boolean
+compulsory=true
+sort-key=c4ancil2
+
+[template variables=SPATIAL_DIFFERENCE_ANCILLARY_FIELD]
+ns=Diagnostics/Ancils
+description=Create spatially mapped difference plots for the specified ancillary fields.
+type=python_boolean
+compulsory=true
+sort-key=c4ancil3
+
+[template variables=HISTOGRAM_ANCILLARY_FIELD]
+ns=Diagnostics/Ancils
+description=Create histogram plots of specified ancillary fields.
+type=python_boolean
+compulsory=true
+sort-key=c4ancil4
+
+[template variables=SPECTRUM_ANCILLARY_FIELD]
+ns=Diagnostics/Ancils
+description=Create power spectra plots of specified ancillary fields.
+type=python_boolean
+compulsory=true
+sort-key=c4ancil5
+
+
+##############################################################
+# QQ plots
+[Diagnostics/QQ]
+ns=Diagnostics/QQ
+sort-key=sec-c6
+title=Quantile-Quantile
+
+[template variables=SURFACE_BASIC_QQ_PLOT]
+ns=Diagnostics/QQ
+description=Create a basic quantile-quantile plot for the same surface variable between two models by
+            collapsing over specified coordinates.
+            Produces a single Q-Q plot and so requires collapsing across all coordinates in the file.
+help=Specify fields, quantiles, coordinates in the cubes, and whether a one-to-one line is required.
+trigger=template variables=QQ_SURFACE_FIELDS: True;
+        template variables=SURFACE_QQ_COORDINATE_LIST: True;
+        template variables=SURFACE_QQ_PERCENTILES: True;
+        template variables=SURFACE_QQ_ONE_TO_ONE: True;
+type=python_boolean
+compulsory=true
+sort-key=c6qq1
+
+[template variables=QQ_SURFACE_FIELDS]
+ns=Diagnostics/QQ
+description=List of standard names for model surface fields.
+help=Include a list of variable names in python list format["var1","var2"].
+type=python_list
+compulsory=true
+sort-key=c6qq1a
+
+[template variables=SURFACE_QQ_COORDINATE_LIST]
+ns=Diagnostics/QQ
+description=List of coordinates to collapse the percentiles over. The values
+    should be all of the coordinates in the cube to ensure the output is 1D
+    with the percentiles as the coordinate for the 1D cube.
+    Example:
+    SURFACE_QQ_COORDINATE_LIST=["realization", "time", "grid_latitude", "grid_longitude"]
+help=Include a list of coordinates in python list format["var1","var2"]
+type=python_list
+compulsory=true
+sort-key=c6qq1b
+
+[template variables=SURFACE_QQ_PERCENTILES]
+ns=Diagnostics/QQ
+description=List of percentiles to plot in the q-q plot.
+	Example: SURFACE_QQ_PERCENTILES=[10,50,90]
+help=Include a list of percentiles in python list format[p1, p2]
+type=python_list
+compulsory=true
+sort-key=c6qq1c
+
+[template variables=SURFACE_QQ_ONE_TO_ONE]
+ns=Diagnostics/QQ
+description=One-to-one line option for plots.
+help=Set to True if you want a one-to-one line; false if not.
+type=python_boolean
+compulsory=true
+sort-key=c6qq1d
+
+[template variables=LEVEL_BASIC_QQ_PLOT]
+ns=Diagnostics/QQ
+description=Create a basic quantile-quantile plot for the same multi-level variable between two models by
+            collapsing over specified coordinates.
+            Produces a single Q-Q plot and so requires collapsing across all coordinates in the file.
+help=Specify fields, quantiles, coordinates in the cubes, and whether a one-to-one line is required.
+trigger=template variables=QQ_LEVEL_FIELDS: True;
+        template variables=QQ_VERTICAL_COORDINATE: True;
+        template variables=QQ_LEVELS: True;
+        template variables=LEVEL_QQ_COORDINATE_LIST: True;
+        template variables=LEVEL_QQ_PERCENTILES: True;
+        template variables=LEVEL_QQ_ONE_TO_ONE: True;
+type=python_boolean
+compulsory=true
+sort-key=c6qq2
+
+[template variables=QQ_LEVEL_FIELDS]
+ns=Diagnostics/QQ
+description=List of standard names for model multi-level fields.
+help=Include a list of variable names in python list format["var1","var2"].
+type=python_list
+compulsory=true
+sort-key=c6qq2a
+
+[template variables=QQ_VERTICAL_COORDINATE]
+ns=Diagnostics/QQ
+description=Level coordinate name about which to constrain.
+help=Include a list of coordinate names in python list format["var1","var2"].
+type=python_list
+compulsory=true
+sort-key=c6qq2b
+
+[template variables=QQ_LEVELS]
+ns=Diagnostics/QQ
+description=A list of levels to constrain over.
+help=Use "*" for all levels, INTEGERS for specific levels.
+type=python_list
+compulsory=true
+sort-key=c6qq2c
+
+[template variables=LEVEL_QQ_COORDINATE_LIST]
+ns=Diagnostics/QQ
+description=List of coordinates to collapse the percentiles over. The values
+    should be all of the coordinates in the cube to ensure the output is 1D
+    with the percentiles as the coordinate for the 1D cube.
+    Example:
+    LEVEL_QQ_COORDINATE_LIST=["realization", "time", "pressure", "grid_latitude", "grid_longitude"]
+help=Include a list of coordinates in python list format["var1","var2"]
+type=python_list
+compulsory=true
+sort-key=c6qq2d
+
+[template variables=LEVEL_QQ_PERCENTILES]
+ns=Diagnostics/QQ
+description=List of percentiles to plot in the q-q plot.
+	Example: LEVEL_QQ_PERCENTILES=[10,50,90]
+help=Include a list of percentiles in python list format[p1, p2]
+type=python_list
+compulsory=true
+sort-key=c6qq2e
+
+[template variables=LEVEL_QQ_ONE_TO_ONE]
+ns=Diagnostics/QQ
+description=One-to-one line option for plots.
+help=Set to True if you want a one-to-one line; false if not.
+type=python_boolean
+compulsory=true
+sort-key=c6qq2f
+
+
+######################################################
+# Derived diagnostics
+[Diagnostics/Derived]
+ns=Diagnostics/Derived
+sort-key=sec-c7
+title=Derived diagnostics
+
+
+###################################
+# Age of air
+[Diagnostics/AOA]
+ns=Diagnostics/Derived/AOA
+sort-key=sec-cd-aoa
+title=Age of air
+
+[template variables=AOA_DIAG]
+ns=Diagnostics/Derived/AOA
+title=Run age of air diagnostic on specified pressure levels.
+description=PROCESS-BASED DIAGNOSTIC.
+            Run the age of air diagnostic on model data.
+help=The age of air diagnostic provides a qualtitative view of how old air is within
+     the domain, by calculating a back trajectory at each grid point at each lead time
+     to determine when air entered through the lateral boundary. This is useful for
+     diagnosing how quickly air ventilates the domain, depending on its size and the
+     prevailing meteorology.
+     The diagnostic uses the u, v and w components of wind, along with geopotential height to
+     perform the back trajectory. Data is first regridded to 0.5 degrees.
+     Note: the code here does not consider sub-grid transport, and only uses the postprocessed
+     velocity fields and geopotential height. Its applicability is for large-scale flow O(1000 km),
+     and not small scale flow where mixing is likely to play a larger role.
+type=python_boolean
+compulsory=true
+trigger=template variables=AOA_PLEV: True;
+        template variables=AOA_CYCLIC: True;
+sort-key=aoa1
+
+[template variables=AOA_PLEV]
+ns=Diagnostics/Derived/AOA
+title=AOA: Pressure Levels
+description=List of pressure levels to calculate the age of air diagnostic.
+help=The pressure levels must be specified in hPa, where the variables (U,V,W,Z)
+     exist on the pressure level.
+type=python_list
+compulsory=true
+sort-key=aoa2
+
+[template variables=AOA_CYCLIC]
+ns=Diagnostics/Derived/AOA
+title=AOA: Use Cyclic Option
+description=If True, LAM is considered cyclic in the east/west direction.
+help=This option when True, will allow back trajectories to advect through the east/
+     west boundary and continue through the other side of the domain. This is useful
+     for large domains such as the cyclic tropical channel, where there is no east/
+     west boundary.
+type=python_boolean
+compulsory=true
+sort-key=aoa3
+
+
+###################################
+# Daily Weather
+[Diagnostics/Daily]
+ns=Diagnostics/Derived/Daily
+sort-key=sec-cd-daily
+title=Daily weather
+[template variables=AVIATION_FOG_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Aviation Fog presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether aviation fog is located at a point.
+            Aviation fog is defined as visibility < 1 km.
+            Requires visibility_in_air.
+help=This diagnostic identifies only whether aviaton fog is present or not, regardless
+     of the amount of aviation fog.
+      It can be particularly useful for considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-fog1
+
+[template variables=AVIATION_FOG_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Aviation fog presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether aviation fog is located at a point and creates a
+            timeseries representing the chance of aviation fog anywhere in the domain.
+            Aviation fog is defined as when the visibility drops below 1 km.
+            Requires visibility_in_air.
+help=This diagnostic identifies only whether aviation fog is present or not, regardless
+     of the amount of aviation fog.
+     It can be particularly useful for considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-fog2
+
+[template variables=AVIATION_FOG_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Aviation fog presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two aviation fog presence fields.
+            Aviation fog is defined as when the visibility drops below 1 km.
+            Requires visibility_in_air.
+help=This diagnostic identifies only whether aviation fog is present or not, regardless
+     of the amount of aviation fog.
+     It can be particularly useful for considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-fog3
+
+[template variables=RAIN_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Rain presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether rain is located at a point. Requires
+            surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether it is raining or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain1a
+
+[template variables=RAIN_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Rain presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether rain is located at a point and creates a
+            timeseries representing the chance of rain anywhere in the domain.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether it is raining or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain1c
+
+[template variables=RAIN_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Rain presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two rain presence fields.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether it is raining or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain1b
+
+[template variables=LIGHT_RAIN_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Light rain presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether light rain is located at a point.
+            Light rain is defined as 0-2 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is light rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain2a
+
+[template variables=LIGHT_RAIN_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Light rain presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether light rain is located at a point and creates a
+            timeseries representing the chance of light rain anywhere in the domain.
+            Light rain is defined as 0-2 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is light rain or not, regardless
+     of the amount of light rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain2c
+
+[template variables=LIGHT_RAIN_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Light rain presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two light rain presence fields.
+            Light rain is defined as 0-2 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is light rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain2b
+
+[template variables=MODERATE_RAIN_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Moderate rain presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether light rain is located at a point.
+            Moderate rain is defined as 2-10 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is moderate rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain3a
+
+[template variables=HEAVY_RAIN_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Heavy rain presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether light rain is located at a point.
+            Light rain is defined as 10-50 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is heavy rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain4a
+
+[template variables=VIOLENT_RAIN_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Violent rain presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether violent rain is located at a point.
+            Violent rain is defined as exceeding 50 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is violent rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw1d
+
+[template variables=MODERATE_RAIN_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Moderate rain presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether moderate rain is located at a point and creates a
+            timeseries representing the chance of moderate rain anywhere in the domain.
+            Moderate rain is defined as 2-10 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is moderate rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain3b
+
+[template variables=HEAVY_RAIN_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Heavy rain presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether heavy rain is located at a point and creates a
+            timeseries representing the chance of heavy rain anywhere in the domain.
+            Light rain is defined as 10-50 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is heavy rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain4b
+
+[template variables=VIOLENT_RAIN_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Violent presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether violent rain is located at a point and creates a
+            timeseries representing the chance of violent rain anywhere in the domain.
+            Violent rain is defined as exceeding 50 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is violent rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw2d
+
+[template variables=MODERATE_RAIN_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Moderate rain presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two modereate rain presence fields.
+            Moderate rain is defined as 2-10 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is moderate rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain3c
+
+[template variables=HEAVY_RAIN_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Heavy rain presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two heavy rain presence fields.
+            Heavy rain is defined as 10-50 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is heavy rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-rain4c
+
+[template variables=VIOLENT_RAIN_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Violent rain presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two violent rain presence fields.
+            Violent rain is defined as 50 mm/h.
+            Requires surface_microphysical_rainfall_rate.
+help=This diagnostic identifies only whether there is violent rain or not, regardless
+     of the amount of rain that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw3d
+
+[template variables=SFC_WIND_BEAUFORT_SCALE_SPATIAL]
+ns=Diagnostics/Derived/Daily
+title=Sfc wind (sustained) Beaufort Scale: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the surface wind speed on the Beaufort scale as a spatial
+            plot. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=dw-wind1
+
+[template variables=SFC_WIND_BEAUFORT_SCALE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Sfc wind (sustained) Beaufort Scale: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the surface wind speed on the Beaufort scale and creates
+            a domain mean timeseries of it. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=dw-wind2
+
+[template variables=SFC_WIND_BEAUFORT_SCALE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Sfc wind (sustained) Beaufort Scale: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the surface wind speed on the Beaufort scale for multiple
+            models and creates a spatial difference plot. Requires
+            wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=dw-wind3
+
+
+[template variables=SFC_WIND_GUSTS_BEAUFORT_SCALE_SPATIAL]
+ns=Diagnostics/Derived/Daily
+title=Sfc wind gusts Beaufort Scale: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the surface wind gusts on the Beaufort scale as a spatial
+            plot. Requires gust_wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=dw-wind4
+
+[template variables=SFC_WIND_GUSTS_BEAUFORT_SCALE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Sfc wind gusts Beaufort Scale: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the surface wind gusts on the Beaufort scale and creates
+            a domain mean timeseries of it. Requires gust_wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=dw-wind5
+
+[template variables=SFC_WIND_GUSTS_BEAUFORT_SCALE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Sfc wind gusts Beaufort Scale: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the surface wind gusts on the Beaufort scale for multiple
+            models and creates a spatial difference plot. Requires
+            gust_wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=dw-wind6
+
+
+[template variables=DAILY_09_MAXIMUM_TEMPERATURE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Daily maximum temperature: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the daily maximum temperature defined between 0900 UTC
+            and 0900 UTC the following day. Requires temperature_at_screen_level
+            with cell_method of maximum.
+help=This diangostic identifies the daily maximum temperature at each grid point.
+type=python_boolean
+compulsory=true
+sort-key=dw-temp1
+
+[template variables=DAILY_09_MAXIMUM_TEMPERATURE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Daily maximum temperature: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the daily maximum temperature defined between 0900 UTC
+            and 0900 UTC the following day and takes the difference between
+            two models. Requires temperature_at_screen_level with cell_method
+            of maximum.
+help=This diangostic identifies the daily maximum temperature at each grid point.
+type=python_boolean
+compulsory=true
+sort-key=dw-temp2
+
+[template variables=DAILY_09_MINIMUM_TEMPERATURE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Daily minimum temperature: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the daily minimum temperature defined between 0900 UTC
+            and 0900 UTC the following day. Require temperature_at_screen_level
+            with cell_method of minimum.
+help=This diagnostic identifies the daily minimum temperature at each grid point.
+type=python_boolean
+compulsory=true
+sort-key=dw-temp3
+
+[template variables=DAILY_09_MINIMUM_TEMPERATURE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Daily minimum temperature: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the daily minimum temperature defined between 0900 UTC
+            and 0900 UTC the following day and takes the difference between
+            two models. Requires temperature_at_screen_level with cell_method
+            of minimum.
+help=This diangostic identifies the daily minimum temperature at each grid point.
+type=python_boolean
+compulsory=true
+sort-key=dw-temp4
+
+[template variables=FOG_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Daily
+title=Fog presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether fog is located at a point.
+            Here, fog is defined as visibility < 250 m.
+            Requires visibility_in_air.
+help=This diagnostic identifies only whether fog is present or not, regardless
+     of the amount of fog.
+      It can be particularly useful for considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-fog4
+
+[template variables=FOG_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Daily
+title=Fog presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether fog is located at a point and creates a
+            timeseries representing the chance of aviation fog anywhere in the domain.
+            Here, fog is defined as when the visibility drops below 250 m.
+            Requires visibility_in_air.
+help=This diagnostic identifies only whether fog is present or not, regardless
+     of the amount of fog.
+     It can be particularly useful for considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-fog5
+
+[template variables=FOG_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Daily
+title=Fog presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two fog presence fields.
+            Here, fog is defined as when the visibility drops below 250 m.
+            Requires visibility_in_air.
+help=This diagnostic identifies only whether fog is present or not, regardless
+     of the amount of fog.
+     It can be particularly useful for considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=dw-fog6
+
+###################################
+# Aviation
+[Diagnostics/Aviation]
+ns=Diagnostics/Derived/Aviation
+sort-key=sec-cd-aviation
+title=Aviation
+
+
+[template variables=CLOUD_BASE_HEIGHT_LESS_THAN_50_M_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Aviation
+title=Cloud base height less than 50m: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether the cloud base height is less than 50 m at a point. Requires
+            cloud_base_altitude.
+help=This diagnostic identifies only whether the cloud base height is less than 50 m or not,
+     regardless of the amount of cloud that is present. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=da-cloud1
+
+[template variables=CLOUD_BASE_HEIGHT_LESS_THAN_50_M_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Aviation
+title=Cloud base height less than 50m: domain timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether the cloud base height is less than 50 m at a point. Requires
+            cloud_base_altitude.
+help=This diagnostic identifies only whether the cloud base height is less than 50 m or not,
+     regardless of the amount of cloud that is present. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=da-cloud2
+
+[template variables=CLOUD_BASE_HEIGHT_LESS_THAN_50_M_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Aviation
+title=Cloud base height less than 50m: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether the cloud base height is less than 50 m at a point. Requires
+            cloud_base_altitude.
+help=This diagnostic identifies only whether the cloud base height is less than 50 m or not,
+     regardless of the amount of cloud that is present. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=da-cloud3
+
+###################################
+# Winter Weather
+[Diagnostics/Winter]
+ns=Diagnostics/Derived/Winter
+sort-key=sec-cd-winter
+title=Winter weather
+
+[template variables=AIR_FROST_PRESENCE_DOMAIN_TIMESERIES]
+ns=Diagnostics/Derived/Winter
+title=Air frost presence: domain timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether air frost is located at a point and creates a
+            time series representing the chance of frost anywhere in the domain.
+            Requires temperature_at_screen_level.
+help=This diagnostic identifies only whether there is air frost, regardless
+     of the difference below 0degC. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-frost-air2
+
+[template variables=THICK_FOG_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Winter
+title=Thick fog presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+          Determines whether thick fog (visibility <= 100 m) is located at a point.
+          Requires visibility_in_air.
+help=This diagnostic identifies only whether thick fog is present or not, regardless
+   of the visibility value. It can be particularly useful for
+   considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-fog1
+
+[template variables=THICK_FOG_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Winter
+title=Thick fog presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+          Determines whether thick fog is located at a point and creates a
+          timeseries representing the chance of thick fog (visibility < = 100 m) anywhere in the domain.
+          Requires visibility_in_air.
+help=This diagnostic identifies only whether thick fog is present or not, regardless
+   of the visibility value. It can be particularly useful for
+   considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-fog2
+
+[template variables=THICK_FOG_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Winter
+title=Thick fog presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+               Determines the difference between two thick fog presence fields.
+               Thick fog is defined as visibility <= 100 m.
+               Requires visibility_in_air.
+help=This diagnostic identifies only whether thick fog is present or not, regardless
+     of the visibility value. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-fog3
+
+[template variables=SNOW_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Winter
+title=Snow presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether snow is located at a point. Requires
+            surface_microphysical_snowfall_rate.
+help=This diagnostic identifies only whether it is snowing or not, regardless
+     of the amount of snow that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-snow1
+
+[template variables=AIR_FROST_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Winter
+title=Air frost presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether air frost is located at a point and creates a
+            domain plot representing the chance of frost anywhere in the domain.
+            Requires temperature_at_screen_level.
+help=This diagnostic identifies only whether there is air frost, regardless
+     of the difference below 0degC. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-frost-air1
+
+[template variables=SNOW_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Winter
+title=Snow presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether snow is located at a point and creates a
+            timeseries representing the chance of snow anywhere in the domain.
+            Requires surface_microphysical_snowfall_rate.
+help=This diagnostic identifies only whether it is snowing or not, regardless
+     of the amount of snowing that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-snow2
+
+[template variables=AIR_FROST_PRESENCE_SPATIAL_DIFFERENCE_PLOT]
+ns=Diagnostics/Derived/Winter
+title=Air frost presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether air frost is located at a point and creates a
+            domain plot representing the difference between the chance of frost
+            anywhere in the domain between two models.
+            Requires temperature_at_screen_level.
+help=This diagnostic identifies only whether there is air frost in each model,
+     regardless of the difference below 0degC. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-frost-air3
+
+[template variables=SNOW_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Winter
+title=Snow presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the difference between two snow presence fields.
+            Requires surface_microphysical_snowfall_rate.
+help=This diagnostic identifies only whether it is snowing or not, regardless
+     of the amount of snow that is falling. It can be particularly useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-snow3
+
+[template variables=GROUND_FROST_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Winter
+title=Ground frost presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether ground frost is located at a point and creates a
+            domain plot representing the difference between the chance of frost
+            anywhere in the domain between two models.
+            Requires grid_surface_temperature.
+help=This diagnostic identifies only whether there is ground frost in each model,
+     regardless of the magnitude below 0degC. It is useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-frost-gr3
+
+[template variables=GROUND_FROST_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Winter
+title=Ground frost presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether ground frost is located at a point and creates a
+            domain plot representing the chance of frost anywhere in the domain.
+            Requires gird_surface_temperature.
+help=This diagnostic identifies only whether there is ground frost, regardless
+     of the magnitude below 0degC. It is useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-frost-gr1
+
+[template variables=GROUND_FROST_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Winter
+title=Ground frost presence: domain timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether ground frost is located at a point and creates a
+            time series representing the chance of frost anywhere in the domain.
+            Requires grid_surface_temperature.
+help=This diagnostic identifies only whether there is ground frost, regardless
+     of the magnitude below 0degC. It is useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=ww-frost-gr2
+
+###################################
+# Cell tracking and statistics
+[Diagnostics/Celltrack]
+ns=Diagnostics/Derived/Celltrack
+sort-key=sec-cd-celltrack
+title=Cell tracking and statistics
+
+[template variables=RUN_CELL_TRACKING]
+ns=Diagnostics/Derived/Celltrack
+description=Track cells and create cell statistics plots of specified surface fields.
+type=python_boolean
+trigger=template variables=CALCULATE_CELLSTATS_OPTIONS: True;
+       =template variables=CELLTRACK_SURFACE_FIELD: True;
+       =template variables=CELLTRACK_THRESHOLD: True;
+       =template variables=CELLTRACK_MIN_SIZE: True;
+       =template variables=CELLTRACK_UNDER_THRESHOLD: True;
+compulsory=true
+sort-key=celltrack1
+
+[template variables=CALCULATE_CELLSTATS_OPTIONS]
+ns=Diagnostics/Derived/Celltrack
+description=Create cell statistics plots of specified surface fields.
+            Select all options required.
+       Option1: Feature mean
+       Option2: Feature max
+       Option3: Feature size
+       Option4: Feature effective diameter
+type=python_boolean,python_boolean,python_boolean,python_boolean
+compulsory=true
+sort-key=celltrack2
+
+# Surface (2D) field for cell tracking.
+[template variables=CELLTRACK_SURFACE_FIELD]
+ns=Diagnostics/Derived/Celltrack
+title=Surface (2D) fields for cell tracking
+description=Surface (2D) diagnostic variable for cell tracking and statistics.
+help=Quoted variable names for surface (2D) variables. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be be used instead.
+compulsory=true
+type=character
+sort-key=celltrack3
+
+[template variables=CELLTRACK_THRESHOLD]
+ns=Diagnostics/Derived/Celltrack
+description=Threshold for field used in calculating cell statistics
+           =For example, values of 1.0  (mm/hr) and 4.0 (mm/hr) would capture
+           =regions of light rain and heavier rain respectively
+           =for microphysical_rainfall_rate field.
+compulsory=true
+type=real
+sort-key=celltrack4
+
+[template variables=CELLTRACK_UNDER_THRESHOLD]
+ns=Diagnostics/Derived/Celltrack
+description=If set to True, features are identified where the data is
+           =below the threshold.
+           =If set to False, features are identified where the data is
+           =above the threshold.
+           =Default is False.
+compulsory=true
+type=python_boolean
+sort-key=celltrack5
+
+
+[template variables=CELLTRACK_MIN_SIZE]
+ns=Diagnostics/Derived/Celltrack
+description=The minimum number of contiguous grid points required
+           for a feature to be tracked.
+           =Recommended value of at least 4 to exclude features occurring
+           =at the scale of individual grid boxes.
+compulsory=true
+type=real
+sort-key=celltrack6
+
+
+
+###################################
+# Cyclones
+[Diagnostics/Cyclones]
+ns=Diagnostics/Derived/Cyclones
+sort-key=sec-cd-cyclones
+title=Cyclones
+
+[template variables=SFC_GALE_FORCE_WINDS_PRESENCE_SPATIAL]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc gale force winds presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of gale force winds or above as a spatial
+            plot. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy1
+
+[template variables=SFC_GALE_FORCE_WINDS_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc gale force winds presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of gale force winds or above and creates
+            a domain mean timeseries of it. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy2
+
+[template variables=SFC_GALE_FORCE_WINDS_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc gale force winds presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of gale force winds or above for multiple
+            models and creates a spatial difference plot. Requires
+            wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy3
+
+[template variables=SFC_STORM_FORCE_WINDS_PRESENCE_SPATIAL]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc storm force winds presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of storm force winds or above as a spatial
+            plot. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy4
+
+[template variables=SFC_STORM_FORCE_WINDS_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc storm force winds presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of storm force winds or above and creates
+            a domain mean timeseries of it. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy5
+
+[template variables=SFC_STORM_FORCE_WINDS_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc storm force winds presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of storm force winds or above for multiple
+            models and creates a spatial difference plot. Requires
+            wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy6
+
+[template variables=SFC_HURRICANE_FORCE_WINDS_PRESENCE_SPATIAL]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc hurricane force winds presence: spatial plot
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of hurricane force winds or above as a spatial
+            plot. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy7
+
+[template variables=SFC_HURRICANE_FORCE_WINDS_PRESENCE_DOMAIN_MEAN_TIMESERIES]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc hurricane force winds presence: domain mean timeseries
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of hurricane force winds or above and creates
+            a domain mean timeseries of it. Requires wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy8
+
+[template variables=SFC_HURRICANE_FORCE_WINDS_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Cyclones
+title=Sfc hurricane force winds presence: spatial difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines the presence of hurricane force winds or above for multiple
+            models and creates a spatial difference plot. Requires
+            wind_speed_at_10m.
+help=This diagnostic converts the wind speed from m/s to the Beaufort scale. This
+     translates the windspeed into a human-readable descriptor (such as gale) to
+     improve interpretation of whether the weather story is changing.
+type=python_boolean
+compulsory=true
+sort-key=cy9
+
+###################################
+# Extra-tropical cyclones
+[Diagnostics/ETCs]
+ns=Diagnostics/Derived/Cyclones/ETCs
+sort-key=sec-c8a
+title=Extra-tropical cyclones
+
+###################################
+# Tropical Cyclones
+[Diagnostics/TCs]
+ns=Diagnostics/Derived/Cyclones/TCs
+sort-key=sec-c8b
+title=Tropical cyclones
+
+###################################
+# Precipitation
+[Diagnostics/PPN]
+ns=Diagnostics/Derived/PPN
+sort-key=sec-cd-precip
+title=Precipitation
+
+###################################
+# Convection diagnostics.
+[Diagnostics/Convection]
+ns=Diagnostics/Derived/Convection
+sort-key=sec-cd-convection
+title=Convection
+
+[template variables=DETERMINISTIC_PLOT_CAPE_RATIO]
+ns=Diagnostics/Derived/Convection
+description=PROCESS-BASED DIAGNOSTIC.
+            Extracts data required for, and calculates the CAPE ratio diagnostic, plotting on a map.
+            Required STASH m01s20i114, m01s20i112, m01s20i113.
+help=See includes/deterministic_plot_cape_ratio.cylc
+type=python_boolean
+compulsory=true
+sort-key=cv-cape
+
+[template variables=DETERMINISTIC_PLOT_INFLOW_PROPERTIES]
+ns=Diagnostics/Derived/Convection
+description=PROCESS-BASED DIAGNOSTIC.
+            Extracts data required for, and calculates the inflow properties diagnostic, plotting on a map.
+            Required STASH m01s20i119, m01s00i025, m01s00i033.
+help=See includes/deterministic_plot_inflow_properties.cylc
+type=python_boolean
+compulsory=true
+sort-key=cv-inflow
+
+[template variables=LIGHTNING_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Convection
+title=Lightning presence: domain spatial
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether lightning is present at all points and creates a
+            domain plot representing the presence anywhere in the domain.
+            Requires "number_of_lightning_flashes_in_column"
+help=This diagnostic identifies only whether there is lightning, regardless
+     of the flash rate. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=cv-ltn1
+
+[template variables=LIGHTNING_PRESENCE_SPATIAL_DIFFERENCE_PLOT]
+ns=Diagnostics/Derived/Convection
+title=Lightning presence: domain spatial model difference
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether lightning is present at all points and creates a
+            domain plot representing the difference in the presence
+            anywhere in the domain between two models.
+            Requires "number_of_lightning_flashes_in_column"
+help=This diagnostic identifies only whether there is lightning in each model,
+     regardless of the flash rate. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=cv-ltn3
+
+[template variables=LIGHTNING_PRESENCE_DOMAIN_TIME_SERIES]
+ns=Diagnostics/Derived/Convection
+title=Lightning presence: domain time series
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether lightning is present at all points and creates a
+            domain time series of chance of lightning occurrence.
+            Requires "number_of_lightning_flashes_in_column"
+help=This diagnostic identifies only whether there is lightning,
+     regardless of the flash rate. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=cv-ltn2
+
+[template variables=DAILY_LIGHTNING_PRESENCE_SPATIAL_PLOT]
+ns=Diagnostics/Derived/Convection
+title=Lightning presence within 24-h based on 09 UTC reference time
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether lightning is present within the domain for a
+            rolling 24-h window.
+            Requires "number_of_lightning_flashes_in_column"
+help=This diagnostic identifies only whether there is lightning,
+     regardless of the flash rate. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=cv-ltnday1
+
+[template variables=DAILY_LIGHTNING_PRESENCE_SPATIAL_DIFFERENCE]
+ns=Diagnostics/Derived/Convection
+title=Lightning presence within 24-h: model difference based on 09 UTC reference time
+description=IMPACT-BASED DIAGNOSTIC.
+            Determines whether lightning is present within the domain for a
+            rolling 24-h window for each model and works out the difference.
+            Requires "number_of_lightning_flashes_in_column"
+help=This diagnostic identifies only whether there is lightning,
+     regardless of the flash rate. It can be useful for
+     considering the model from the viewpoint of a customer.
+type=python_boolean
+compulsory=true
+sort-key=cv-ltnday2
+
+###################################
+# Extreme Precipitation
+[Diagnostics/XPPN]
+ns=Diagnostics/Derived/XPPN
+sort-key=sec-cd-precip-ext
+title=Extreme precipitation
+
+[template variables=MAUL_PRESENCE]
+ns = Diagnostics/Derived/XPPN
+title= Presence of moist absolutely unstable layers (MAULs) in a column
+description=PROCESS-BASED DIAGNOSTIC.
+            Determines if a moist absolutely unstable layer (MAUL) is present
+            in a grid column regardless of depth.
+            Requires "air_temperature", "air_pressure", and "specific_humidity" on model levels.
+help=This diagnostic identifies only whether a MAUL is present within the column.
+     It does not provide any information about the properties of the MAUL. A MAUL
+     is defined as an unstable layer (equivalent potential temperature gradient
+     with height less than zero) that has a relatively humidity above '90%' following
+     Takemi and Unuma (2020).
+type=python_boolean
+compulsory=true
+sort-key=xp-maulp
+
+[template variables=MAUL_NUMBER]
+ns = Diagnostics/Derived/XPPN
+title= Number of moist absolutely unstable layers (MAULs) in a column
+description=PROCESS-BASED DIAGNOSTIC.
+            Determines the number of moist absolutely unstable layers (MAUL) present
+            in a grid column regardless of depth.
+            Requires "air_temperature", "air_pressure", "specific_humidity", "x_wind" and "y_wind" on model levels.
+help=This diagnostic identifies the numbers of MAUL that are present within the column.
+     It does not provide any information about the properties of the MAUL. A MAUL
+     is defined as an unstable layer (equivalent potential temperature gradient
+     with height less than zero) that has a relatively humidity above '90%' following
+     Takemi and Unuma (2020).
+
+type=python_boolean
+compulsory=true
+sort-key=xp-maulp1
+
+[template variables=MAUL_DEPTH]
+ns = Diagnostics/Derived/XPPN
+title= Depth of moist absolutely unstable layer (MAUL) in a column
+description=PROCESS-BASED DIAGNOSTIC.
+            Determines the depth of the deepest moist absolutely unstable layer (MAUL)
+            in a grid column.
+            Requires "air_temperature", "air_pressure", "specific_humidity", "x_wind" and "y_wind" on model levels.
+help=This diagnostic identifies only the deepest MAUL within the column. A MAUL
+     is defined as an unstable layer (equivalent potential temperature gradient
+     with height less than zero) that has a relatively humidity above '90%' following
+     Takemi and Unuma (2020).
+
+type=python_boolean
+compulsory=true
+sort-key=xp-maulp2
+
+[template variables=MAUL_BASE]
+ns = Diagnostics/Derived/XPPN
+title= Base (AGL) of moist absolutely unstable layer (MAUL) in a column
+description=PROCESS-BASED DIAGNOSTIC.
+            Determines the base height (AGL) of the deepest moist absolutely unstable layer (MAUL)
+            in a grid column.
+            Requires "air_temperature", "air_pressure", "specific_humidity", "x_wind" and "y_wind" on model levels.
+help=This diagnostic identifies the base of the deepest MAUL within the column. A MAUL
+     is defined as an unstable layer (equivalent potential temperature gradient
+     with height less than zero) that has a relatively humidity above '90%' following
+     Takemi and Unuma (2020).
+
+type=python_boolean
+compulsory=true
+sort-key=xp-maulp3
+
+[template variables=AVERAGE_WIND_BELOW_MAUL]
+ns = Diagnostics/Derived/XPPN
+title= Average windspeed below the deepest moist absolutely unstable layer (MAUL) in a column
+description=PROCESS-BASED DIAGNOSTIC.
+            Determines the average (horizontal) windspeed below the deepest moist absolutely unstable layer (MAUL)
+            in a grid column.
+            Requires "air_temperature", "air_pressure", "specific_humidity", "x_wind" and "y_wind" on model levels.
+help=This diagnostic identifies the base of the deepest MAUL within the column and
+     averages the (horizontal) windspeed below that base. A MAUL is defined as an unstable layer
+     (equivalent potential temperature gradient with height less than zero) that has
+     a relatively humidity above '90%' following Takemi and Unuma (2020).
+
+type=python_boolean
+compulsory=true
+sort-key=xp-maulp4
+
+[template variables=DIRECTIONAL_SHEAR_ACROSS_MAUL]
+ns = Diagnostics/Derived/XPPN
+title= Directional windshear across the deepest moist absolutely unstable layer (MAUL) in a column
+description=PROCESS-BASED DIAGNOSTIC.
+            Determines the change in wind direction across the deepest moist absolutely unstable layer (MAUL)
+            in a grid column.
+            Requires "air_temperature", "air_pressure", "specific_humidity", "x_wind" and "y_wind" on model levels.
+help=This diagnostic identifies the base and top of the deepest MAUL within the column and
+     calculates the difference in wind direction. A MAUL is defined as an unstable layer
+     (equivalent potential temperature gradient with height less than zero) that has
+     a relatively humidity above '90%' following Takemi and Unuma (2020).
+
+type=python_boolean
+compulsory=true
+sort-key=xp-maulp5
+
+[template variables=SATURATION_FRACTION]
+ns = Diagnostics/Derived/XPPN
+title= Saturation fraction spatial plot
+description=PROCESS-BASED DIAGNOSTIC.
+            Determines the saturation fraction of a column in the atmosphere.
+            Requires "air temperature", "air_pressure" and "specific_humidity" on model levels.
+help=This diagnostic identifies the moisture throughout the column. The larger
+     the saturation fraction, the more moisture there is in depth throughout the column.
+
+type=python_boolean
+compulsory=true
+sort-key=xp-satfrac
+###################################
+# Ensembles
+[Diagnostics/Ensembles]
+ns=Diagnostics/Ensembles
+sort-key=sec-c5
+title=Ensembles
+
+###################################
+# Probabilities
+[Diagnostics/Probabilities]
+ns=Diagnostics/Ensembles/Probabilities
+sort-key=sec-c5-prob
+title=Probabilities
+
+[template variables=SCREEN_LEVEL_TEMPERATURE_PROBABILITIES]
+ns=Diagnostics/Ensembles/Probabilities
+description=IMPACT-BASED DIAGNOSTIC but can be used as a PROCESS-BASED DIAGNOSTIC.
+            Calculates probabilities for chosen conditions and thresholds for
+            the screen-level temperature.
+help=Triggers options for screen level temperature probabilities.
+type=python_boolean
+trigger=template variables=PROB_TEMPERATURE_CONDITION: True;
+        template variables=PROB_TEMPERATURE_THRESHOLD: True;
+        template variables=SCREEN_LEVEL_TEMPERATURE_SPATIAL_PROBABILITY_WITHOUT_CONTROL_MEMBER: True;
+compulsory=true
+sort-key=tpb1
+
+[template variables=PROB_TEMPERATURE_CONDITION]
+ns=Diagnostics/Ensembles/Probabilities
+description=The condition that the temperature probability will apply.
+help= Accepted values are "eq", "ne", "gt", "ge", "lt", "le". Multiple conditions are allowed and
+      will be looped over. The conditions do not need to match the number of thresholds.
+type=python_list
+compulsory=true
+sort-key=tpb2
+
+[template variables=PROB_TEMPERATURE_THRESHOLD]
+ns=Diagnostics/Ensembles/Probabilities
+description= The threshold(s) that the temperature probability uses.
+help= A list of values
+type=python_list
+compulsory=true
+sort-key=tpb3
+
+[template variables=SCREEN_LEVEL_TEMPERATURE_SPATIAL_PROBABILITY_WITHOUT_CONTROL_MEMBER]
+ns=Diagnostics/Ensembles/Probabilities
+description=Plot a spatial probability field for a given condition and threhsold.
+help= Include condition and threshold required, it will loop over all conditions for all thresholds.
+      Therefore, the thresholds and conditions do not need to be the same length.
+type=python_boolean
+compulsory=true
+sort-key=tpb4
+
+
+
+#####################################
+# Aviation Diagnostics
+[Diagnostics/Aviation]
+ns=Diagnostics/Derived/Aviation
+sort-key=sec-cd-aviation
+title=Aviation
+
+[template variables=AVIATION_COLOUR_STATE]
+ns=Diagnostics/Derived/Aviation
+description=IMPACT-BASED DIAGNOSTIC.
+            Calculates the Aviation Colour State based on the worst colour state from
+            either the aviation colour state calculated from cloud base altitude
+            greater than 2.5 oktas or aviation colour state calculated from the visibility and
+            plots it on a map.
+            Requires visibility_in_air, cloud_base_altitude, and if cloud_base_altitude is
+            above sea level the orography is also required.
+help=This diagnostic identifies the aviation colour state at each grid point.
+type=python_boolean
+compulsory=true
+sort-key=av1
+
+[template variables=AVIATION_COLOUR_STATE_CLOUD_BASE]
+ns=Diagnostics/Derived/Aviation
+description=IMPACT-BASED DIAGNOSTIC.
+            Calculates the Aviation Colour State based on the cloud base altitude greater
+            than 2.5 oktas diagnostic and plots it on a map.
+            Requires cloud_base_altitude, and if cloud_base_altitude is above sea level
+            the orography is also required.
+help=This diagnostic identifies the aviation colour state due to cloud base altitude at
+     each grid point.
+type=python_boolean
+compulsory=true
+sort-key=av2
+
+[template variables=AVIATION_COLOUR_STATE_VISIBILITY]
+ns=Diagnostics/Derived/Aviation
+description=IMPACT-BASED DIAGNOSTIC.
+            Calculates the Aviation Colour State based on the visibility diagnostic
+            and plots it on a map.
+            Requires visibility_in_air.
+help=This diagnostic identifies the aviation colour state due to visibility at each
+     grid point.
+type=python_boolean
+compulsory=true
+sort-key=av3
+
+###################################
+# Multi-variable overlay plotting
+[Diagnostics/Multi-variable]
+ns=Diagnostics/Multi-variable
+sort-key=sec-c4
+title=Multi-variable plots
+
+[template variables=SPATIAL_MULTI_VARIABLE]
+ns=Diagnostics/Multi-variable
+title=SPATIAL_MULTI_VARIABLE
+description=Create spatially mapped plots for the specified surface fields.
+            A list of variables can be provided to generate multiple different combinations of multi-variable outputs.
+help=This generates spatial maps with masked color-filled overlay and/or contours over-plotted.
+     A colour-filled map of MULTI_BASE_FIELDS is plotted for the chosen domain.
+     A masked colour-filled layer of MULTI_OVERLAY_FIELDS is overlaid on top.
+     A contour of MULTI_CONTOUR_FIELDS is then overlaid on top of both.
+     If either MULTI_OVERLAY_FIELDS or MULTI_CONTOUR_FIELDS variable is not set, 2-layer outputs
+     are generated.
+type=python_boolean
+compulsory=true
+sort-key=multi1
+trigger=template variables=MULTI_BASE_FIELDS: True;
+        template variables=MULTI_OVERLAY_FIELDS: True;
+	template variables=MULTI_OVERLAY_MASK_CONDITIONS: True;
+	template variables=MULTI_OVERLAY_MASK_VALUES: True;
+	template variables=MULTI_CONTOUR_FIELDS: True;
+	template variables=SPATIAL_MULTI_FIELD_METHOD: True;
+
+[template variables=MULTI_BASE_FIELDS]
+ns=Diagnostics/Multi-variable
+title=Base variables
+description=Surface (2D) diagnostic variable(s) to form base layer in output.
+            A different multi-variable plot is generated for each entry.
+help=Quoted variable names for base surface (2D) variable. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be used instead.
+compulsory=true
+type=python_list
+sort-key=multi2
+
+[template variables=MULTI_OVERLAY_FIELDS]
+ns=Diagnostics/Multi-variable
+title=Overlay variables (masked)
+description=Masked diagnostic variable name(s) to form overlay layer in output.
+            Provide an overlay variable entry for each base variable requested.
+            If blank or None set, no overlay variables are plotted.
+help=Quoted variable names for masked variable. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be be used instead.
+compulsory=true
+type=python_list
+sort-key=multi3
+
+[template variables=MULTI_OVERLAY_MASK_CONDITIONS]
+ns=Diagnostics/Multi-variable
+title=Overlay variable mask conditions
+description=Set logical condition to control overlay masking. See help for details.
+            Potential values: "ge", "gt", "eq", "lt", "le"
+            Provide an overlay condition entry for each overlay variable requested.
+help=For example, if set to "ge", only the overlay variable values
+	    greater than or equal to overlay variable mask value will be
+	    over-plotted.
+compulsory=true
+type=python_list
+sort-key=multi4
+
+[template variables=MULTI_OVERLAY_MASK_VALUES]
+ns=Diagnostics/Multi-variable
+title=Overlay variable mask values
+description=Set variable threshold value to control overlay masking. See help for details.
+help=Overlay output controlled by mask condition and mask value. For example, to overplot all non-zero rainfall, set OVERLAY_FIELDS=["surface_microphysical_rainfall_rate"]; OVERLAY_CONDITIONS=["ge"]; OVERLAY_MASK_VALUES=["0.05"]
+compulsory=true
+type=python_list
+sort-key=multi5
+
+[template variables=MULTI_CONTOUR_FIELDS]
+ns=Diagnostics/Multi-variable
+title=Contour variables
+description=Diagnostic variable(s) to form contour layer in multi-variable output.
+            Provide a contour variable entry for each base variable requested.
+            If blank or None set, no overlay variables are plotted.
+help=Quoted variable names for contour variable. The names should follow CF naming
+    conventions, and will be translated appropriately. Where applicable, a STASH code in
+    the format "m??s??i???" may be be used instead.
+compulsory=true
+type=python_list
+sort-key=multi6
+
+[template variables=SPATIAL_MULTI_FIELD_METHOD]
+ns=Diagnostics/Multi-variable
+description=Select analysis method(s) for all output mapped plots. Add all options required.
+            Leave blank or set to "SEQ" (sequence) for plots each diagnostic output time.
+            For time-collapsed outputs over each analysis period, set to "MEAN", "MAX", "MIN", "STD_DEV" etc.
+help=Quoted analysis methods. Settings should be based on available iris.analysis methods for collapsing cube dimensions.
+type=python_list
+compulsory=true
+sort-key=multi7
