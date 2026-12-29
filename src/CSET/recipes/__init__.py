@@ -141,6 +141,7 @@ class RawRecipe:
     model_ids: list[int | str]
     variables: dict[str, Any]
     aggregation: bool
+    ancillary: bool
 
     def __init__(
         self,
@@ -148,11 +149,13 @@ class RawRecipe:
         model_ids: int | str | list[int | str],
         variables: dict[str, Any],
         aggregation: bool,
+        ancillary: bool = False,
     ) -> None:
         self.recipe = recipe
         self.model_ids = model_ids if isinstance(model_ids, list) else [model_ids]
         self.variables = variables
         self.aggregation = aggregation
+        self.ancillary = ancillary
 
     def __str__(self) -> str:
         """Return str(self).
@@ -171,9 +174,10 @@ class RawRecipe:
         plural = "s" if len(self.model_ids) > 1 else ""
         ids = " ".join(str(m) for m in self.model_ids)
         aggregation = ", Aggregation" if self.aggregation else ""
+        ancillary = ", Ancillary" if self.ancillary else ""
         pad = max([0] + [len(k) for k in self.variables])
         variables = "".join(f"\n\t{k:<{pad}} {v}" for k, v in self.variables.items())
-        return f"{recipe} (model{plural} {ids}{aggregation}){variables}"
+        return f"{recipe} (model{plural} {ids}{aggregation}{ancillary}){variables}"
 
     def __eq__(self, value: object) -> bool:
         """Return self==value."""
