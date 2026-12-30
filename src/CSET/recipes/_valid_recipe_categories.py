@@ -1,4 +1,6 @@
+# valid categories
 CATEGORIES = frozenset({"diagnostics", "observations", "verification"})
+
 PLOT_TYPES = frozenset(
     {
         "spatial",
@@ -16,11 +18,14 @@ PLOT_TYPES = frozenset(
         "quantile-quantile",
     }
 )
-LEVEL_TYPES = frozenset({"model", "pressure", "surface", "$LEVELTYPE"})
+
+LEVEL_TYPES = frozenset({"model", "pressure", "surface"})
 ENSEMBLE = frozenset({"true", "false"})
 DERIVED = frozenset({"true", "false"})
 OBSERVATION_TYPES = frozenset({"nimrod", "point", "cardington"})
 AGGREGATION_TYPES = frozenset({"all", "hour of day", "validity time", "lead time"})
+AGGREGATION = frozenset({"true", "false"})
+ANCILLARY = frozenset({"true", "false"})
 
 ENFORCED_RECIPE_METADATA = {}
 # metadata in recipes that we wish to enforce
@@ -29,7 +34,6 @@ VALID_LEVEL_TYPES = {"PRESSURE": "pressure", "MODEL": "model", "SURFACE": "surfa
 
 DEFAULT_METADATA = {
     "level_type": "unknown",
-    "aggregation_type": "none",
     "ensembles": "false",
     "observation_type": "none",
     "derived": "false",

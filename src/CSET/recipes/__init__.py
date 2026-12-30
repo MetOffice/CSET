@@ -26,6 +26,7 @@ from ruamel.yaml import YAML
 
 from CSET._common import parse_recipe, slugify
 from CSET.cset_workflow.lib.python.jinja_utils import get_models as get_models
+from CSET.recipes._valid_recipe_categories import DEFAULT_METADATA
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +196,8 @@ class RawRecipe:
 
         # Add aggregation flag to recipe metadata.
         recipe["aggregation"] = self.aggregation
+        for key, value in DEFAULT_METADATA.items():
+            recipe.setdefault(key, value)
 
     def parbake(self, ROSE_DATAC: Path, SHARE_DIR: Path) -> None:
         """Pre-process recipe to bake in all variables.
