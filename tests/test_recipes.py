@@ -352,6 +352,14 @@ def test_all_recipes_metadata_valid(recipe_path, tmp_working_dir):
         validate_metadata(metadata)
 
 
-def test_all_on_conf(everything_on_conf):
-    """Every packaged recipe parses and has the basic structure."""
-    breakpoint()
+#
+# def test_all_on_conf(everything_on_conf, tmp_working_dir):
+#     """Every packaged recipe parses and has the basic structure."""
+#     loaded_recipes = list(recipes.load_recipes(everything_on_conf))
+#     rose_datac = tmp_working_dir / "cycle/20000101T0000Z"
+#     for recipe in loaded_recipes:
+#         recipe.parbake(rose_datac, tmp_working_dir)
+#
+#     #for path in sorted(rose_datac.rglob("*.yaml")):
+#         #data = YAML(typ="safe").load(path)
+#         # json_recipe = json.dumps(data, indent=2, default=str)

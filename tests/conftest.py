@@ -1849,4 +1849,4 @@ def everything_on_conf(base_rose_conf):
         return {key: True if is_false(value) else value for key, value in conf.items()}
 
     conf = copy.deepcopy(base_rose_conf)
-    return conf
+    return enable_all_flags(conf)

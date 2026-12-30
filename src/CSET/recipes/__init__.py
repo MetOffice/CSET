@@ -226,6 +226,9 @@ class RawRecipe:
             if key != "INPUT_PATHS" and key not in recipe:
                 recipe[key] = value
 
+        # Add aggregation flag to recipe metadata.
+        recipe["aggregation"] = self.aggregation
+
         # Serialise into memory, as we use the serialised value twice.
         with StringIO() as s:
             with YAML(pure=True, output=s) as yaml:
