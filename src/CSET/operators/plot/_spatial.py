@@ -712,6 +712,9 @@ def _plot_and_save_postage_stamp_spatial_plot(
             raise ValueError(f"Unknown plotting method: {method}")
 
         # Overplot overlay field, if required
+        realization = member.coord(stamp_coordinate).points[0]
+
+        plot_cube = overlay_cube.extract(iris.Constraint(realization=realization))
         if overlay_cube:
             try:
                 over_vmin = min(over_levels)
@@ -722,7 +725,7 @@ def _plot_and_save_postage_stamp_spatial_plot(
                 over_vmin = None
                 over_vmax = None
             iplt.pcolormesh(
-                overlay_cube[member.coord(stamp_coordinate).points[0]],
+                plot_cube,
                 cmap=over_cmap,
                 norm=over_norm,
                 alpha=0.6,
@@ -732,7 +735,7 @@ def _plot_and_save_postage_stamp_spatial_plot(
         # Overplot contour field, if required
         if contour_cube:
             iplt.contour(
-                contour_cube[member.coord(stamp_coordinate).points[0]],
+                plot_cube,
                 colors="darkgray",
                 levels=cntr_levels,
                 norm=cntr_norm,
