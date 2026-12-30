@@ -127,6 +127,20 @@ def _save_close_figure(figure, plot_type: str, filename: str):
         plt.close(figure)
 
 
+def _is_global_longitude_grid(longitudes: np.ndarray) -> bool:
+    """Check for a regular 0-360 grid, allowing a repeated endpoint."""
+    if longitudes.ndim != 1 or longitudes.size < 3:
+        return False
+    points = longitudes.astype(float)
+    if points.min() < 0 or points.max() > 360:
+        return False
+    span = abs(points[-1] - points[0])
+    intervals = points.size - 1 if np.isclose(span, 360) else points.size
+    return np.allclose(
+        np.abs(np.diff(points)), 360 / intervals, atol=np.spacing(np.float32(360))
+    )
+
+
 def _setup_spatial_map(
     cube: iris.cube.Cube,
     figure,
@@ -160,8 +174,9 @@ def _setup_spatial_map(
     # Identify min/max plot bounds.
     try:
         lat_axis, lon_axis = get_cube_yxcoordname(cube)
-        xmin = np.nanmin(cube.coord(lon_axis).points)
-        xmax = np.nanmax(cube.coord(lon_axis).points)
+        longitudes = cube.coord(lon_axis).points
+        xmin = np.nanmin(longitudes)
+        xmax = np.nanmax(longitudes)
         ymin = np.nanmin(cube.coord(lat_axis).points)
         ymax = np.nanmax(cube.coord(lat_axis).points)
 
@@ -203,11 +218,21 @@ def _setup_spatial_map(
             )
             crs = projection
         else:
+            crs = ccrs.PlateCarree()
             # Assume polar projection for regional grids encompassing N. Pole
             if ymin > 20.0 and ymax > 80.0:
                 projection = ccrs.NorthPolarStereo(central_longitude=0.0)
             elif ymin < -80.0 and ymax < -20.0:
                 projection = ccrs.SouthPolarStereo(central_longitude=central_longitude)
+            elif (
+                isinstance(coord_system, iris.coord_systems.GeogCS)
+                and on_0_to_360
+                and spans_half_globe
+                and _is_global_longitude_grid(longitudes)
+            ):
+                # Keep global meshes continuous across the dateline. The
+                # shifted bounds are already relative to the 180° meridian.
+                projection = crs = ccrs.PlateCarree(central_longitude=180.0)
             # Define regular map projection for non-rotated pole inputs.
             # Alternatives might include e.g. for global model outputs:
             #    projection=ccrs.Robinson(central_longitude=X.y, globe=None)
@@ -219,7 +244,6 @@ def _setup_spatial_map(
             # See also https://scitools.org.uk/cartopy/docs/v0.15/crs/projections.html.
             else:
                 projection = ccrs.PlateCarree(central_longitude=central_longitude)
-            crs = ccrs.PlateCarree()
 
         # Define axes for plot (or subplot) with required map projection.
         if subplot is not None:

@@ -21,6 +21,7 @@ from pathlib import Path
 import cartopy.crs as ccrs
 import iris.coords
 import iris.cube
+import iris.plot
 import matplotlib as mpl
 import numpy as np
 import pytest
@@ -70,6 +71,54 @@ def test_setup_spatial_map_global(cube):
     assert bounds[1] == np.max(cube.coord("longitude").points) - 180.0
     assert bounds[2] == np.min(cube.coord("latitude").points)
     assert bounds[3] == np.max(cube.coord("latitude").points)
+
+
+@pytest.mark.parametrize(
+    ("longitudes", "limits", "samples"),
+    [
+        (np.arange(360), (-180, 179), (-95, 95)),
+        (np.arange(361), (-180, 180), (-95, 95)),
+        (np.arange(0.5, 360), (-179.5, 179.5), (-95, 95)),
+        (np.arange(-179.5, 180), (-179.5, 179.5), (-95, 95)),
+        (np.arange(170, 191), (-10, 10), (-175, 175)),
+        (np.arange(-5, 6), (-5, 5), (-3, 3)),
+    ],
+)
+def test_precipitation_mesh_coverage(longitudes, limits, samples):
+    """Both sides of the map must contain data, even across the dateline."""
+    cs = iris.coord_systems.GeogCS(6371229)
+    lat = iris.coords.DimCoord(
+        [-60, 0, 60], "latitude", units="degrees", coord_system=cs
+    )
+    lon = iris.coords.DimCoord(
+        longitudes, "longitude", units="degrees", coord_system=cs
+    )
+    lat.guess_bounds()
+    lon.guess_bounds()
+    cube = iris.cube.Cube(
+        np.tile((longitudes % 360 > 180).astype(float), (3, 1)),
+        standard_name="precipitation_flux",
+        dim_coords_and_dims=[(lat, 0), (lon, 1)],
+    )
+    fig = mpl.pyplot.figure()
+    try:
+        cmap = mpl.colors.ListedColormap(["red", "blue"])
+        axes = _spatial._setup_spatial_map(cube, fig, cmap)
+        # Suppress coastlines and borders to avoid downloading map data.
+        for feature in [*axes.collections, *axes.artists]:
+            feature.set_visible(False)
+        iris.plot.pcolormesh(cube, cmap=cmap, vmin=0, vmax=1)
+        fig.canvas.draw()
+        assert np.allclose(axes.get_xlim(), limits)
+        pixels = np.asarray(fig.canvas.buffer_rgba())
+        # Western longitudes should be blue and eastern ones red.
+        for longitude in samples:
+            point = axes.projection.transform_point(longitude, 6, ccrs.PlateCarree())
+            x, y = axes.transData.transform(point)
+            red, _, blue, _ = pixels[-1 - int(y), int(x)]
+            assert (int(red) - int(blue)) * np.sign(longitude) > 100
+    finally:
+        mpl.pyplot.close(fig)
 
 
 def test_setup_spatial_map_npole(north_polar_cube):
