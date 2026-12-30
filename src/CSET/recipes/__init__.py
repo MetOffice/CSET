@@ -186,6 +186,16 @@ class RawRecipe:
             )
         return NotImplemented
 
+    def __add_additional_metadata(self, recipe) -> None:
+        # Add variables as extra metadata to filter on.
+        for key, value in self.variables.items():
+            # Don't overwrite existing keys.
+            if key != "INPUT_PATHS" and key not in recipe:
+                recipe[key] = value
+
+        # Add aggregation flag to recipe metadata.
+        recipe["aggregation"] = self.aggregation
+
     def parbake(self, ROSE_DATAC: Path, SHARE_DIR: Path) -> None:
         """Pre-process recipe to bake in all variables.
 
@@ -219,15 +229,7 @@ class RawRecipe:
 
         # Parbake this recipe.
         recipe = parse_recipe(Path(self.recipe), self.variables)
-
-        # Add variables as extra metadata to filter on.
-        for key, value in self.variables.items():
-            # Don't overwrite existing keys.
-            if key != "INPUT_PATHS" and key not in recipe:
-                recipe[key] = value
-
-        # Add aggregation flag to recipe metadata.
-        recipe["aggregation"] = self.aggregation
+        self._add_additional_metadata(recipe)
 
         # Serialise into memory, as we use the serialised value twice.
         with StringIO() as s:
