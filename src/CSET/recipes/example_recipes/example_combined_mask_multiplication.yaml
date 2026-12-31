@@ -1,4 +1,3 @@
-category: diagnostics
 title: Example adding masks for 'AND' type filters
 description: |
   Generates and applies two masks, and multiplies them together for more complex stratified analysis.

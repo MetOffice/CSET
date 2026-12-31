@@ -1,4 +1,3 @@
-category: verification
 plot_type: spatial
 title: "$VARNAME scores Additive Bias spatial plot for model vs observation points aggregated by lead time $SUBAREA_NAME"
 description: |

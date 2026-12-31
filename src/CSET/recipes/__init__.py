@@ -26,7 +26,7 @@ from ruamel.yaml import YAML
 
 from CSET._common import parse_recipe, slugify
 from CSET.cset_workflow.lib.python.jinja_utils import get_models as get_models
-from CSET.recipes._valid_recipe_categories import DEFAULT_METADATA
+from CSET.recipes.recipe_metadata import RECIPE_FOLDER, complete_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -187,17 +187,15 @@ class RawRecipe:
             )
         return NotImplemented
 
-    def __add_additional_metadata(self, recipe) -> None:
-        # Add variables as extra metadata to filter on.
+    def _add_additional_metadata(self, recipe, path) -> None:
+        """Add the variables, aggregation flag and recipe metadata to the recipe."""
         for key, value in self.variables.items():
             # Don't overwrite existing keys.
             if key != "INPUT_PATHS" and key not in recipe:
                 recipe[key] = value
-
         # Add aggregation flag to recipe metadata.
         recipe["aggregation"] = self.aggregation
-        for key, value in DEFAULT_METADATA.items():
-            recipe.setdefault(key, value)
+        complete_metadata(recipe, path, self.variables)
 
     def parbake(self, ROSE_DATAC: Path, SHARE_DIR: Path) -> None:
         """Pre-process recipe to bake in all variables.
@@ -210,6 +208,8 @@ class RawRecipe:
             Workflow shared data location.
         """
         # Ready recipe file to disk.
+        name = Path(self.recipe).name
+        path = next(RECIPE_FOLDER.rglob(name), RECIPE_FOLDER / name)
         unpack_recipe(Path.cwd(), self.recipe)
 
         # Collect configuration from environment.
@@ -232,7 +232,8 @@ class RawRecipe:
 
         # Parbake this recipe.
         recipe = parse_recipe(Path(self.recipe), self.variables)
-        self._add_additional_metadata(recipe)
+
+        self._add_additional_metadata(recipe, path)
 
         # Serialise into memory, as we use the serialised value twice.
         with StringIO() as s:

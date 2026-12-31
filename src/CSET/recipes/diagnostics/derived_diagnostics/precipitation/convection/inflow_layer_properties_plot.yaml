@@ -1,0 +1,31 @@
+title: $MODEL_NAME Inflow layer properties plot
+description: |
+  Extracts data required for, and calculates the Inflow properties diagnostic, plotting on a spatial map.
+
+steps:
+  - operator: read.read_cubes
+    file_paths: $INPUT_PATHS
+    subarea_type: $SUBAREA_TYPE
+    subarea_extent: $SUBAREA_EXTENT
+
+  - operator: convection.inflow_layer_properties
+    EIB:
+      operator: filters.filter_cubes
+      constraint:
+        operator: constraints.generate_var_constraint
+        varname: m01s20i119
+    BLheight:
+      operator: filters.filter_cubes
+      constraint:
+        operator: constraints.generate_var_constraint
+        varname: m01s00i025
+    Orography:
+      operator: filters.filter_cubes
+      constraint:
+        operator: constraints.generate_var_constraint
+        varname: m01s00i033
+
+  - operator: plot.spatial_contour_plot
+
+  - operator: write.write_cube_to_nc
+    overwrite: True

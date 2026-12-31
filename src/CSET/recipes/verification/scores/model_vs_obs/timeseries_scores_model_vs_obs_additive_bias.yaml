@@ -1,4 +1,3 @@
-category: verification
 plot_type: time series
 title: "$VARNAME scores Additive Bias time series for model vs observation points $SUBAREA_NAME"
 description: |

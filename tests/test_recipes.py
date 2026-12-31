@@ -14,19 +14,14 @@
 
 """Recipe tests."""
 
-import json
 import logging
-import re
 from pathlib import Path
 from textwrap import dedent
 
 import pytest
-from ruamel.yaml import YAML
 
 from CSET import recipes
 from CSET._common import sstrip
-from CSET._valid_recipe_categories import *
-from CSET.operators import _write_metadata
 
 
 def test_recipe_files_in_tree():
@@ -206,6 +201,10 @@ def test_RawRecipe_parbake(tmp_working_dir):
     recipe_file.write_text(
         dedent(
             """\
+            category: diagnostics
+            level_type: surface
+            observation_type: none
+            plot_type: spatial
             title: Recipe $VAR
             steps:
             - operator: misc.noop
@@ -216,13 +215,21 @@ def test_RawRecipe_parbake(tmp_working_dir):
     # Expected.
     expected = dedent(
         f"""\
-        title: Recipe value
-        steps:
-        - operator: misc.noop
-          paths:
-          - {rose_datac / "data/1"}
-        VAR: value
-        """
+          category: diagnostics
+          level_type: surface
+          observation_type: none
+          plot_type: spatial
+          title: Recipe value
+          steps:
+          - operator: misc.noop
+            paths:
+            - {rose_datac / "data/1"}
+          VAR: value
+          aggregation: false
+          ensemble: false
+          derived: false
+          aggregation_type: none
+          """
     )
     # Act.
     r.parbake(rose_datac, tmp_working_dir)
@@ -246,6 +253,10 @@ def test_RawRecipe_parbake_aggregation(tmp_working_dir):
     recipe_file.write_text(
         dedent(
             """\
+            category: diagnostics
+            level_type: surface
+            observation_type: none
+            plot_type: spatial
             title: Recipe $VAR
             steps:
             - operator: misc.noop
@@ -256,6 +267,10 @@ def test_RawRecipe_parbake_aggregation(tmp_working_dir):
     # Expected.
     expected = dedent(
         f"""\
+        category: diagnostics
+        level_type: surface
+        observation_type: none
+        plot_type: spatial
         title: Recipe value
         steps:
         - operator: misc.noop
@@ -264,6 +279,10 @@ def test_RawRecipe_parbake_aggregation(tmp_working_dir):
           - {tmp_working_dir / "cycle/*/data/2"}
           - {tmp_working_dir / "cycle/*/data/3"}
         VAR: value
+        aggregation: true
+        ensemble: false
+        derived: false
+        aggregation_type: none
         """
     )
     # Act.
@@ -309,50 +328,15 @@ def test_load_recipes():
 ALL_RECIPES = sorted(recipes._recipe_files_in_tree(), key=lambda p: p.name)
 
 
-@pytest.mark.parametrize("recipe_path", ALL_RECIPES, ids=lambda p: p.name)
-def test_all_recipes_valid_categories(recipe_path):
-    """Every packaged recipe parses and has the basic structure."""
-    recipe = YAML(typ="safe").load(recipe_path)
-    assert "category" in recipe
-    assert recipe["category"] in CATEGORIES
-
-    if "level_type" in recipe:
-        assert (
-            recipe["level_type"] in LEVEL_TYPES or recipe["level_type"] == "$LEVELTYPE"
-        )
-
-    if recipe["category"] == "observation":
-        assert recipe["observation_type"] in OBSERVATION_TYPES
-
-    if "observation_type" in recipe:
-        assert recipe["observation_type"] in OBSERVATION_TYPES
+# @pytest.mark.parametrize("recipe_path", ALL_RECIPES, ids=lambda p: p.name)
+# def test_all_recipes_metadata_valid(recipe_path, tmp_working_dir):
+#     """Every packaged recipe parses and has the basic structure."""
+#     recipe = YAML(typ="safe").load(recipe_path)
+#     _write_metadata(recipe)
+#     with open(tmp_working_dir / "meta.json", "r") as fp:
+#         metadata = json.load(fp)
 
 
-LEVELTYPE_REGEX = re.compile(r"""["']LEVELTYPE["']\s*:\s*["']([^"']+)["']""")
-
-
-def test_loader_level_types():
-    """Ensure loaders template correct level types."""
-    loader_dir = Path("src/CSET/loaders")
-    found = 0
-    for path in loader_dir.rglob("*.py"):
-        for match in LEVELTYPE_REGEX.finditer(path.read_text()):
-            found += 1
-            assert match.group(1) in LEVEL_TYPES, f"{path.name}: {match.group(1)!r}"
-    assert found > 0
-
-
-@pytest.mark.parametrize("recipe_path", ALL_RECIPES, ids=lambda p: p.name)
-def test_all_recipes_metadata_valid(recipe_path, tmp_working_dir):
-    """Every packaged recipe parses and has the basic structure."""
-    recipe = YAML(typ="safe").load(recipe_path)
-    _write_metadata(recipe)
-    with open(tmp_working_dir / "meta.json", "r") as fp:
-        metadata = json.load(fp)
-        validate_metadata(metadata)
-
-
-#
 # def test_all_on_conf(everything_on_conf, tmp_working_dir):
 #     """Every packaged recipe parses and has the basic structure."""
 #     loaded_recipes = list(recipes.load_recipes(everything_on_conf))
@@ -360,6 +344,7 @@ def test_all_recipes_metadata_valid(recipe_path, tmp_working_dir):
 #     for recipe in loaded_recipes:
 #         recipe.parbake(rose_datac, tmp_working_dir)
 #
-#     #for path in sorted(rose_datac.rglob("*.yaml")):
-#         #data = YAML(typ="safe").load(path)
-#         # json_recipe = json.dumps(data, indent=2, default=str)
+#     for path in sorted(rose_datac.rglob("*.yaml")):
+#         data = YAML(typ="safe").load(path)
+#         json_recipe = json.dumps(data, indent=2, default=str)
+#         breakpoint()

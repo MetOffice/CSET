@@ -1,5 +1,3 @@
-category: diagnostics
-level_type: surface
 plot_type: spatial
 title: Mesoscale Gaussian Filter Spatial Perturbation Plot
 description: |

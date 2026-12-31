@@ -1,4 +1,3 @@
-category: Quick Look
 title: Example running cell_stats and plotting histograms
 description: |
   Uses the cell_stats operator to calculate cell size, mean cell values and max cell values for identified features.
